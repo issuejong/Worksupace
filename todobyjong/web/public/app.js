@@ -1,4 +1,5 @@
 import { connectCloud, SessionExpired } from './cloud.js';
+import { calendarDays, dateKey, mondayFirst, offsetDate, offsetMonth, routineLabel, routineOccurs, weekdayIndex, weekdays } from './planner.js';
 
 const element = (id) => document.getElementById(id);
 const account = element('account');
@@ -8,38 +9,28 @@ const taskDialog = element('task-editor');
 const categoryDialog = element('category-editor');
 const settingsDialog = element('settings-dialog');
 const deleteDialog = element('delete-dialog');
+const routineDialog = element('routine-editor');
+const routinesDialog = element('routines-dialog');
 const taskForm = element('task-form');
 const categoryForm = element('category-form');
+const routineForm = element('routine-form');
 const loginForm = element('login-form');
-const weekdays = ['일', '월', '화', '수', '목', '금', '토'];
 const fullDate = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'full' });
 const longMonth = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long' });
 
 let cloud;
 let snapshot = { categories: [], tasks: [] };
 let selected = new Date();
-let visibleMonth = firstOfMonth(selected);
+let calendarView = localStorage.getItem('todobyjong-calendar-view') === 'month' ? 'month' : 'week';
 let categoryFilter = '';
+const collapsedCategories = new Set();
 let editingTask;
 let editingCategory;
-let deletingTask;
+let editingRoutine;
+let deletingItem;
 let pendingWrite = false;
 let loadVersion = 0;
 let renderedDay = '';
-
-function dateKey(date) {
-  return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n, i) => String(n).padStart(i === 0 ? 4 : 2, '0')).join('-');
-}
-
-function firstOfMonth(date) {
-  return new Date(date.getFullYear(), date.getMonth(), 1, 12);
-}
-
-function offsetDate(date, step) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + step, 12);
-}
-
-function weekStart(date) { return offsetDate(date, -((date.getDay() + 6) % 7)); }
 
 function node(tag, className, label) {
   const item = document.createElement(tag);
@@ -64,37 +55,57 @@ function dot(color) {
 
 function selectDay(date) {
   selected = date;
-  visibleMonth = firstOfMonth(date);
   render();
 }
 
-function dateButton(date, taskDays, today, monthly) {
+function visibleCategory(id) { return !categoryFilter || id === categoryFilter; }
+
+function routinesFor(day) {
+  const statuses = new Map((snapshot.routine_days ?? []).filter((entry) => entry.scheduled_on === day)
+    .map((entry) => [entry.routine_id, entry.status]));
+  return (snapshot.routines ?? []).filter((routine) => visibleCategory(routine.category_id)
+    && (statuses.has(routine.id) || routineOccurs(routine, day)))
+    .map((routine) => ({ routine, day, status: statuses.get(routine.id) }))
+    .sort((a, b) => (a.routine.time_of_day ?? '24:00').localeCompare(b.routine.time_of_day ?? '24:00'));
+}
+
+function dateButton(date, today, monthly) {
   const day = dateKey(date);
+  const tasks = snapshot.tasks.filter((task) => task.due_date === day && visibleCategory(task.category_id));
+  const routines = routinesFor(day).filter((entry) => entry.status !== 'skipped');
+  const ids = new Set([...tasks.map((task) => task.category_id), ...routines.map((entry) => entry.routine.category_id)]);
   const button = control('', null, () => selectDay(date));
   button.dataset.focus = `${monthly ? 'month' : 'week'}-${day}`;
-  button.setAttribute('aria-label', fullDate.format(date));
+  button.setAttribute('aria-label', `${fullDate.format(date)}, 할 일 ${tasks.length}개, 고정 일정 ${routines.length}개`);
   button.setAttribute('aria-pressed', String(day === dateKey(selected)));
   if (day === today) {
     button.classList.add('today');
     button.setAttribute('aria-current', 'date');
   }
-  if (taskDays.has(day)) button.classList.add('has-tasks');
-  if (monthly) {
-    button.textContent = date.getDate();
-    if (date.getMonth() !== visibleMonth.getMonth()) button.classList.add('outside');
-  } else {
-    button.append(node('small', '', weekdays[date.getDay()]), node('strong', '', date.getDate()));
-  }
+  if (monthly && date.getMonth() !== selected.getMonth()) button.classList.add('outside');
+  if (!monthly) button.append(node('small', '', weekdays[date.getDay()]));
+  button.append(node('strong', '', date.getDate()));
+  const markers = node('span', 'day-markers');
+  markers.append(...snapshot.categories.filter((category) => ids.has(category.id)).slice(0, 3).map((category) => dot(category.color)));
+  button.append(markers);
   return button;
 }
 
 function renderCalendar(today) {
-  const taskDays = new Set(snapshot.tasks.map((task) => task.due_date));
+  const monthly = calendarView === 'month';
+  const grid = element('calendar-grid');
+  grid.className = monthly ? 'month-grid' : 'week';
   element('full-date').textContent = fullDate.format(selected);
   element('day-heading').textContent = dateKey(selected) === today ? '오늘' : `${selected.getMonth() + 1}월 ${selected.getDate()}일`;
-  element('month-label').textContent = longMonth.format(visibleMonth);
-  element('week').replaceChildren(...Array.from({ length: 7 }, (_, index) => dateButton(offsetDate(weekStart(selected), index), taskDays, today, false)));
-  element('month-grid').replaceChildren(...Array.from({ length: 42 }, (_, index) => dateButton(offsetDate(weekStart(visibleMonth), index), taskDays, today, true)));
+  element('month-label').textContent = longMonth.format(selected);
+  element('calendar-weekdays').hidden = !monthly;
+  for (const button of document.querySelectorAll('[data-calendar-view]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.calendarView === calendarView));
+  }
+  for (const button of document.querySelectorAll('[data-period]')) {
+    button.setAttribute('aria-label', `${Number(button.dataset.period) < 0 ? '이전' : '다음'} ${monthly ? '달' : '주'}`);
+  }
+  grid.replaceChildren(...calendarDays(selected, monthly).map((date) => dateButton(date, today, monthly)));
 }
 
 function options(select, preferred) {
@@ -154,6 +165,48 @@ function taskRow(task, context) {
   return row;
 }
 
+function routineRow(entry) {
+  const { routine, day, status } = entry;
+  const row = node('li', 'task-row');
+  const category = snapshot.categories.find((item) => item.id === routine.category_id);
+  row.dataset.done = status === 'completed' || status === 'skipped';
+  const check = node('label', 'check');
+  const input = node('input');
+  input.type = 'checkbox';
+  input.checked = status === 'completed';
+  input.disabled = status === 'skipped';
+  input.dataset.focus = `routine-check-${routine.id}`;
+  input.setAttribute('aria-label', `${routine.title} 완료`);
+  input.addEventListener('change', async () => {
+    const changed = await write('set_routine_day', { id: routine.id, scheduled_on: day, status: input.checked ? 'completed' : null },
+      element('workspace-status'), input, true);
+    if (!changed) input.checked = status === 'completed';
+  });
+  check.append(input);
+  const edit = control('task-label', '', () => openRoutine(routine));
+  edit.dataset.focus = `routine-edit-${routine.id}`;
+  const details = [routine.time_of_day?.slice(0, 5), category?.title, status === 'skipped' ? '건너뜀' : ''].filter(Boolean);
+  edit.append(node('span', 'task-title', routine.title));
+  if (details.length) edit.append(node('span', 'task-notes muted', details.join(' · ')));
+  row.append(check, edit);
+  if (status === 'skipped' || routineOccurs(routine, day)) {
+    const skip = control('move', status === 'skipped' ? '다시 표시' : '건너뛰기', () => write('set_routine_day',
+      { id: routine.id, scheduled_on: day, status: status === 'skipped' ? null : 'skipped' }, element('workspace-status'), skip, true));
+    skip.dataset.focus = `routine-skip-${routine.id}`;
+    skip.setAttribute('aria-label', `${routine.title} ${skip.textContent}`);
+    row.append(skip);
+  }
+  return row;
+}
+
+function routineSection(entries) {
+  const section = node('section', 'task-section routine-section');
+  const list = node('ul', 'task-list');
+  list.append(...entries.map(routineRow));
+  section.append(node('h2', '', '고정 일정'), list);
+  return section;
+}
+
 function section(tasks, context, title) {
   const panel = node('section', context === 'selected' ? '' : 'task-section');
   if (title) panel.append(node('h2', '', title));
@@ -163,10 +216,24 @@ function section(tasks, context, title) {
     if (!grouped?.length) continue;
     const group = node('div', 'task-group');
     const heading = node('h3');
-    heading.append(dot(category.color), category.title);
-    const list = node('ul', 'task-list');
-    list.append(...grouped.map((task) => taskRow(task, context)));
-    group.append(heading, list);
+    if (context === 'selected') {
+      const collapsed = collapsedCategories.has(category.id);
+      const toggle = control('category-disclosure', '', () => {
+        if (collapsed) collapsedCategories.delete(category.id);
+        else collapsedCategories.add(category.id);
+        render();
+      });
+      toggle.dataset.focus = `group-${category.id}`;
+      toggle.setAttribute('aria-expanded', String(!collapsed));
+      toggle.append(dot(category.color), node('span', '', category.title), node('small', 'muted', grouped.length));
+      heading.append(toggle);
+    } else heading.append(dot(category.color), category.title);
+    group.append(heading);
+    if (context !== 'selected' || !collapsedCategories.has(category.id)) {
+      const list = node('ul', 'task-list');
+      list.append(...grouped.map((task) => taskRow(task, context)));
+      group.append(list);
+    }
     panel.append(group);
   }
   return panel;
@@ -181,10 +248,18 @@ function render() {
   renderCategories();
   const tasks = snapshot.tasks.filter((task) => !categoryFilter || task.category_id === categoryFilter);
   const scheduled = tasks.filter((task) => task.due_date === day);
+  const routines = routinesFor(day);
+  const routineCount = routines.filter((entry) => entry.status !== 'skipped').length;
+  const done = scheduled.filter((task) => task.is_complete).length + routines.filter((entry) => entry.status === 'completed').length;
+  const total = scheduled.length + routineCount;
   const overdue = tasks.filter((task) => task.due_date && task.due_date < today && !task.is_complete);
   const unscheduled = tasks.filter((task) => !task.due_date);
-  element('progress').textContent = scheduled.length ? `${scheduled.filter((task) => task.is_complete).length} / ${scheduled.length} 완료` : '';
-  const groups = [scheduled.length ? section(scheduled, 'selected') : node('p', 'empty', '이날에 등록된 할 일이 없어요.')];
+  element('progress').textContent = total ? `${done} / ${total} 완료` : '';
+  element('routines-open').hidden = !Array.isArray(snapshot.routines);
+  const groups = [];
+  if (routines.length) groups.push(routineSection(routines));
+  if (scheduled.length) groups.push(section(scheduled, 'selected'));
+  if (!groups.length) groups.push(node('p', 'empty', '이날에 등록된 할 일이 없어요.'));
   if (day === today && overdue.length) groups.push(section(overdue, 'overdue', '밀린 할 일'));
   if (day === today && unscheduled.length) groups.push(section(unscheduled, 'unscheduled', '날짜 미정'));
   element('lists').replaceChildren(...groups);
@@ -210,6 +285,7 @@ function showLogin(content = '') {
   loginForm.reset();
   snapshot = { categories: [], tasks: [] };
   categoryFilter = '';
+  collapsedCategories.clear();
   element('lists').replaceChildren();
   element('quick-title').value = '';
   message(element('login-status'), content);
@@ -263,13 +339,13 @@ async function connect() {
   }
 }
 
-async function write(kind, payload, status, button) {
+async function write(kind, payload, status, button, planner = false) {
   if (pendingWrite) return false;
   pendingWrite = true;
   ++loadVersion;
   if (button) button.disabled = true;
   message(status, '');
-  try { await cloud.change(kind, payload); }
+  try { await (planner ? cloud.plannerChange(kind, payload) : cloud.change(kind, payload)); }
   catch (error) {
     if (error instanceof SessionExpired) showLogin(error.message);
     else message(status, errorMessage(error));
@@ -305,7 +381,73 @@ function openCategory(category) {
   categoryForm.elements.title.value = category?.title ?? '';
   categoryForm.elements.color.value = category?.color ?? 'pine';
   message(categoryForm.querySelector('[data-error]'), '');
+  updateCategoryPosition();
   categoryDialog.showModal();
+}
+
+function updateCategoryPosition() {
+  const index = snapshot.categories.findIndex((category) => category.id === editingCategory?.id);
+  element('category-position').hidden = !Array.isArray(snapshot.routines) || index < 0;
+  for (const button of document.querySelectorAll('[data-category-offset]')) {
+    const next = index + Number(button.dataset.categoryOffset);
+    button.disabled = next < 0 || next >= snapshot.categories.length;
+  }
+}
+
+function showRoutines() {
+  const rules = snapshot.routines ?? [];
+  const rows = rules.map((routine) => {
+    const button = control('routine-rule', '', () => { routinesDialog.close(); openRoutine(routine); });
+    const details = [routineLabel(routine), routine.time_of_day?.slice(0, 5)].filter(Boolean).join(' · ');
+    button.append(node('strong', '', routine.title), node('small', 'muted', details));
+    return button;
+  });
+  element('routine-rules').replaceChildren(...(rows.length ? rows : [node('p', 'muted', '반복할 일정과 요일을 추가해 보세요.')]));
+  element('add-routine').disabled = !snapshot.categories.length;
+  routinesDialog.showModal();
+}
+
+function updateRoutineFields() {
+  const fields = routineForm.elements;
+  const units = { daily: '일', weekly: '주', monthly: '개월' };
+  element('interval-label').textContent = `반복 간격 (${units[fields.frequency.value]})`;
+  element('routine-weekdays').hidden = fields.frequency.value !== 'weekly';
+  element('routine-weekdays').disabled = fields.frequency.value !== 'weekly';
+  element('routine-month-day').hidden = fields.frequency.value !== 'monthly';
+  fields.month_day.required = fields.frequency.value === 'monthly';
+  fields.month_day.disabled = fields.frequency.value !== 'monthly';
+  fields.end_on.min = fields.start_on.value;
+}
+
+function openRoutine(routine) {
+  if (!Array.isArray(snapshot.routines)) return;
+  editingRoutine = routine;
+  const fields = routineForm.elements;
+  routineForm.reset();
+  element('routine-heading').textContent = routine ? '고정 일정 편집' : '고정 일정 추가';
+  fields.title.value = routine?.title ?? '';
+  fields.notes.value = routine?.notes ?? '';
+  fields.frequency.value = routine?.frequency ?? 'weekly';
+  fields.every.value = routine?.every ?? 1;
+  fields.start_on.value = routine?.start_on ?? dateKey(selected);
+  fields.end_on.value = routine?.end_on ?? '';
+  fields.month_day.value = routine?.month_day ?? selected.getDate();
+  fields.time_of_day.value = routine?.time_of_day?.slice(0, 5) ?? '';
+  const weekdays = routine?.weekdays || (1 << weekdayIndex(selected));
+  for (const input of element('routine-weekdays').querySelectorAll('input')) input.checked = Boolean(weekdays & Number(input.value));
+  options(fields.category_id, routine?.category_id || categoryFilter);
+  element('delete-routine').hidden = !routine;
+  message(routineForm.querySelector('[data-error]'), '');
+  updateRoutineFields();
+  routineDialog.showModal();
+}
+
+function confirmDelete(item, planner) {
+  deletingItem = { item, planner };
+  element('delete-heading').textContent = planner ? '고정 일정을 삭제할까요?' : '이 할 일을 삭제할까요?';
+  element('delete-label').textContent = planner ? `${item.title}의 반복 일정과 완료 기록이 삭제돼요.` : item.title;
+  message(deleteDialog.querySelector('[data-error]'), '');
+  deleteDialog.showModal();
 }
 
 loginForm.addEventListener('submit', async (event) => {
@@ -354,20 +496,69 @@ categoryForm.addEventListener('submit', async (event) => {
 });
 
 element('delete-task').addEventListener('click', () => {
-  deletingTask = editingTask;
-  element('delete-label').textContent = deletingTask.title;
-  message(deleteDialog.querySelector('[data-error]'), '');
-  deleteDialog.showModal();
+  confirmDelete(editingTask, false);
 });
+element('delete-routine').addEventListener('click', () => confirmDelete(editingRoutine, true));
 element('delete-form').addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (await write('delete_task', { id: deletingTask.id }, deleteDialog.querySelector('[data-error]'), event.submitter)) {
+  const { item, planner } = deletingItem;
+  if (await write(planner ? 'delete_routine' : 'delete_task', { id: item.id }, deleteDialog.querySelector('[data-error]'), event.submitter, planner)) {
     deleteDialog.close();
-    taskDialog.close();
+    if (planner) routineDialog.close();
+    else taskDialog.close();
   }
 });
 
+for (const [index, label] of mondayFirst.entries()) {
+  const weekday = node('label', 'weekday-option');
+  const input = node('input');
+  input.type = 'checkbox';
+  input.name = 'weekday';
+  input.value = 1 << index;
+  input.setAttribute('aria-label', `${label}요일`);
+  weekday.append(input, node('span', '', label));
+  element('routine-weekdays').append(weekday);
+}
+
+routineForm.elements.frequency.addEventListener('change', updateRoutineFields);
+routineForm.elements.start_on.addEventListener('change', updateRoutineFields);
+routineForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const values = new FormData(routineForm);
+  const frequency = values.get('frequency');
+  const title = values.get('title').trim();
+  const weekdays = frequency === 'weekly' ? values.getAll('weekday').reduce((mask, value) => mask | Number(value), 0) : 0;
+  const status = routineForm.querySelector('[data-error]');
+  if (!title) return routineForm.elements.title.focus();
+  if (frequency === 'weekly' && !weekdays) {
+    message(status, '반복할 요일을 하나 이상 선택해 주세요.');
+    element('routine-weekdays').querySelector('input').focus();
+    return;
+  }
+  const payload = {
+    id: editingRoutine?.id ?? crypto.randomUUID(), category_id: values.get('category_id'), title,
+    notes: values.get('notes'), start_on: values.get('start_on'), end_on: values.get('end_on') || null,
+    time_of_day: values.get('time_of_day') || null, frequency, every: Number(values.get('every')), weekdays,
+    month_day: frequency === 'monthly' ? Number(values.get('month_day')) : null,
+  };
+  if (await write(editingRoutine ? 'edit_routine' : 'add_routine', payload, status, event.submitter, true)) routineDialog.close();
+});
+
+for (const button of document.querySelectorAll('[data-category-offset]')) {
+  button.addEventListener('click', async () => {
+    const ids = snapshot.categories.map((category) => category.id);
+    const index = ids.indexOf(editingCategory?.id);
+    const next = index + Number(button.dataset.categoryOffset);
+    if (index < 0 || next < 0 || next >= ids.length) return;
+    [ids[index], ids[next]] = [ids[next], ids[index]];
+    await write('reorder_categories', { ids }, categoryForm.querySelector('[data-error]'), button, true);
+    updateCategoryPosition();
+  });
+}
+
 element('add-category').addEventListener('click', () => openCategory());
+element('routines-open').addEventListener('click', showRoutines);
+element('add-routine').addEventListener('click', () => { routinesDialog.close(); openRoutine(); });
 element('today-button').addEventListener('click', () => selectDay(new Date()));
 element('settings-open').addEventListener('click', () => settingsDialog.showModal());
 element('refresh').addEventListener('click', () => { settingsDialog.close(); void refresh(true); });
@@ -380,10 +571,14 @@ element('logout').addEventListener('click', async () => {
   finally { button.disabled = false; showLogin(); }
 });
 for (const button of document.querySelectorAll('[data-close]')) button.addEventListener('click', () => button.closest('dialog').close());
-for (const button of document.querySelectorAll('[data-week]')) button.addEventListener('click', () => selectDay(offsetDate(selected, Number(button.dataset.week) * 7)));
-for (const button of document.querySelectorAll('[data-month]')) button.addEventListener('click', () => {
-  visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + Number(button.dataset.month), 1, 12);
-  renderCalendar(dateKey(new Date()));
+for (const button of document.querySelectorAll('[data-period]')) button.addEventListener('click', () => {
+  const direction = Number(button.dataset.period);
+  selectDay(calendarView === 'month' ? offsetMonth(selected, direction) : offsetDate(selected, direction * 7));
+});
+for (const button of document.querySelectorAll('[data-calendar-view]')) button.addEventListener('click', () => {
+  calendarView = button.dataset.calendarView;
+  localStorage.setItem('todobyjong-calendar-view', calendarView);
+  render();
 });
 
 document.addEventListener('visibilitychange', () => void refresh());
