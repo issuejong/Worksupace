@@ -14,7 +14,7 @@
 
 - Supabase에 `Northeast Asia (Seoul)` (`ap-northeast-2`) 프로젝트를 만들고 [`supabase/migrations`](supabase/migrations)를 파일명 순서로 적용합니다.
 - Supabase Authentication에서 이메일 로그인을 켜고, **Users**에서 사용할 개인 계정을 생성하고 이메일을 확인 처리합니다. SQL Editor에서 `insert into public.todo_accounts (owner_id) values ('개인 계정의 UUID');`로 해당 계정에 데이터 접근 권한을 부여합니다.
-- [GitHub todobyjong 저장소](https://github.com/issuejong/todobyjong)를 Vercel의 `todobyjong`에 연결합니다. Root Directory는 `web`이고, `main`에 푸시하면 운영 배포가 시작됩니다.
+- [GitHub Worksupace 저장소](https://github.com/issuejong/Worksupace)를 Vercel의 `todobyjong`에 연결합니다. Root Directory는 `todobyjong/web`이고, `main`에 푸시하면 운영 배포가 시작됩니다.
 - Vercel 프로젝트 환경 변수에 `SUPABASE_URL`과 `SUPABASE_PUBLISHABLE_KEY`를 연결합니다. `/api/config`는 브라우저와 앱에 프로젝트 URL과 공개 키를 전달합니다.
 - Vercel 서버 환경 변수 `TODO_LOGIN_ID`에 사용할 아이디를, `TODO_LOGIN_EMAIL`에 기존 Supabase 계정 이메일을 설정합니다. 새 아이디로 로그인해도 같은 Supabase 계정과 비밀번호를 사용합니다.
 - `web/vercel.json`에 함수 리전을 서울 `icn1`로 설정합니다. 배포 후 `/api/config` 함수의 실제 배포 리전을 확인합니다. 할 일은 Supabase 로그인과 사용자별 데이터 접근 정책으로 보호합니다.
