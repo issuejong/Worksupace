@@ -18,6 +18,7 @@ final class ReminderStore {
     private var fetchToken: Any?
     private var fetchGeneration = 0
     private let demo: Bool
+    @ObservationIgnored private var changeObservation: Task<Void, Never>?
     private(set) var access = EKAuthorizationStatus.notDetermined
     private(set) var accounts: [ReminderAccount] = []
     private(set) var activeAccount: ReminderAccount?
@@ -42,7 +43,18 @@ final class ReminderStore {
                 Self.sample("산책 20분", category: "personal"),
                 Self.sample("주간 일정 확인", category: "personal", complete: true)
             ]
+        } else {
+            changeObservation = Task { [weak self] in
+                for await _ in NotificationCenter.default.notifications(named: .EKEventStoreChanged) {
+                    guard let self else { return }
+                    self.reload()
+                }
+            }
         }
+    }
+
+    deinit {
+        changeObservation?.cancel()
     }
 
     private static func sample(
@@ -61,12 +73,6 @@ final class ReminderStore {
             errorMessage = error.localizedDescription
         }
         reload()
-    }
-
-    func watchChanges() async {
-        for await _ in NotificationCenter.default.notifications(named: .EKEventStoreChanged) {
-            reload()
-        }
     }
 
     private func sources() -> [EKSource] {

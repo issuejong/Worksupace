@@ -1,8 +1,5 @@
 import SwiftUI
 import UniformTypeIdentifiers
-#if os(macOS)
-import AppKit
-#endif
 
 struct TaskEditor: View {
     let store: ReminderStore
@@ -115,57 +112,63 @@ struct DeskSettings: View {
     }
 
     var body: some View {
+        #if os(macOS)
+        settingsForm
+            .frame(width: 440, height: 360)
+            .onAppear { store.reload() }
+        #else
         EditorPanel(title: "설정") {
-            Form {
-                Section("저장 계정") {
-                    if let active = store.activeAccount {
-                        Text(active.local ? "\(active.title) · 이 기기에 저장" : active.title)
-                    }
-                    if !store.accounts.isEmpty {
-                        Menu("저장 계정 선택") {
-                            ForEach(store.accounts) { account in
-                                Button(account.local ? "\(account.title) (이 기기)" : account.title) {
-                                    store.selectAccount(account)
-                                }
-                            }
-                        }
-                    }
-                    if store.access == .fullAccess {
-                        Button("새로고침") { store.reload() }
-                    }
-                    Text("아이폰과 동기화하려면 두 기기에서 같은 Apple 계정으로 iCloud 미리 알림을 켜고 여기에서 iCloud를 선택하세요.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                if store.activeAccount != nil {
-                    Section("할 일 관리") {
-                        Button("카테고리 만들기") { categoryEditor = CategorySelection(category: nil) }
-                        if !store.categories.isEmpty {
-                            Menu("카테고리 편집") {
-                                ForEach(store.categories) { category in
-                                    Button(category.title) { categoryEditor = CategorySelection(category: category) }
-                                }
-                            }
-                        }
-                        Button("기존 할 일 가져오기") { showImport = true }
-                    }
-                }
-                #if os(macOS)
-                Section {
-                    Button("\(TodoIdentity.name) 종료") { NSApplication.shared.terminate(nil) }
-                        .keyboardShortcut("q")
-                }
-                #endif
-            }
-            .formStyle(.grouped)
-            .sheet(item: $categoryEditor) { selection in
-                CategoryEditor(store: store, category: selection.category)
-            }
-            .sheet(isPresented: $showImport) { ImportView(store: store) }
+            settingsForm
         } actions: {
             Button("닫기") { dismiss() }
                 .keyboardShortcut(.cancelAction)
         }
+        #endif
+    }
+
+    private var settingsForm: some View {
+        Form {
+            Section("저장 계정") {
+                if let active = store.activeAccount {
+                    Text(active.local ? "\(active.title) · 이 기기에 저장" : active.title)
+                }
+                if !store.accounts.isEmpty {
+                    Menu("저장 계정 선택") {
+                        ForEach(store.accounts) { account in
+                            Button(account.local ? "\(account.title) (이 기기)" : account.title) {
+                                store.selectAccount(account)
+                            }
+                        }
+                    }
+                }
+                if store.access == .notDetermined {
+                    Button("미리 알림 연결") { Task { await store.requestAccess() } }
+                } else if store.access == .fullAccess {
+                    Button("새로고침") { store.reload() }
+                }
+                Text("아이폰과 동기화하려면 두 기기에서 같은 Apple 계정으로 iCloud 미리 알림을 켜고 여기에서 iCloud를 선택하세요.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            if store.activeAccount != nil {
+                Section("할 일 관리") {
+                    Button("카테고리 만들기") { categoryEditor = CategorySelection(category: nil) }
+                    if !store.categories.isEmpty {
+                        Menu("카테고리 편집") {
+                            ForEach(store.categories) { category in
+                                Button(category.title) { categoryEditor = CategorySelection(category: category) }
+                            }
+                        }
+                    }
+                    Button("기존 할 일 가져오기") { showImport = true }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .sheet(item: $categoryEditor) { selection in
+            CategoryEditor(store: store, category: selection.category)
+        }
+        .sheet(isPresented: $showImport) { ImportView(store: store) }
     }
 }
 

@@ -14,7 +14,6 @@
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
-    <key>LSUIElement</key><true/>
     <key>NSRemindersFullAccessUsageDescription</key>
     <string>todobyjong 앱에서 할 일을 추가·편집하고 Apple 미리 알림의 iCloud 목록을 이용해 기기 간에 동기화합니다.</string>
     <key>NSRemindersUsageDescription</key>
