@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>todobyjong</title>
+  <link rel="icon" href="/icon.png" type="image/png">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main id="account" class="account">
+    <div class="login">
+      <img class="app-icon" src="/icon.png" alt="" width="54" height="54">
+      <h1>todobyjong</h1>
+      <p id="account-description">맥, 아이폰에서 이어 쓰는 내 할 일.</p>
+      <form id="login-form" hidden>
+        <label>이메일 <input name="email" type="email" autocomplete="username" required></label>
+        <label>비밀번호 <input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="primary" type="submit">로그인</button>
+      </form>
+      <p class="error" id="login-status" role="status">연결을 확인하는 중…</p>
+      <button id="retry-connection" class="quiet" type="button" hidden>다시 연결</button>
+    </div>
+  </main>
+
+  <div id="workspace" class="workspace" hidden>
+    <aside class="sidebar" aria-label="날짜 및 카테고리">
+      <div class="brand"><img class="app-icon" src="/icon.png" alt="" width="34" height="34"><span>todobyjong</span></div>
+      <div class="sidebar-content">
+        <div class="month-heading">
+          <h2 id="month-label"></h2>
+          <div class="button-group">
+            <button class="icon-button" data-month="-1" aria-label="이전 달">‹</button>
+            <button class="icon-button" data-month="1" aria-label="다음 달">›</button>
+          </div>
+        </div>
+        <div class="month-grid weekdays" aria-hidden="true"><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span>일</span></div>
+        <div id="month-grid" class="month-grid" role="group" aria-labelledby="month-label"></div>
+        <div class="category-heading"><h2>카테고리</h2><button class="icon-button" id="add-category" aria-label="카테고리 추가">+</button></div>
+        <div id="categories" class="categories" role="group" aria-label="카테고리 필터"></div>
+      </div>
+      <button class="quiet settings" id="settings-open">설정</button>
+    </aside>
+
+    <main class="planner" id="planner">
+      <div class="day-top">
+        <div>
+          <p id="full-date" class="eyebrow"></p>
+          <h1 id="day-heading">오늘</h1>
+        </div>
+        <button class="quiet" id="today-button">오늘로</button>
+      </div>
+      <nav class="week-nav" aria-label="주간 달력">
+        <button class="icon-button week-arrow" data-week="-1" aria-label="이전 주">‹</button>
+        <div id="week" class="week"></div>
+        <button class="icon-button week-arrow" data-week="1" aria-label="다음 주">›</button>
+      </nav>
+      <div class="list-heading"><h2>할 일</h2><p id="progress" class="muted"></p></div>
+      <form id="quick-add" class="quick-add" aria-label="빠른 할 일 추가">
+        <input id="quick-title" aria-label="새 할 일" name="title" placeholder="할 일 적기" required>
+        <select id="quick-category" name="category_id" aria-label="새 할 일의 카테고리" required></select>
+        <button class="primary" type="submit">추가</button>
+      </form>
+      <p id="workspace-status" class="error" role="status" hidden></p>
+      <div id="lists"></div>
+    </main>
+  </div>
+
+  <dialog id="task-editor" aria-labelledby="task-editor-title">
+    <form id="task-form" class="dialog-content">
+      <h2 id="task-editor-title">할 일 편집</h2>
+      <label>제목 <input name="title" required></label>
+      <label>카테고리 <select name="category_id" required></select></label>
+      <div class="form-row">
+        <label>날짜 <input type="date" name="due_date"></label>
+        <label>반복 <select name="repeat_rule">
+          <option value="never">반복 안 함</option><option value="daily">매일</option><option value="weekly">매주</option><option value="monthly">매월</option><option value="yearly">매년</option>
+        </select></label>
+      </div>
+      <label>메모 <textarea name="notes" rows="3"></textarea></label>
+      <p class="error" data-error role="alert" hidden></p>
+      <div class="dialog-actions"><button class="danger" id="delete-task" type="button">삭제</button><span></span><button class="quiet" type="button" data-close>취소</button><button class="primary" type="submit">저장</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="category-editor" aria-labelledby="category-editor-title">
+    <form id="category-form" class="dialog-content">
+      <h2 id="category-editor-title">카테고리</h2>
+      <label>이름 <input name="title" maxlength="80" required></label>
+      <label>색상 <select name="color">
+        <option value="pine">솔잎</option><option value="clay">벽돌</option><option value="ink">남색</option><option value="gold">황토</option><option value="plum">자두</option>
+      </select></label>
+      <p class="error" data-error role="alert" hidden></p>
+      <div class="dialog-actions"><span></span><button class="quiet" type="button" data-close>취소</button><button class="primary" type="submit">저장</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="settings-dialog" aria-labelledby="settings-heading">
+    <div class="dialog-content">
+      <h2 id="settings-heading">설정</h2>
+      <p id="email" class="muted"></p>
+      <button id="refresh" class="quiet">할 일 새로고침</button>
+      <div class="dialog-actions"><button id="logout" class="quiet">로그아웃</button><span></span><button class="primary" data-close>닫기</button></div>
+    </div>
+  </dialog>
+
+  <dialog id="delete-dialog" aria-labelledby="delete-heading">
+    <form id="delete-form" class="dialog-content">
+      <h2 id="delete-heading">이 할 일을 삭제할까요?</h2>
+      <p id="delete-label"></p>
+      <p class="error" data-error role="alert" hidden></p>
+      <div class="dialog-actions"><span></span><button class="quiet" type="button" data-close>취소</button><button class="danger" type="submit">삭제</button></div>
+    </form>
+  </dialog>
+</body>
+</html>
