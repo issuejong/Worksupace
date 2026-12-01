@@ -102,6 +102,216 @@ struct CategoryEditor: View {
     }
 }
 
+private struct CategorySelection: Identifiable {
+    let category: DaymarkCategory?
+    var id: String { category?.id ?? "new" }
+}
+
+struct CategoryManager: View {
+    let store: ReminderStore
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+    @State private var editing: CategorySelection?
+
+    var body: some View {
+        EditorPanel(title: "카테고리 관리") {
+            List(Array(store.categories.enumerated()), id: \.element.id) { index, category in
+                HStack {
+                    Button { editing = CategorySelection(category: category) } label: {
+                        HStack(spacing: 8) {
+                            Circle().fill(DeskPalette(scheme: scheme).category(category.color)).frame(width: 8, height: 8)
+                                .accessibilityHidden(true)
+                            Text(category.title)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("카테고리를 편집합니다")
+
+                    if store.plannerAvailable {
+                        positionButton(category, icon: "arrow.up", label: "위로", offset: -1, enabled: index > 0)
+                        positionButton(category, icon: "arrow.down", label: "아래로", offset: 1, enabled: index + 1 < store.categories.count)
+                    }
+                }
+            }
+        } actions: {
+            Button("닫기") { dismiss() }
+                .keyboardShortcut(.cancelAction)
+            Button("카테고리 추가") { editing = CategorySelection(category: nil) }
+                .buttonStyle(.borderedProminent)
+        }
+        .sheet(item: $editing) { CategoryEditor(store: store, category: $0.category) }
+    }
+
+    private func positionButton(_ category: DaymarkCategory, icon: String, label: String, offset: Int, enabled: Bool) -> some View {
+        Button {
+            Task { await store.moveCategory(category, by: offset) }
+        } label: {
+            Image(systemName: icon).frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled || store.isSaving)
+        .accessibilityLabel("\(category.title) \(label) 옮기기")
+    }
+}
+
+struct RoutineManager: View {
+    let store: ReminderStore
+    let date: Date
+    @Environment(\.dismiss) private var dismiss
+    @State private var editing: RoutineSelection?
+    @State private var removing: DaymarkRoutine?
+
+    var body: some View {
+        EditorPanel(title: "고정 일정") {
+            List {
+                if store.routines.isEmpty {
+                    Text("반복할 일정과 요일을 추가해 보세요.").foregroundStyle(.secondary)
+                }
+                ForEach(store.routines) { routine in
+                    HStack {
+                        Button { editing = RoutineSelection(routine: routine) } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(routine.draft.title)
+                                Text([routine.scheduleLabel, routine.draft.time].compactMap { $0 }.joined(separator: " · "))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("일정 설정을 엽니다")
+                        Button(role: .destructive) { removing = routine } label: {
+                            Image(systemName: "trash").frame(width: 44, height: 44).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(routine.draft.title) 삭제")
+                        .disabled(store.isSaving)
+                    }
+                }
+            }
+        } actions: {
+            Button("닫기") { dismiss() }.keyboardShortcut(.cancelAction)
+            Button("고정 일정 추가") { editing = RoutineSelection(routine: nil) }
+                .buttonStyle(.borderedProminent)
+                .disabled(store.categories.isEmpty)
+        }
+        .sheet(item: $editing) { sheet in
+            if let category = store.categories.first {
+                RoutineEditor(store: store, routine: sheet.routine, date: date, category: category)
+            }
+        }
+        .alert("고정 일정을 삭제할까요?", isPresented: Binding(
+            get: { removing != nil }, set: { if !$0 { removing = nil } }
+        ), presenting: removing) { routine in
+            Button("삭제", role: .destructive) { Task { _ = await store.deleteRoutine(routine) } }
+            Button("취소", role: .cancel) {}
+        } message: { _ in
+            Text("반복 일정과 날짜별 완료 기록이 삭제돼요.")
+        }
+    }
+}
+
+private struct RoutineSelection: Identifiable {
+    let id = UUID()
+    let routine: DaymarkRoutine?
+}
+
+struct RoutineEditor: View {
+    let store: ReminderStore
+    let routine: DaymarkRoutine?
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft: RoutineDraft
+    @State private var hasEnd: Bool
+    @State private var end: Date
+    @State private var hasTime: Bool
+    @State private var time: Date
+
+    init(store: ReminderStore, routine: DaymarkRoutine?, date: Date, category: DaymarkCategory) {
+        self.store = store
+        self.routine = routine
+        let initial = routine?.draft ?? RoutineDraft(categoryID: category.id, start: date)
+        _draft = State(initialValue: initial)
+        _hasEnd = State(initialValue: initial.end != nil)
+        _end = State(initialValue: initial.end ?? initial.start)
+        _hasTime = State(initialValue: initial.time != nil)
+        let parts = initial.time?.split(separator: ":").compactMap { Int($0) } ?? []
+        let timeValue = DaymarkDate.calendar.date(bySettingHour: parts.first ?? 9,
+            minute: parts.dropFirst().first ?? 0, second: 0, of: initial.start)
+        _time = State(initialValue: timeValue ?? initial.start)
+    }
+
+    private var result: RoutineDraft {
+        var value = draft
+        value.end = hasEnd ? DaymarkDate.day(end) : nil
+        let parts = DaymarkDate.calendar.dateComponents([.hour, .minute], from: time)
+        value.time = hasTime ? String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0) : nil
+        return value
+    }
+
+    var body: some View {
+        EditorPanel(title: routine == nil ? "고정 일정 추가" : "고정 일정 편집") {
+            Form {
+                Section {
+                    TextField("이름", text: $draft.title)
+                    Picker("카테고리", selection: $draft.categoryID) {
+                        ForEach(store.categories) { Text($0.title).tag($0.id) }
+                    }
+                    TextField("메모", text: $draft.notes, axis: .vertical).lineLimit(1...3)
+                }
+                Section("반복") {
+                    Picker("주기", selection: $draft.frequency) {
+                        ForEach(RoutineFrequency.allCases) { Text($0.title).tag($0) }
+                    }
+                    Stepper("\(draft.every)\(draft.frequency.intervalUnit)마다", value: $draft.every, in: 1...52)
+                    if draft.frequency == .weekly { weekdayPicker }
+                    if draft.frequency == .monthly {
+                        Picker("매월 날짜", selection: $draft.monthDay) {
+                            ForEach(1...31, id: \.self) { Text("\($0)일").tag($0) }
+                        }
+                    }
+                }
+                Section("기간과 시간") {
+                    DatePicker("시작일", selection: $draft.start, displayedComponents: .date)
+                    Toggle("종료일 설정", isOn: $hasEnd)
+                    if hasEnd { DatePicker("종료일", selection: $end, in: draft.start..., displayedComponents: .date) }
+                    Toggle("시간 설정", isOn: $hasTime)
+                    if hasTime { DatePicker("시간", selection: $time, displayedComponents: .hourAndMinute) }
+                }
+            }
+            .formStyle(.grouped)
+            .environment(\.locale, Locale(identifier: "ko_KR"))
+            .onChange(of: draft.start) { _, start in if end < start { end = start } }
+        } actions: {
+            Button("취소", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+            Button("저장") { Task { if await store.saveRoutine(result, editing: routine) { dismiss() } } }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
+                .disabled(!result.isValid || store.isSaving)
+        }
+    }
+
+    private var weekdayPicker: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(["월", "화", "수", "목", "금", "토", "일"].enumerated()), id: \.offset) { index, label in
+                let bit = 1 << index
+                let selected = draft.weekdays & bit != 0
+                Button { draft.weekdays ^= bit } label: {
+                    Text(label).font(.subheadline.weight(selected ? .semibold : .regular))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .foregroundStyle(selected ? Color.accentColor : .primary)
+                        .background(selected ? Color.accentColor.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 6))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(label)요일")
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+    }
+}
+
 struct DeskSettings: View {
     let store: ReminderStore
     @Environment(\.dismiss) private var dismiss
@@ -115,11 +325,6 @@ struct DeskSettings: View {
     @State private var confirmCopy = false
     @State private var copyMessage: String?
     #endif
-
-    private struct CategorySelection: Identifiable {
-        let category: DaymarkCategory?
-        var id: String { category?.id ?? "new" }
-    }
 
     var body: some View {
         #if os(macOS)
