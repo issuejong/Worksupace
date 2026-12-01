@@ -1,0 +1,116 @@
+export class SessionExpired extends Error {
+  constructor() { super('로그인이 만료됐어요. 다시 로그인해 주세요.'); }
+}
+
+class RequestError extends Error {
+  constructor(message, status, code) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+async function jsonRequest(url, { method = 'GET', headers = {}, body } = {}) {
+  let response;
+  try {
+    response = await fetch(url, {
+      method,
+      headers: body === undefined ? headers : { ...headers, 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(20000),
+    });
+  } catch {
+    throw new Error('서버에 연결할 수 없어요. 인터넷 연결을 확인해 주세요.');
+  }
+  const result = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new RequestError(result?.message ?? result?.msg, response.status, result?.code ?? result?.error_code);
+  }
+  return result;
+}
+
+export async function connectCloud() {
+  const config = await jsonRequest('/api/config');
+  if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(config?.url ?? '') || !config?.key?.startsWith('sb_publishable_')) {
+    throw new Error('동기화 주소를 확인할 수 없어요.');
+  }
+  return new Cloud(config);
+}
+
+class Cloud {
+  constructor({ url, key }) {
+    this.url = url;
+    this.headers = { apikey: key };
+    this.storageKey = `todobyjong-session:${url}`;
+    try { this.session = JSON.parse(sessionStorage.getItem(this.storageKey)); } catch { this.session = null; }
+  }
+
+  get email() { return this.session?.user?.email ?? ''; }
+  get signedIn() { return Boolean(this.session?.refresh_token); }
+
+  setSession(session) {
+    this.session = session;
+    if (session) sessionStorage.setItem(this.storageKey, JSON.stringify(session));
+    else sessionStorage.removeItem(this.storageKey);
+  }
+
+  async login(email, password) {
+    try {
+      this.setSession(await this.token('password', { email, password }));
+    } catch (error) {
+      if (error.status === 400 || error.status === 401) throw new Error('이메일과 비밀번호를 확인해 주세요.');
+      throw error;
+    }
+  }
+
+  token(grant, body) {
+    return jsonRequest(`${this.url}/auth/v1/token?grant_type=${grant}`, { method: 'POST', headers: this.headers, body });
+  }
+
+  async refresh() {
+    if (!this.signedIn) throw new SessionExpired();
+    this.refreshing ??= (async () => {
+      try { this.setSession(await this.token('refresh_token', { refresh_token: this.session.refresh_token })); }
+      catch (error) {
+        if ([400, 401, 403].includes(error.status)) {
+          this.setSession(null);
+          throw new SessionExpired();
+        }
+        throw error;
+      } finally { this.refreshing = null; }
+    })();
+    await this.refreshing;
+  }
+
+  async logout() {
+    if (this.refreshing) await this.refreshing.catch(() => {});
+    try {
+      if (this.signedIn) {
+        await jsonRequest(`${this.url}/auth/v1/logout?scope=local`, {
+          method: 'POST', headers: { ...this.headers, Authorization: `Bearer ${this.session.access_token}` },
+        });
+      }
+    } finally { this.setSession(null); }
+  }
+
+  async rpc(name, body = {}) {
+    if (!this.signedIn) throw new SessionExpired();
+    if (this.session.expires_at <= Date.now() / 1000 + 45) await this.refresh();
+    const call = () => jsonRequest(`${this.url}/rest/v1/rpc/${name}`, {
+      method: 'POST', headers: { ...this.headers, Authorization: `Bearer ${this.session.access_token}` }, body,
+    });
+    try { return await call(); }
+    catch (error) {
+      if (error.status !== 401) {
+        if (error.code === '23505') throw new Error('같은 이름의 카테고리가 있어요.');
+        throw error;
+      }
+      await this.refresh();
+      return await call();
+    }
+  }
+
+  snapshot() { return this.rpc('todo_snapshot'); }
+  change(kind, payload = {}) { return this.rpc('todo_change', { kind, payload }); }
+}
