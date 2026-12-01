@@ -235,6 +235,46 @@ final class ReminderStore {
         }
     }
 
+    func move(_ task: DaymarkTask, to date: Date) {
+        do {
+            let account = try requireAccount()
+            let reminder = try editableReminder(task.id, accountID: account.id)
+            let calendar = DaymarkDate.calendar
+            let day = calendar.dateComponents([.calendar, .year, .month, .day], from: date)
+            if let previous = reminder.dueDateComponents,
+               let scheduled = Self.day(from: previous),
+               let shift = calendar.dateComponents([.day], from: scheduled, to: date).day {
+                if let start = reminder.startDateComponents {
+                    reminder.startDateComponents = Self.shiftDateComponents(start, by: shift, calendar: calendar) ?? day
+                } else {
+                    reminder.startDateComponents = day
+                }
+                reminder.dueDateComponents = Self.shiftDateComponents(previous, by: shift, calendar: calendar) ?? day
+            } else {
+                reminder.startDateComponents = day
+                reminder.dueDateComponents = day
+            }
+            try eventStore.save(reminder, commit: true)
+            replaceTask(with: Self.snapshot(reminder))
+            reload()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private static func shiftDateComponents(_ components: DateComponents, by days: Int, calendar: Calendar) -> DateComponents? {
+        var dayCalendar = calendar
+        if let timeZone = components.timeZone { dayCalendar.timeZone = timeZone }
+        guard let date = dayCalendar.date(from: components),
+              let moved = dayCalendar.date(byAdding: .day, value: days, to: date) else { return nil }
+        let day = dayCalendar.dateComponents([.year, .month, .day], from: moved)
+        var movedComponents = components
+        movedComponents.year = day.year
+        movedComponents.month = day.month
+        movedComponents.day = day.day
+        return movedComponents
+    }
+
     func delete(_ task: DaymarkTask) {
         do {
             let account = try requireAccount()
@@ -398,10 +438,7 @@ final class ReminderStore {
 
     private nonisolated static func snapshot(_ reminder: EKReminder) -> DaymarkTask? {
         guard let calendar = reminder.calendar, let title = reminder.title else { return nil }
-        let date = reminder.dueDateComponents.flatMap { components -> Date? in
-            guard let year = components.year, let month = components.month, let day = components.day else { return nil }
-            return DaymarkDate.calendar.date(from: DateComponents(year: year, month: month, day: day))
-        }
+        let date = reminder.dueDateComponents.flatMap(Self.day(from:))
         let rules = reminder.recurrenceRules ?? []
         let repeats = rules.count == 1 ? DaymarkRepeat(rule: rules[0]) : .never
         return DaymarkTask(
@@ -409,6 +446,11 @@ final class ReminderStore {
             notes: reminder.notes ?? "", date: date, isComplete: reminder.isCompleted, repeats: repeats,
             hasOtherRepeat: !rules.isEmpty && repeats == .never, created: reminder.creationDate ?? .distantPast
         )
+    }
+
+    private nonisolated static func day(from components: DateComponents) -> Date? {
+        guard let year = components.year, let month = components.month, let day = components.day else { return nil }
+        return DaymarkDate.calendar.date(from: DateComponents(year: year, month: month, day: day))
     }
 }
 

@@ -376,6 +376,9 @@ struct DaymarkView: View {
             }
             Menu {
                 Button("편집") { activeSheet = .task(task) }
+                if !task.isComplete && task.date != today {
+                    Button("오늘로 옮기기") { store.move(task, to: today) }
+                }
                 Button("삭제", role: .destructive) { taskToDelete = task }
             } label: {
                 Image(systemName: "ellipsis")
