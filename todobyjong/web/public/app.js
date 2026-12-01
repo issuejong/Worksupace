@@ -11,6 +11,7 @@ const settingsDialog = element('settings-dialog');
 const deleteDialog = element('delete-dialog');
 const routineDialog = element('routine-editor');
 const routinesDialog = element('routines-dialog');
+const historyDialog = element('history-dialog');
 const taskForm = element('task-form');
 const categoryForm = element('category-form');
 const routineForm = element('routine-form');
@@ -60,10 +61,10 @@ function selectDay(date) {
 
 function visibleCategory(id) { return !categoryFilter || id === categoryFilter; }
 
-function routinesFor(day) {
+function routinesFor(day, filter = visibleCategory) {
   const statuses = new Map((snapshot.routine_days ?? []).filter((entry) => entry.scheduled_on === day)
     .map((entry) => [entry.routine_id, entry.status]));
-  return (snapshot.routines ?? []).filter((routine) => visibleCategory(routine.category_id)
+  return (snapshot.routines ?? []).filter((routine) => filter(routine.category_id)
     && (statuses.has(routine.id) || routineOccurs(routine, day)))
     .map((routine) => ({ routine, day, status: statuses.get(routine.id) }))
     .sort((a, b) => (a.routine.time_of_day ?? '24:00').localeCompare(b.routine.time_of_day ?? '24:00'));
@@ -362,6 +363,63 @@ async function write(kind, payload, status, button, planner = false) {
   return true;
 }
 
+function renderHistory(view) {
+  const results = element('history-results');
+  element('history-field').hidden = view === 'stats';
+  for (const button of historyDialog.querySelectorAll('[data-history-view]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.historyView === view));
+  }
+  if (view === 'stats') {
+    const days = calendarDays(selected, true).filter((date) => date.getMonth() === selected.getMonth()).map(dateKey);
+    const dates = new Set(days);
+    const entries = snapshot.tasks.filter((task) => dates.has(task.due_date))
+      .map((task) => ({ category: task.category_id, done: task.is_complete }));
+    for (const day of days) {
+      for (const { routine, status } of routinesFor(day, () => true)) {
+        if (status !== 'skipped') entries.push({ category: routine.category_id, done: status === 'completed' });
+      }
+    }
+    results.replaceChildren(node('h3', '', longMonth.format(selected)));
+    if (!entries.length) {
+      results.append(node('p', 'empty', '이번 달에 등록된 일정이 없어요.'));
+      return;
+    }
+    const addProgress = (title, items) => {
+      if (!items.length) return;
+      const count = items.filter(({ done }) => done).length;
+      const field = node('label', 'history-progress', `${title} · ${count} / ${items.length} 완료`);
+      const progress = node('progress');
+      progress.max = items.length;
+      progress.value = count;
+      field.append(progress);
+      results.append(field);
+    };
+    addProgress('전체', entries);
+    for (const category of snapshot.categories) {
+      addProgress(category.title, entries.filter((entry) => entry.category === category.id));
+    }
+    return;
+  }
+
+  const query = element('history-query').value.trim().normalize().toLocaleLowerCase('ko-KR');
+  const categoryTitles = new Map(snapshot.categories.map(({ id, title }) => [id, title]));
+  results.replaceChildren();
+  if (!query) return;
+  const addMatch = (item, detail, open) => {
+    const category = categoryTitles.get(item.category_id) ?? '';
+    if (![item.title, item.notes ?? '', category].some((value) => value.normalize().toLocaleLowerCase('ko-KR').includes(query))) return;
+    const button = control('quiet history-result', item.title, () => {
+      historyDialog.close();
+      open(item);
+    });
+    button.append(node('small', '', [category, detail].filter(Boolean).join(' · ')));
+    results.append(button);
+  };
+  for (const task of snapshot.tasks) addMatch(task, task.due_date ?? '날짜 미정', openTask);
+  for (const routine of snapshot.routines ?? []) addMatch(routine, '고정 일정', openRoutine);
+  if (!results.childElementCount) results.append(node('p', 'empty', '검색 결과가 없어요.'));
+}
+
 function openTask(task) {
   editingTask = task;
   const fields = taskForm.elements;
@@ -560,6 +618,16 @@ element('add-category').addEventListener('click', () => openCategory());
 element('routines-open').addEventListener('click', showRoutines);
 element('add-routine').addEventListener('click', () => { routinesDialog.close(); openRoutine(); });
 element('today-button').addEventListener('click', () => selectDay(new Date()));
+element('history-open').addEventListener('click', () => {
+  element('history-query').value = '';
+  renderHistory('search');
+  historyDialog.showModal();
+  element('history-query').focus();
+});
+element('history-query').addEventListener('input', () => renderHistory('search'));
+for (const button of historyDialog.querySelectorAll('[data-history-view]')) {
+  button.addEventListener('click', () => renderHistory(button.dataset.historyView));
+}
 element('settings-open').addEventListener('click', () => settingsDialog.showModal());
 element('refresh').addEventListener('click', () => { settingsDialog.close(); void refresh(true); });
 element('retry-connection').addEventListener('click', connect);

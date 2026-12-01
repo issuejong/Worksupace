@@ -443,6 +443,136 @@ struct DeskSettings: View {
     }
 }
 
+struct PlannerHistory: View {
+    let store: ReminderStore
+    let date: Date
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+    @State private var showStats = false
+    @State private var selectedItem: ResultItem?
+
+    private enum ResultItem: Identifiable {
+        case task(DaymarkTask, DaymarkCategory)
+        case routine(DaymarkRoutine, DaymarkCategory)
+
+        var id: String {
+            switch self {
+            case let .task(task, _): "task-\(task.id)"
+            case let .routine(routine, _): "routine-\(routine.id)"
+            }
+        }
+    }
+
+    private var results: [ResultItem] {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { return [] }
+        let categories = Dictionary(uniqueKeysWithValues: store.categories.map { ($0.id, $0) })
+        let tasks: [ResultItem] = store.tasks.compactMap { task in
+            guard let category = categories[task.categoryID],
+                  [task.title, task.notes, category.title].contains(where: { $0.localizedStandardContains(term) }) else { return nil }
+            return .task(task, category)
+        }
+        let routines: [ResultItem] = store.routines.compactMap { routine in
+            guard let category = categories[routine.draft.categoryID],
+                  [routine.draft.title, routine.draft.notes, category.title].contains(where: { $0.localizedStandardContains(term) }) else { return nil }
+            return .routine(routine, category)
+        }
+        return tasks + routines
+    }
+
+    private var monthEntries: [(category: String, done: Bool)] {
+        guard let month = DaymarkDate.calendar.dateInterval(of: .month, for: date) else { return [] }
+        let tasks = store.tasks.filter { task in
+            guard let day = task.date else { return false }
+            return day >= month.start && day < month.end
+        }.map { (category: $0.categoryID, done: $0.isComplete) }
+        let days = DaymarkDate.monthGrid(containing: date).filter { $0 >= month.start && $0 < month.end }
+        let routines = days.flatMap { store.routineOccurrences(on: $0) }.filter { $0.status != .skipped }
+        return tasks + routines.map { (category: $0.routine.draft.categoryID, done: $0.status == .completed) }
+    }
+
+    var body: some View {
+        EditorPanel(title: "검색 및 완료 현황") {
+            VStack(spacing: 12) {
+                Picker("보기", selection: $showStats) {
+                    Text("검색").tag(false)
+                    Text("월간 완료").tag(true)
+                }
+                .pickerStyle(.segmented)
+                if !showStats {
+                    TextField("제목, 메모, 카테고리 검색", text: $query)
+                        .textFieldStyle(.roundedBorder)
+                }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        if showStats { statistics } else { searchResults }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .padding(16)
+        } actions: {
+            Button("닫기") { dismiss() }.keyboardShortcut(.cancelAction)
+        }
+        .sheet(item: $selectedItem) { item in
+            switch item {
+            case let .task(task, category): TaskEditor(store: store, task: task, date: date, category: category)
+            case let .routine(routine, category): RoutineEditor(store: store, routine: routine, date: date, category: category)
+            }
+        }
+    }
+
+    @ViewBuilder private var searchResults: some View {
+        let matches = results
+        if matches.isEmpty && !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            Text("검색 결과가 없어요.").foregroundStyle(.secondary)
+        }
+        ForEach(matches) { item in
+            Button { selectedItem = item } label: {
+                switch item {
+                case let .task(task, category):
+                    resultLabel(task.title, "\(category.title) · \(task.date.map { DaymarkDate.label($0, format: "yyyy. M. d.") } ?? "날짜 미정")")
+                case let .routine(routine, category):
+                    resultLabel(routine.draft.title, "\(category.title) · 고정 일정")
+                }
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func resultLabel(_ title: String, _ detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.body.weight(.medium))
+            Text(detail).font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder private var statistics: some View {
+        let entries = monthEntries
+        Text(DaymarkDate.label(date, format: "yyyy년 M월")).font(.headline)
+        if entries.isEmpty {
+            Text("이번 달에 등록된 일정이 없어요.").foregroundStyle(.secondary)
+        } else {
+            progress("전체", done: entries.filter(\.done).count, total: entries.count)
+            ForEach(store.categories) { category in
+                let counts = entries.filter { $0.category == category.id }
+                if !counts.isEmpty { progress(category.title, done: counts.filter(\.done).count, total: counts.count) }
+            }
+        }
+    }
+
+    private func progress(_ title: String, done: Int, total: Int) -> some View {
+        ProgressView(value: Double(done), total: Double(total)) {
+            Text(title)
+        } currentValueLabel: {
+            Text("\(done) / \(total) 완료")
+        }
+    }
+}
+
 struct EditorPanel<Content: View, Actions: View>: View {
     let title: String
     @ViewBuilder let content: Content
