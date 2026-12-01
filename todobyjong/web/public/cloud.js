@@ -120,5 +120,6 @@ class Cloud {
   }
 
   snapshot() { return this.rpc('todo_snapshot'); }
+  plannerChange(kind, payload) { return this.rpc('todo_planner_change', { kind, payload }); }
   change(kind, payload = {}) { return this.rpc('todo_change', { kind, payload }); }
 }
