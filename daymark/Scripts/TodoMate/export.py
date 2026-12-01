@@ -2,6 +2,7 @@
 """Prepare a review CSV from dates visible in a signed-in Todo Mate Mac window."""
 
 import argparse
+from collections import Counter
 import csv
 from datetime import date, timedelta
 import json
@@ -42,8 +43,8 @@ def calendar_point(day):
 
 def is_selected(image, point):
     x, y = point
-    samples = [image.getpixel((x + dx, y + dy)) for dx in (-8, 8) for dy in (-5, 0, 5)]
-    return sum(max(rgb) < 44 for rgb in samples) >= 4
+    box = image.crop((x - 12, y - 12, x + 13, y + 13)).convert("L")
+    return sum(box.histogram()[:44]) > 100
 
 
 def clean_text(text):
@@ -59,7 +60,7 @@ def read_screen(image, lines):
     entries = []
     task_centers = []
     for line in sorted(lines, key=lambda entry: (entry["y"], entry["x"])):
-        if not 0.427 <= line["x"] <= 0.57 or not 0.24 < line["y"] < 0.917:
+        if not 0.427 <= line["x"] <= 0.57 or not 0.20 < line["y"] < 0.917:
             continue
         y = round(line["y"] * SIZE[1])
         pixels = [image.getpixel((435, y + offset)) for offset in (-3, 0, 3)]
@@ -75,7 +76,7 @@ def read_screen(image, lines):
             entries.append(("done" if complete else "open", title, line["confidence"]))
     missing = False
     run_start = None
-    for y in range(190, 717):
+    for y in range(153, 717):
         color = image.getpixel((435, y))
         if sum(color) / 3 < 232:
             if run_start is None:
@@ -120,6 +121,8 @@ def collect_rows(entries, day):
 
 
 class CalendarScreen:
+    task_area = (428, 152, 929, 717)
+
     def __init__(self, helper, temporary, recognizer):
         self.helper = helper
         self.recognizer = recognizer
@@ -141,7 +144,7 @@ class CalendarScreen:
     def recognize(self, image):
         # Keep recognition limited to the month label and task rows.
         masked = Image.new("RGB", SIZE, (255, 255, 255))
-        for bounds in [(102, 281, 303, 312), (457, 181, 928, 718)]:
+        for bounds in [(102, 281, 303, 312), (457, 151, 928, 718)]:
             masked.paste(image.crop(bounds), bounds[:2])
         masked.resize((1500, 1173)).save(self.crop)
         self.recognizer.stdin.write(str(self.crop) + "\n")
@@ -168,17 +171,25 @@ class CalendarScreen:
         if not is_selected(image, point):
             return [], {"선택된 날짜를 확인하지 못함"}
 
+        for _ in range(12):
+            fingerprint = image.crop(self.task_area).tobytes()
+            self.scroll(750)
+            image = self.grab()
+            if image.crop(self.task_area).tobytes() == fingerprint:
+                break
+        else:
+            return [], {"목록 시작을 확인하지 못함"}
+
         lines = self.recognize(image)
         if identify_month(lines) != day.replace(day=1):
             return [], {"표시된 월이 다름"}
         entries, missing_text = read_screen(image, lines)
         issues = {"읽지 못한 할 일 표시"} if missing_text else set()
-        area = (428, 188, 929, 716)
-        fingerprint = image.crop(area).tobytes()
+        fingerprint = image.crop(self.task_area).tobytes()
         for _ in range(30):
-            self.scroll(-350)
+            self.scroll(-225)
             new_image = self.grab()
-            new_fingerprint = new_image.crop(area).tobytes()
+            new_fingerprint = new_image.crop(self.task_area).tobytes()
             if new_fingerprint == fingerprint:
                 break
             fingerprint = new_fingerprint
@@ -191,7 +202,6 @@ class CalendarScreen:
         else:
             issues.add("목록 끝을 확인하지 못함")
         rows, text_issues = collect_rows(entries, day)
-        self.scroll(750)
         return rows, issues | text_issues
 
 
@@ -201,6 +211,7 @@ def main():
     parser.add_argument("--from", dest="start", type=date.fromisoformat, required=True)
     parser.add_argument("--through", dest="end", type=date.fromisoformat, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--resume", action="store_true", help="Resume the same output and date range after an interruption")
     args = parser.parse_args()
     if not 0 <= (args.end - args.start).days <= 366:
         parser.error("한 번에 읽을 날짜 범위는 최대 367일입니다.")
@@ -209,23 +220,51 @@ def main():
 
     os.umask(0o077)
     helper = args.helper.resolve()
+    day = resume_day(args, review_file)
+    if day < args.start:
+        print("지정한 날짜를 이미 모두 읽었습니다.")
+        return
     with tempfile.TemporaryDirectory(prefix="todobyjong-history-") as temporary, subprocess.Popen(
         [helper, "recognize-stream"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
     ) as recognizer:
         try:
-            export(args, CalendarScreen(helper, Path(temporary), recognizer), review_file, parser)
+            export(args, day, CalendarScreen(helper, Path(temporary), recognizer), review_file, parser)
         finally:
             recognizer.terminate()
 
 
-def export(args, screen, review_file, parser):
+def resume_day(args, review_file):
     day = args.end
+    if not args.resume:
+        return day
+    if not args.output.is_file() or not review_file.is_file():
+        raise ValueError("이어서 읽으려면 CSV와 검토 기록이 모두 있어야 합니다.")
+    with args.output.open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        if reader.fieldnames != FIELDS:
+            raise ValueError("이어서 읽을 CSV 열 이름이 다릅니다.")
+        rows = Counter(row["날짜"] for row in reader)
+    with review_file.open(encoding="utf-8") as stream:
+        for line in stream:
+            result = json.loads(line)
+            if day < args.start or result["date"] != day.isoformat() or rows.pop(result["date"], 0) != result["rows"]:
+                raise ValueError("저장된 범위나 행 수가 다릅니다. 새 경로를 사용해 읽어 주세요.")
+            day -= timedelta(days=1)
+    if rows:
+        raise ValueError("CSV에 검토 기록이 없는 날짜가 있습니다. 새 경로를 사용해 읽어 주세요.")
+    return day
+
+
+def export(args, day, screen, review_file, parser):
     month = identify_month(screen.recognize(screen.grab()))
     if month != day.replace(day=1):
         parser.error(f"투두메이트 달력을 {day:%Y년 %m월}로 열어 주세요.")
-    with args.output.open("x", encoding="utf-8-sig", newline="") as stream, review_file.open("x", encoding="utf-8") as review:
+    mode = "a" if args.resume else "x"
+    with args.output.open(mode, encoding="utf-8-sig", newline="") as stream, review_file.open(mode, encoding="utf-8") as review:
         writer = csv.DictWriter(stream, fieldnames=FIELDS)
-        writer.writeheader()
+        if not args.resume:
+            writer.writeheader()
+            stream.flush()
         while day >= args.start:
             target = day.replace(day=1)
             if target != month:
