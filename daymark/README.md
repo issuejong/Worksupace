@@ -4,7 +4,7 @@
 
 ## 윈도우 웹과 동기화
 
-1. 윈도우에서는 배포된 todobyjong 웹 주소를 Chrome이나 Edge에서 열고 전용 계정으로 로그인합니다.
+1. 윈도우에서는 [todobyjong 웹](https://todobyjong.vercel.app)을 Chrome이나 Edge에서 열고 전용 계정으로 로그인합니다.
 2. 맥과 아이폰에서 **설정 → 웹 동기화**에 같은 웹 주소, 이메일, 비밀번호를 입력합니다. 앱을 열거나 사용 중이면 약 30초마다 새 목록을 확인합니다.
 3. 전에 미리 알림으로 저장한 목록은 맥에서 선택했던 저장 계정을 확인한 뒤 웹 동기화 설정의 **기존 미리 알림을 웹으로 복사**를 사용합니다. 원본에는 손대지 않습니다. 날짜, 카테고리, 제목, 메모, 완료 상태, 단순 반복이 복사됩니다. 사용자 지정 반복은 원본에 남습니다.
 
@@ -14,7 +14,7 @@
 
 - Supabase에 `Northeast Asia (Seoul)` (`ap-northeast-2`) 프로젝트를 만들고 [`supabase/migrations`](supabase/migrations)를 파일명 순서로 적용합니다.
 - Supabase Authentication에서 이메일 로그인을 켜고, **Users**에서 사용할 개인 계정을 생성하고 이메일을 확인 처리합니다. SQL Editor에서 `insert into public.todo_accounts (owner_id) values ('개인 계정의 UUID');`로 해당 계정에 데이터 접근 권한을 부여합니다. 동일한 이메일과 비밀번호로 모든 기기에 로그인합니다.
-- GitHub `todobyjong` 저장소를 Vercel의 `todobyjong`에 연결하고 Root Directory를 `web`으로 지정합니다. `main`에 푸시하면 운영 배포가 시작됩니다.
+- [GitHub todobyjong 저장소](https://github.com/issuejong/todobyjong)를 Vercel의 `todobyjong`에 연결합니다. Root Directory는 `web`이고, `main`에 푸시하면 운영 배포가 시작됩니다.
 - Vercel 프로젝트 환경 변수에 `SUPABASE_URL`과 `SUPABASE_PUBLISHABLE_KEY`를 연결합니다. `/api/config`는 브라우저와 앱에 프로젝트 URL과 공개 키를 전달합니다.
 - `web/vercel.json`에 함수 리전을 서울 `icn1`로 설정합니다. 배포 후 `/api/config` 함수의 실제 배포 리전을 확인합니다. 할 일은 Supabase 로그인과 사용자별 데이터 접근 정책으로 보호합니다.
 
