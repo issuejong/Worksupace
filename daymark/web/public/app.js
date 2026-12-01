@@ -197,6 +197,7 @@ function message(target, content) {
 }
 
 function errorMessage(error) {
+  if (error.code === '42501') return 'todobyjong에 등록된 개인 계정으로 로그인해 주세요.';
   return error instanceof SessionExpired || !error.status ? error.message : '작업을 마치지 못했어요. 잠시 후 다시 시도해 주세요.';
 }
 
@@ -317,7 +318,10 @@ loginForm.addEventListener('submit', async (event) => {
     await cloud.login(data.get('email').trim(), data.get('password'));
     await enterWorkspace();
     loginForm.reset();
-  } catch (error) { message(element('login-status'), errorMessage(error)); }
+  } catch (error) {
+    if (error.code === '42501') await cloud.logout().catch(() => {});
+    message(element('login-status'), errorMessage(error));
+  }
   finally { button.disabled = false; }
 });
 

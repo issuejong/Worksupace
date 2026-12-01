@@ -71,7 +71,7 @@ enum CloudDate {
 @MainActor
 final class CloudTodoClient {
     enum CloudError: LocalizedError {
-        case invalidAddress, unavailable, invalidLogin, expired, duplicateCategory, requestFailed
+        case invalidAddress, unavailable, invalidLogin, expired, duplicateCategory, ownerOnly, requestFailed
 
         var errorDescription: String? {
             switch self {
@@ -80,6 +80,7 @@ final class CloudTodoClient {
             case .invalidLogin: "이메일과 비밀번호를 확인해 주세요."
             case .expired: "로그인이 만료됐어요. 설정에서 다시 로그인해 주세요."
             case .duplicateCategory: "같은 이름의 카테고리가 있어요."
+            case .ownerOnly: "todobyjong에 등록된 개인 계정으로 로그인해 주세요."
             case .requestFailed: "동기화 작업을 마치지 못했어요. 잠시 후 다시 시도해 주세요."
             }
         }
@@ -192,6 +193,8 @@ final class CloudTodoClient {
             }
         } catch let error as HTTPError where error.code == "23505" {
             throw CloudError.duplicateCategory
+        } catch let error as HTTPError where error.code == "42501" {
+            throw CloudError.ownerOnly
         } catch let error as CloudError {
             throw error
         } catch is URLError {
