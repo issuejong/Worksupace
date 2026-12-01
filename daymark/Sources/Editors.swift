@@ -243,7 +243,7 @@ private struct ImportView: View {
             if let batch, !didImport {
                 Button(busy ? "가져오는 중…" : "\(batch.tasks.count)개 가져오기") { importBatch(batch) }
                     .buttonStyle(.borderedProminent)
-                    .disabled(busy)
+                    .disabled(busy || store.isImporting)
             }
         }
         .interactiveDismissDisabled(busy)
@@ -270,6 +270,13 @@ private struct ImportView: View {
             let undated = batch.tasks.filter { $0.date == nil }.count
             Text("읽은 할 일 \(batch.tasks.count)개 · 완료 \(completed)개 · 날짜 미정 \(undated)개")
                 .font(.subheadline.weight(.semibold))
+            if let dates = batch.dateRange {
+                let first = DaymarkDate.label(dates.lowerBound, format: "yyyy.M.d")
+                let last = DaymarkDate.label(dates.upperBound, format: "yyyy.M.d")
+                Text(first == last ? first : "\(first) ~ \(last)")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
             if batch.rejectedRows > 0 {
                 Text("읽지 못한 행 \(batch.rejectedRows)개는 건너뜁니다.")
                     .font(.footnote)

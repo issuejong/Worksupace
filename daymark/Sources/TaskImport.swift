@@ -5,6 +5,12 @@ struct ImportBatch {
     let tasks: [ImportTask]
     let rejectedRows: Int
 
+    var dateRange: ClosedRange<Date>? {
+        let dates = tasks.compactMap(\.date)
+        guard let first = dates.min(), let last = dates.max() else { return nil }
+        return first...last
+    }
+
     static func fromFile(_ url: URL) throws -> Self {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }

@@ -25,6 +25,7 @@ final class ReminderStore {
     private(set) var categories: [DaymarkCategory] = []
     private(set) var tasks: [DaymarkTask] = []
     private(set) var isLoading = false
+    private(set) var isImporting = false
     var errorMessage: String?
 
     init(demo: Bool = false) {
@@ -247,6 +248,9 @@ final class ReminderStore {
     }
 
     func importTasks(_ incoming: [ImportTask]) async throws -> (added: Int, skipped: Int) {
+        guard !isImporting else { throw StoreError.importInProgress }
+        isImporting = true
+        defer { isImporting = false }
         let account = try requireAccount()
         var calendarsByName: [String: EKCalendar] = [:]
         let calendars = managedCalendars(in: account.id)
@@ -439,7 +443,7 @@ private extension DaymarkRepeat {
 }
 
 private enum StoreError: LocalizedError {
-    case missingAccount, missingCategory, missingTask, emptyTitle, invalidCategory, duplicateCategory, couldNotRead
+    case missingAccount, missingCategory, missingTask, emptyTitle, invalidCategory, duplicateCategory, couldNotRead, importInProgress
 
     var errorDescription: String? {
         switch self {
@@ -450,6 +454,7 @@ private enum StoreError: LocalizedError {
         case .invalidCategory: "카테고리 이름을 1~80자로 입력해 주세요."
         case .duplicateCategory: "같은 이름의 카테고리가 이미 있어요."
         case .couldNotRead: "기존 할 일을 확인하지 못했어요. 잠시 후 다시 시도해 주세요."
+        case .importInProgress: "다른 창에서 기존 할 일을 가져오고 있어요. 끝난 뒤 다시 시도해 주세요."
         }
     }
 }
