@@ -39,6 +39,7 @@ final class ReminderStore {
     var errorMessage: String?
 
     var ready: Bool { cloudSite == nil ? access == .fullAccess && activeAccount != nil : cloudAccount != nil }
+    var socialClient: CloudTodoClient? { cloudAccount == nil ? nil : cloudClient }
 
     init(demo: Bool = false) {
         self.demo = demo

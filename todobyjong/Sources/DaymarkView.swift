@@ -119,6 +119,8 @@ struct DaymarkView: View {
                 RoutineManager(store: store, date: selected)
             case .history:
                 PlannerHistory(store: store, date: selected)
+            case .social:
+                if let client = store.socialClient { SocialView(client: client) }
             case let .routine(routine):
                 if let category = quickCategory {
                     RoutineEditor(store: store, routine: routine, date: selected, category: category)
@@ -152,6 +154,15 @@ struct DaymarkView: View {
                 .font(.headline.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
             Spacer()
+            if store.socialClient != nil {
+                Button { activeSheet = .social } label: {
+                    Image(systemName: "person.2")
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("친구와 공개 피드")
+                .help("친구와 공개 피드")
+            }
             if store.ready {
                 Button { activeSheet = .history } label: {
                     Image(systemName: "magnifyingglass")
@@ -775,7 +786,7 @@ struct DaymarkView: View {
 private enum DeskSheet: Identifiable {
     case task(DaymarkTask?)
     case routine(DaymarkRoutine)
-    case category, categories, calendar, routines, history
+    case category, categories, calendar, routines, history, social
     #if os(iOS)
     case settings
     #endif
@@ -789,6 +800,7 @@ private enum DeskSheet: Identifiable {
         case .calendar: "calendar"
         case .routines: "routines"
         case .history: "history"
+        case .social: "social"
         #if os(iOS)
         case .settings: "settings"
         #endif

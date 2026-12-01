@@ -443,6 +443,267 @@ struct DeskSettings: View {
     }
 }
 
+struct SocialView: View {
+    let client: CloudTodoClient
+    @Environment(\.dismiss) private var dismiss
+    @State private var snapshot: Snapshot?
+    @State private var conversation: Person?
+    @State private var messages: [Message] = []
+    @State private var handle = ""
+    @State private var displayName = ""
+    @State private var friendHandle = ""
+    @State private var post = ""
+    @State private var reply = ""
+    @State private var notice: String?
+    @State private var busy = false
+
+    private struct Person: Decodable, Identifiable {
+        let owner_id: String
+        let handle: String
+        let display_name: String
+        var id: String { owner_id }
+        var label: String { "\(display_name) (@\(handle))" }
+    }
+
+    private struct Post: Decodable, Identifiable {
+        let id: String
+        let author_id: String
+        let body: String
+    }
+
+    private struct Friendship: Decodable, Identifiable {
+        let requester: String
+        let recipient: String
+        let accepted: Bool
+        var id: String { "\(requester)/\(recipient)" }
+        var filters: [String: String] { ["requester": "eq.\(requester)", "recipient": "eq.\(recipient)"] }
+
+        func other(than account: String) -> String { requester == account ? recipient : requester }
+    }
+
+    private struct Message: Decodable, Identifiable {
+        let id: String
+        let sender: String
+        let body: String
+    }
+
+    private struct Snapshot {
+        let account: String
+        let people: [String: Person]
+        let friends: [Friendship]
+        let posts: [Post]
+    }
+
+    var body: some View {
+        EditorPanel(title: "친구와 공개 피드") {
+            Form {
+                if let notice { Text(notice).foregroundStyle(.secondary) }
+                if let snapshot {
+                    if let conversation {
+                        conversationForm(conversation, account: snapshot.account)
+                    } else {
+                        if snapshot.people[snapshot.account] == nil {
+                            profileForm(account: snapshot.account)
+                        } else {
+                            friendForm(snapshot)
+                        }
+                        feed(snapshot)
+                    }
+                } else if busy {
+                    ProgressView("불러오는 중…")
+                }
+            }
+            .formStyle(.grouped)
+            .disabled(busy)
+        } actions: {
+            Button("새로고침") { perform { try await load() } }.disabled(busy)
+            Button("닫기") { dismiss() }.keyboardShortcut(.cancelAction)
+        }
+        .task { await run { try await load() } }
+    }
+
+    private func profileForm(account: String) -> some View {
+        Section("내 프로필") {
+            Text("친구가 볼 이름과 아이디를 정하세요. 기존 할 일은 비공개예요.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            TextField("아이디 (영문 소문자·숫자·밑줄)", text: $handle)
+            TextField("표시 이름", text: $displayName)
+            Button("프로필 만들기") {
+                perform {
+                    try await client.changeSocial("todo_profiles", body: [
+                        "owner_id": account, "handle": handle, "display_name": cleaned(displayName)
+                    ])
+                    try await load()
+                }
+            }
+            .disabled(!validHandle(handle) || !valid(displayName, limit: 40))
+        }
+    }
+
+    private func friendForm(_ snapshot: Snapshot) -> some View {
+        Section("친구") {
+            TextField("친구 아이디", text: $friendHandle)
+            Button("친구 요청 보내기") {
+                perform {
+                    let people: [Person] = try await client.socialRows("todo_profiles", filters: ["handle": "eq.\(friendHandle)", "limit": "1"])
+                    guard let person = people.first, person.id != snapshot.account else {
+                        notice = "다른 회원의 아이디를 확인해 주세요."
+                        return
+                    }
+                    try await client.changeSocial("todo_friendships", body: ["requester": snapshot.account, "recipient": person.id])
+                    friendHandle = ""
+                    try await load()
+                }
+            }
+            .disabled(!validHandle(friendHandle))
+            ForEach(snapshot.friends) { item in
+                if let person = snapshot.people[item.other(than: snapshot.account)] {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(person.label)
+                        HStack {
+                            if item.accepted {
+                                Button("메시지 보기") {
+                                    perform {
+                                        messages = try await readMessages(account: snapshot.account, other: person.id)
+                                        conversation = person
+                                        reply = ""
+                                    }
+                                }
+                            } else if item.recipient == snapshot.account {
+                                Button("수락") {
+                                    perform {
+                                        try await client.changeSocial("todo_friendships", method: "PATCH", filters: item.filters, body: ["accepted": true])
+                                        try await load()
+                                    }
+                                }
+                            } else {
+                                Text("수락 대기 중").foregroundStyle(.secondary)
+                            }
+                            Button(item.accepted ? "친구 삭제" : item.recipient == snapshot.account ? "거절" : "요청 취소", role: .destructive) {
+                                perform {
+                                    try await client.deleteSocial("todo_friendships", filters: item.filters)
+                                    try await load()
+                                }
+                            }
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                }
+            }
+        }
+    }
+
+    private func feed(_ snapshot: Snapshot) -> some View {
+        Section("공개 피드") {
+            if snapshot.people[snapshot.account] != nil {
+                TextField("회원에게 공개할 글", text: $post, axis: .vertical).lineLimit(2...4)
+                Button("공개하기") {
+                    perform {
+                        try await client.changeSocial("todo_posts", body: ["author_id": snapshot.account, "body": cleaned(post)])
+                        post = ""
+                        try await load()
+                    }
+                }
+                .disabled(!valid(post, limit: 1000))
+            }
+            ForEach(snapshot.posts) { item in
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(snapshot.people[item.author_id]?.label ?? "회원").font(.caption).foregroundStyle(.secondary)
+                    Text(item.body)
+                    if item.author_id == snapshot.account {
+                        Button("글 삭제", role: .destructive) {
+                            perform {
+                                try await client.deleteSocial("todo_posts", filters: ["id": "eq.\(item.id)"])
+                                try await load()
+                            }
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                }
+            }
+        }
+    }
+
+    private func conversationForm(_ person: Person, account: String) -> some View {
+        Section(person.label) {
+            Button("공개 피드로") {
+                conversation = nil
+                messages = []
+            }
+            ForEach(messages) { item in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(item.sender == account ? "나" : person.display_name).font(.caption).foregroundStyle(.secondary)
+                    Text(item.body)
+                }
+            }
+            TextField("메시지", text: $reply, axis: .vertical).lineLimit(2...4)
+            Button("보내기") {
+                perform {
+                    try await client.changeSocial("todo_messages", body: ["sender": account, "recipient": person.id, "body": cleaned(reply)])
+                    reply = ""
+                    messages = try await readMessages(account: account, other: person.id)
+                }
+            }
+            .disabled(!valid(reply, limit: 1000))
+        }
+    }
+
+    private func load() async throws {
+        let account = try await client.socialAccountID()
+        async let friendRows: [Friendship] = client.socialRows("todo_friendships")
+        async let postRows: [Post] = client.socialRows("todo_posts", filters: ["order": "created_at.desc,id.desc", "limit": "30"])
+        let (friends, posts) = try await (friendRows, postRows)
+        let ids = Array(Set([account] + friends.map { $0.other(than: account) } + posts.map(\.author_id)))
+        var people: [Person] = []
+        for start in stride(from: 0, to: ids.count, by: 40) {
+            let values = ids[start..<min(start + 40, ids.count)].joined(separator: ",")
+            let rows: [Person] = try await client.socialRows("todo_profiles", filters: ["owner_id": "in.(\(values))"])
+            people.append(contentsOf: rows)
+        }
+        snapshot = Snapshot(account: account, people: Dictionary(uniqueKeysWithValues: people.map { ($0.id, $0) }), friends: friends, posts: posts)
+        if let conversation {
+            if friends.contains(where: { $0.accepted && $0.other(than: account) == conversation.id }) {
+                messages = try await readMessages(account: account, other: conversation.id)
+            } else {
+                self.conversation = nil
+                messages = []
+            }
+        }
+    }
+
+    private func readMessages(account: String, other: String) async throws -> [Message] {
+        let rows: [Message] = try await client.socialRows("todo_messages", filters: [
+            "or": "(and(sender.eq.\(account),recipient.eq.\(other)),and(sender.eq.\(other),recipient.eq.\(account)))",
+            "order": "created_at.desc,id.desc", "limit": "50"
+        ])
+        return Array(rows.reversed())
+    }
+
+    private func perform(_ action: @escaping @MainActor () async throws -> Void) {
+        Task { await run(action) }
+    }
+
+    private func run(_ action: @MainActor () async throws -> Void) async {
+        guard !busy else { return }
+        busy = true
+        notice = nil
+        defer { busy = false }
+        do { try await action() }
+        catch let error as LocalizedError {
+            notice = error.errorDescription ?? "작업을 마치지 못했어요. 새로고침 후 다시 시도해 주세요."
+        } catch {
+            notice = "작업을 마치지 못했어요. 새로고침 후 다시 시도해 주세요."
+        }
+    }
+
+    private func cleaned(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private func valid(_ text: String, limit: Int) -> Bool { (1...limit).contains(cleaned(text).count) }
+    private func validHandle(_ text: String) -> Bool {
+        text.range(of: #"\A[a-z0-9_]{3,24}\z"#, options: .regularExpression) != nil
+    }
+}
+
 struct PlannerHistory: View {
     let store: ReminderStore
     let date: Date

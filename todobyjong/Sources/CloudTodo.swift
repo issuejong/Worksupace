@@ -143,7 +143,10 @@ final class CloudTodoClient {
     }
 
     private struct Session: Codable {
-        struct User: Codable { let email: String? }
+        struct User: Codable {
+            let id: String?
+            let email: String?
+        }
         let access_token: String
         let refresh_token: String
         let expires_at: TimeInterval
@@ -240,28 +243,71 @@ final class CloudTodoClient {
         try await rpc("todo_import", body: ImportRequest(payload: payload, source: source))
     }
 
+    func socialAccountID() async throws -> String {
+        if session?.user.id == nil { try await refresh() }
+        guard let id = session?.user.id else { throw CloudError.expired }
+        return id
+    }
+
+    func socialRows<Row: Decodable>(_ table: String, filters: [String: String] = [:]) async throws -> [Row] {
+        let data = try await rest(path: table, method: "GET", filters: filters)
+        return try JSONDecoder().decode([Row].self, from: data)
+    }
+
+    func changeSocial<Payload: Encodable>(_ table: String, method: String = "POST",
+                                          filters: [String: String] = [:], body: Payload) async throws {
+        _ = try await rest(path: table, method: method, filters: filters, body: JSONEncoder().encode(body))
+    }
+
+    func deleteSocial(_ table: String, filters: [String: String]) async throws {
+        _ = try await rest(path: table, method: "DELETE", filters: filters)
+    }
+
     private func rpc<Payload: Encodable, Result: Decodable>(_ name: String, body: Payload) async throws -> Result {
-        guard let current = session else { throw CloudError.expired }
-        if current.expires_at < Date().timeIntervalSince1970 + 45 { try await refresh() }
-        let url = configuration.url.appending(path: "rest/v1/rpc/\(name)")
         do {
-            do {
-                return try await Self.decode(request(url, token: session?.access_token, body: JSONEncoder().encode(body)))
-            } catch let error as HTTPError where error.status == 401 {
-                try await refresh()
-                return try await Self.decode(request(url, token: session?.access_token, body: JSONEncoder().encode(body)))
-            }
+            let data = try await rest(path: "rpc/\(name)", method: "POST", body: JSONEncoder().encode(body))
+            return try JSONDecoder().decode(Result.self, from: data)
         } catch let error as HTTPError where error.code == "23505" {
             throw CloudError.duplicateCategory
         } catch let error as HTTPError where error.code == "42501" {
             throw CloudError.ownerOnly
         } catch let error as CloudError {
             throw error
-        } catch is URLError {
-            throw CloudError.unavailable
         } catch {
             throw CloudError.requestFailed
         }
+    }
+
+    private func rest(path: String, method: String, filters: [String: String] = [:], body: Data? = nil) async throws -> Data {
+        guard let current = session else { throw CloudError.expired }
+        if current.expires_at < Date().timeIntervalSince1970 + 45 { try await refresh() }
+        let endpoint = configuration.url.appending(path: "rest/v1/\(path)")
+        let query = filters.map { URLQueryItem(name: $0.key, value: $0.value) }
+        let url = query.isEmpty ? endpoint : endpoint.appending(queryItems: query)
+        func send() async throws -> Data {
+            var authenticated = request(url, token: session?.access_token, body: body)
+            authenticated.httpMethod = method
+            return try await Self.responseData(authenticated)
+        }
+        do {
+            do {
+                return try await send()
+            } catch let error as HTTPError where error.status == 401 {
+                try await refresh()
+                return try await send()
+            }
+        } catch let error as HTTPError where error.code == "23505" {
+            if path.hasPrefix("rpc/") { throw error }
+            throw SocialError.duplicate
+        } catch is URLError {
+            throw CloudError.unavailable
+        }
+    }
+
+    enum SocialError: LocalizedError {
+        case duplicate
+
+        var errorDescription: String? { "이미 등록된 아이디 또는 친구 요청이에요." }
     }
 
     private func refresh() async throws {
@@ -303,12 +349,16 @@ final class CloudTodoClient {
     }
 
     private static func decode<T: Decodable>(_ request: URLRequest) async throws -> T {
+        try JSONDecoder().decode(T.self, from: await responseData(request))
+    }
+
+    private static func responseData(_ request: URLRequest) async throws -> Data {
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let status = (response as? HTTPURLResponse)?.statusCode else { throw CloudError.unavailable }
         guard (200 ..< 300).contains(status) else {
             throw HTTPError(status: status, code: (try? JSONDecoder().decode(ErrorBody.self, from: data))?.code)
         }
-        return try JSONDecoder().decode(T.self, from: data)
+        return data
     }
 
     private var sessionQuery: [String: Any] {
