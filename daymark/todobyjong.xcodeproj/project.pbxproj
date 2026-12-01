@@ -4,6 +4,20 @@
 	classes = {};
 	objectVersion = 56;
 	objects = {
+		000000000000000000000040 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = CloudTodo.swift;
+			sourceTree = "<group>";
+		};
+		000000000000000000000041 = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000040;
+		};
+		000000000000000000000042 = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000040;
+		};
 		000000000000000000000002 = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -81,6 +95,7 @@
 				000000000000000000000005,
 				000000000000000000000006,
 				000000000000000000000007,
+				000000000000000000000040,
 			);
 		};
 		00000000000000000000000E = {
@@ -140,6 +155,7 @@
 				000000000000000000000013,
 				000000000000000000000014,
 				000000000000000000000015,
+				000000000000000000000041,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -271,6 +287,7 @@
 				000000000000000000000022,
 				000000000000000000000023,
 				000000000000000000000024,
+				000000000000000000000042,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

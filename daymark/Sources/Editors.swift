@@ -47,9 +47,9 @@ struct TaskEditor: View {
                 .keyboardShortcut(.cancelAction)
             Button("저장") {
                 draft.date = hasDate ? DaymarkDate.day(date) : nil
-                if store.save(draft, editing: task) { dismiss() }
+                Task { if await store.save(draft, editing: task) { dismiss() } }
             }
-            .disabled(draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .disabled(store.isSaving || draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             .buttonStyle(.borderedProminent)
             .keyboardShortcut(.defaultAction)
         }
@@ -87,15 +87,17 @@ struct CategoryEditor: View {
         } actions: {
             Button("취소", role: .cancel) { dismiss() }
                 .keyboardShortcut(.cancelAction)
-            Button(category == nil ? "추가" : "저장") { save() }
-                .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || title.count > 80)
+            Button(category == nil ? "추가" : "저장") { Task { await save() } }
+                .disabled(store.isSaving || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || title.count > 80)
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
         }
     }
 
-    private func save() {
-        let saved = category.map { store.editCategory($0, name: title, color: color) } ?? store.addCategory(title, color: color)
+    private func save() async {
+        let saved: Bool
+        if let category { saved = await store.editCategory(category, name: title, color: color) }
+        else { saved = await store.addCategory(title, color: color) }
         if saved { dismiss() }
     }
 }
@@ -105,6 +107,14 @@ struct DeskSettings: View {
     @Environment(\.dismiss) private var dismiss
     @State private var categoryEditor: CategorySelection?
     @State private var showImport = false
+    @State private var address = ""
+    @State private var email = ""
+    @State private var password = ""
+    @State private var cloudError: String?
+    #if os(macOS)
+    @State private var confirmCopy = false
+    @State private var copyMessage: String?
+    #endif
 
     private struct CategorySelection: Identifiable {
         let category: DaymarkCategory?
@@ -114,7 +124,7 @@ struct DeskSettings: View {
     var body: some View {
         #if os(macOS)
         settingsForm
-            .frame(width: 440, height: 360)
+            .frame(width: 440, height: 470)
             .onAppear { store.reload() }
         #else
         EditorPanel(title: "설정") {
@@ -128,29 +138,29 @@ struct DeskSettings: View {
 
     private var settingsForm: some View {
         Form {
-            Section("저장 계정") {
-                if let active = store.activeAccount {
-                    Text(active.local ? "\(active.title) · 이 기기에 저장" : active.title)
-                }
-                if !store.accounts.isEmpty {
-                    Menu("저장 계정 선택") {
-                        ForEach(store.accounts) { account in
-                            Button(account.local ? "\(account.title) (이 기기)" : account.title) {
-                                store.selectAccount(account)
+            cloudSettings
+            if store.cloudSite == nil {
+                Section("미리 알림 저장 계정") {
+                    if let active = store.activeAccount {
+                        Text(active.local ? "\(active.title) · 이 기기에 저장" : active.title)
+                    }
+                    if !store.accounts.isEmpty {
+                        Menu("저장 계정 선택") {
+                            ForEach(store.accounts) { account in
+                                Button(account.local ? "\(account.title) (이 기기)" : account.title) {
+                                    store.selectAccount(account)
+                                }
                             }
                         }
                     }
+                    if store.access == .notDetermined {
+                        Button("미리 알림 연결") { Task { await store.requestAccess() } }
+                    } else if store.access == .fullAccess {
+                        Button("새로고침") { store.reload() }
+                    }
                 }
-                if store.access == .notDetermined {
-                    Button("미리 알림 연결") { Task { await store.requestAccess() } }
-                } else if store.access == .fullAccess {
-                    Button("새로고침") { store.reload() }
-                }
-                Text("아이폰과 동기화하려면 두 기기에서 같은 Apple 계정으로 iCloud 미리 알림을 켜고 여기에서 iCloud를 선택하세요.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
             }
-            if store.activeAccount != nil {
+            if store.ready {
                 Section("할 일 관리") {
                     Button("카테고리 만들기") { categoryEditor = CategorySelection(category: nil) }
                     if !store.categories.isEmpty {
@@ -165,10 +175,65 @@ struct DeskSettings: View {
             }
         }
         .formStyle(.grouped)
+        .onAppear { if address.isEmpty { address = store.cloudSite ?? "" } }
         .sheet(item: $categoryEditor) { selection in
             CategoryEditor(store: store, category: selection.category)
         }
         .sheet(isPresented: $showImport) { ImportView(store: store) }
+    }
+
+    private var cloudSettings: some View {
+        Section("웹 동기화") {
+            if let cloudEmail = store.cloudEmail {
+                Text(cloudEmail).textSelection(.enabled)
+                if let site = store.cloudSite, let url = URL(string: site) { Link("todobyjong 웹 열기", destination: url) }
+                Button("할 일 새로고침") { store.reload() }
+                #if os(macOS)
+                if store.remindersImported {
+                    Text("기존 미리 알림을 복사했어요.").font(.footnote).foregroundStyle(.secondary)
+                } else {
+                    Button("기존 미리 알림을 웹으로 복사") { confirmCopy = true }
+                        .disabled(store.isImporting || store.isSaving || store.isConnecting)
+                        .confirmationDialog("기존 할 일을 웹 저장소에 복사할까요?", isPresented: $confirmCopy, titleVisibility: .visible) {
+                            Button("복사") {
+                                Task {
+                                    if let result = await store.copyRemindersToCloud() {
+                                        copyMessage = "\(result.added)개 복사 · 이미 있는 항목 \(result.skipped)개"
+                                    }
+                                }
+                            }
+                        } message: {
+                            Text("선택했던 저장 계정의 todobyjong 목록을 복사해요. 원본은 미리 알림에 남아요. 복잡한 반복 규칙은 복사할 수 없어요.")
+                        }
+                }
+                if let copyMessage { Text(copyMessage).font(.footnote).foregroundStyle(.secondary) }
+                #endif
+            } else {
+                Text("윈도우 웹, 맥, 아이폰에서 같은 계정으로 로그인하세요.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                TextField("todobyjong 웹 주소", text: $address)
+                    .autocorrectionDisabled()
+                TextField("이메일", text: $email)
+                    .autocorrectionDisabled()
+                SecureField("비밀번호", text: $password)
+                    .textContentType(.password)
+                if let cloudError { Text(cloudError).foregroundStyle(.red) }
+                Button(store.isConnecting ? "로그인 중…" : "로그인") {
+                    Task {
+                        cloudError = nil
+                        do {
+                            try await store.connectCloud(address: address, email: email, password: password)
+                            password = ""
+                        } catch { cloudError = error.localizedDescription }
+                    }
+                }
+                .disabled(store.isConnecting || store.isSaving || store.isImporting || address.isEmpty || email.isEmpty || password.isEmpty)
+            }
+            if store.cloudSite != nil {
+                Button("웹 연결 해제") { Task { await store.disconnectCloud() } }
+                    .disabled(store.isConnecting || store.isSaving || store.isImporting)
+            }
+        }
     }
 }
 

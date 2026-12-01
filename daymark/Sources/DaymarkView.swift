@@ -40,7 +40,9 @@ struct DaymarkView: View {
     private var quickCategory: DaymarkCategory? {
         store.categories.first { $0.id == quickCategoryID } ?? store.categories.first
     }
-    private var canAdd: Bool { quickCategory != nil && !quickTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var canAdd: Bool {
+        !store.isSaving && quickCategory != nil && !quickTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
 
     private var previousTasks: [DaymarkTask] {
         guard selected == today else { return [] }
@@ -55,7 +57,7 @@ struct DaymarkView: View {
     var body: some View {
         VStack(spacing: 0) {
             top
-            if store.access == .fullAccess && store.activeAccount != nil {
+            if store.ready {
                 planner
             } else {
                 setup
@@ -71,6 +73,17 @@ struct DaymarkView: View {
         .onChange(of: store.activeAccount?.id) { _, _ in
             quickTitle = ""
             quickCategoryID = nil
+        }
+        .onChange(of: store.cloudSite) { _, _ in
+            quickTitle = ""
+            quickCategoryID = nil
+        }
+        .task(id: scenePhase) {
+            guard scenePhase == .active else { return }
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(30)) } catch { return }
+                if store.cloudSite != nil { store.reload() }
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in updateToday() }
         .sheet(item: $activeSheet) { sheet in
@@ -92,7 +105,7 @@ struct DaymarkView: View {
         .alert("할 일을 삭제할까요?", isPresented: Binding(
             get: { taskToDelete != nil }, set: { if !$0 { taskToDelete = nil } }
         ), presenting: taskToDelete) { task in
-            Button("삭제", role: .destructive) { store.delete(task) }
+            Button("삭제", role: .destructive) { Task { await store.delete(task) } }
             Button("취소", role: .cancel) {}
         } message: { task in
             Text(task.title)
@@ -286,7 +299,7 @@ struct DaymarkView: View {
                     .foregroundStyle(palette.soft)
                 HStack(spacing: 10) {
                     Button("기본 카테고리 만들기") {
-                        store.addCategory(ReminderStore.defaultCategory, color: .pine)
+                        Task { _ = await store.addCategory(ReminderStore.defaultCategory, color: .pine) }
                     }
                     .buttonStyle(.borderedProminent)
                     Button("가져오기", action: showSettings)
@@ -341,7 +354,7 @@ struct DaymarkView: View {
     private func taskRow(_ task: DaymarkTask, category: DaymarkCategory) -> some View {
         HStack(spacing: 3) {
             Button {
-                store.setComplete(!task.isComplete, task: task)
+                Task { await store.setComplete(!task.isComplete, task: task) }
             } label: {
                 Image(systemName: task.isComplete ? "checkmark.circle.fill" : "circle")
                     .font(.body.weight(.medium))
@@ -350,6 +363,7 @@ struct DaymarkView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .disabled(store.isSaving)
             .accessibilityLabel(task.isComplete ? "\(task.title) 완료 취소" : "\(task.title) 완료")
 
             Button { activeSheet = .task(task) } label: {
@@ -377,7 +391,7 @@ struct DaymarkView: View {
             Menu {
                 Button("편집") { activeSheet = .task(task) }
                 if !task.isComplete && task.date != today {
-                    Button("오늘로 옮기기") { store.move(task, to: today) }
+                    Button("오늘로 옮기기") { Task { await store.move(task, to: today) } }
                 }
                 Button("삭제", role: .destructive) { taskToDelete = task }
             } label: {
@@ -461,7 +475,11 @@ struct DaymarkView: View {
                 .font(.largeTitle.weight(.medium))
                 .foregroundStyle(palette.tint)
                 .accessibilityHidden(true)
-            if store.access == .fullAccess {
+            if store.cloudSite != nil {
+                Text(store.isLoading ? "할 일을 불러오는 중…" : "웹 동기화에 로그인")
+                    .font(.title2.bold())
+                Button("설정 열기") { showSettings() }.buttonStyle(.borderedProminent)
+            } else if store.access == .fullAccess {
                 Text("할 일을 어디에 저장할까요?")
                     .font(.title2.bold())
                 Text("맥과 아이폰에서 같이 쓰려면 두 기기에서 같은 Apple 계정의 iCloud를 선택하세요.")
@@ -471,6 +489,7 @@ struct DaymarkView: View {
                         .buttonStyle(.borderedProminent)
                 }
                 Button("계정 새로고침") { store.reload() }
+                Button("웹 동기화 설정") { showSettings() }
             } else {
                 Text("미리 알림에 연결")
                     .font(.title2.bold())
@@ -483,6 +502,7 @@ struct DaymarkView: View {
                     Button("미리 알림 연결") { Task { await store.requestAccess() } }
                         .buttonStyle(.borderedProminent)
                 }
+                Button("웹 동기화 설정") { showSettings() }
             }
             Spacer(minLength: 0)
         }
@@ -522,8 +542,9 @@ struct DaymarkView: View {
 
     private func addQuickTask() {
         guard canAdd, let quickCategory else { return }
-        if store.save(TaskDraft(title: quickTitle, date: selected, categoryID: quickCategory.id)) {
-            quickTitle = ""
+        let draft = TaskDraft(title: quickTitle, date: selected, categoryID: quickCategory.id)
+        Task {
+            if await store.save(draft), quickTitle == draft.title { quickTitle = "" }
         }
     }
 
