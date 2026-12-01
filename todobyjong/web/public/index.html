@@ -42,7 +42,10 @@
           <h1 id="day-heading">오늘</h1>
           <p id="full-date" class="date-context"></p>
         </div>
-        <button class="quiet" id="today-button">오늘로</button>
+        <div class="button-group">
+          <button class="quiet" id="history-open">검색·기록</button>
+          <button class="quiet" id="today-button">오늘로</button>
+        </div>
       </div>
       <section class="planner-calendar" aria-labelledby="month-label">
         <div class="month-heading">
@@ -69,6 +72,19 @@
       <div id="lists"></div>
     </main>
   </div>
+
+  <dialog id="history-dialog" aria-labelledby="history-title">
+    <div class="history-panel">
+      <h2 id="history-title">검색 및 완료 현황</h2>
+      <div class="button-group" role="group" aria-label="기록 보기">
+        <button type="button" data-history-view="search" aria-pressed="true">검색</button>
+        <button type="button" data-history-view="stats" aria-pressed="false">월간 완료</button>
+      </div>
+      <label id="history-field">제목, 메모, 카테고리 검색 <input id="history-query" type="search"></label>
+      <div id="history-results" aria-live="polite"></div>
+      <div class="dialog-actions"><span></span><button class="quiet" type="button" data-close>닫기</button></div>
+    </div>
+  </dialog>
 
   <dialog id="task-editor" aria-labelledby="task-editor-title">
     <form id="task-form" class="dialog-content">

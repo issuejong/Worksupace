@@ -114,6 +114,13 @@ button[aria-pressed="true"] .day-markers .dot { background: currentColor; }
 .day-top, .list-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .day-top .date-context { color: var(--muted); font-size: .925rem; margin-top: .2rem; }
 .day-top h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.15; letter-spacing: -.06em; }
+.day-top .button-group { flex-wrap: wrap; justify-content: flex-end; }
+.history-panel, #history-results { display: grid; gap: .75rem; }
+#history-results { max-height: min(50vh, 24rem); overflow: auto; }
+.history-panel [hidden] { display: none; }
+.history-result { text-align: start; }
+.history-result small { display: block; color: var(--muted); margin-top: .2rem; }
+.history-progress progress { display: block; width: 100%; }
 .planner-calendar { padding: .55rem; margin-block: 1.6rem 2rem; border: 1px solid var(--line); border-radius: .85rem; background: var(--surface); }
 .planner-calendar .month-heading { justify-content: flex-start; flex-wrap: wrap; column-gap: .4rem; padding-bottom: .45rem; }
 .planner-calendar .month-heading h2 { margin-inline-end: auto; }
