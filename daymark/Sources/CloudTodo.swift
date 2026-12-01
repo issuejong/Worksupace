@@ -1,0 +1,287 @@
+import Foundation
+import Security
+
+struct CloudCategory: Codable {
+    var id: String? = nil
+    let title: String
+    let color: String
+
+    var category: DaymarkCategory? {
+        guard let id else { return nil }
+        return DaymarkCategory(id: id, title: title, color: CategoryColor(rawValue: color) ?? .pine)
+    }
+}
+
+struct CloudTask: Codable {
+    var id: String? = nil
+    var category_id: String? = nil
+    var category: String? = nil
+    var title: String? = nil
+    var notes: String? = nil
+    var due_date: String? = nil
+    var is_complete: Bool? = nil
+    var repeat_rule: String? = nil
+    var created_at: String? = nil
+
+    var task: DaymarkTask? {
+        guard let id, let category_id, let title else { return nil }
+        return DaymarkTask(
+            id: id, categoryID: category_id, title: title, notes: notes ?? "",
+            date: due_date.flatMap(CloudDate.day), isComplete: is_complete ?? false,
+            repeats: DaymarkRepeat(rawValue: repeat_rule ?? "") ?? .never, hasOtherRepeat: false,
+            created: created_at.flatMap(CloudDate.timestamp) ?? .distantPast
+        )
+    }
+}
+
+struct CloudSnapshot: Decodable {
+    let categories: [CloudCategory]
+    let tasks: [CloudTask]
+    let reminders_imported: Bool
+}
+
+struct CloudImport: Encodable {
+    var categories: [CloudCategory] = []
+    let tasks: [CloudTask]
+}
+
+struct CloudImportResult: Decodable {
+    let added: Int
+    let skipped: Int
+}
+
+enum CloudDate {
+    static func key(_ date: Date) -> String {
+        let fields = DaymarkDate.calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", fields.year ?? 0, fields.month ?? 0, fields.day ?? 0)
+    }
+
+    static func day(_ key: String) -> Date? {
+        let fields = key.split(separator: "-").compactMap { Int($0) }
+        guard fields.count == 3 else { return nil }
+        return DaymarkDate.calendar.date(from: DateComponents(year: fields[0], month: fields[1], day: fields[2]))
+    }
+
+    static func timestamp(_ encoded: String) -> Date? {
+        let fractional = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+        return (try? fractional.parse(encoded)) ?? (try? Date.ISO8601FormatStyle().parse(encoded))
+    }
+}
+
+@MainActor
+final class CloudTodoClient {
+    enum CloudError: LocalizedError {
+        case invalidAddress, unavailable, invalidLogin, expired, duplicateCategory, requestFailed
+
+        var errorDescription: String? {
+            switch self {
+            case .invalidAddress: "todobyjong 웹 주소를 https://부터 입력해 주세요."
+            case .unavailable: "동기화 서버를 연결할 수 없어요. 웹 주소와 인터넷 연결을 확인해 주세요."
+            case .invalidLogin: "이메일과 비밀번호를 확인해 주세요."
+            case .expired: "로그인이 만료됐어요. 설정에서 다시 로그인해 주세요."
+            case .duplicateCategory: "같은 이름의 카테고리가 있어요."
+            case .requestFailed: "동기화 작업을 마치지 못했어요. 잠시 후 다시 시도해 주세요."
+            }
+        }
+    }
+
+    private struct Configuration: Decodable {
+        let url: URL
+        let key: String
+    }
+
+    private struct Session: Codable {
+        struct User: Codable { let email: String? }
+        let access_token: String
+        let refresh_token: String
+        let expires_at: TimeInterval
+        let user: User
+    }
+
+    private struct HTTPError: Error {
+        let status: Int
+        let code: String?
+    }
+
+    private struct ErrorBody: Decodable { let code: String? }
+    private struct Empty: Codable {}
+    private struct Change<Payload: Encodable>: Encodable { let kind: String; let payload: Payload }
+    private struct ImportRequest: Encodable { let payload: CloudImport; let source: String }
+
+    let site: URL
+    private let configuration: Configuration
+    private var session: Session?
+    private var refreshTask: Task<Session, Error>?
+
+    var email: String? { session?.user.email }
+
+    private init(site: URL, configuration: Configuration) {
+        self.site = site
+        self.configuration = configuration
+    }
+
+    static func open(_ address: String) async throws -> CloudTodoClient {
+        guard let site = URL(string: address.trimmingCharacters(in: .whitespacesAndNewlines)),
+              site.scheme == "https", site.host != nil, site.user == nil, site.password == nil,
+              site.query == nil, site.fragment == nil, site.path.isEmpty || site.path == "/" else {
+            throw CloudError.invalidAddress
+        }
+        do {
+            let request = URLRequest(url: site.appending(path: "api/config"), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+            let configuration: Configuration = try await decode(request)
+            guard configuration.url.absoluteString.range(of: #"^https://[a-z0-9-]+\.supabase\.co$"#,
+                                                         options: .regularExpression) != nil,
+                  configuration.key.hasPrefix("sb_publishable_") else { throw CloudError.unavailable }
+            let client = CloudTodoClient(site: site, configuration: configuration)
+            if let data = try client.readSession() {
+                client.session = try? JSONDecoder().decode(Session.self, from: data)
+            }
+            return client
+        } catch {
+            throw CloudError.unavailable
+        }
+    }
+
+    func login(email: String, password: String) async throws {
+        do {
+            let session = try await token("password", body: ["email": email, "password": password])
+            try store(session)
+        } catch let error as HTTPError where [400, 401].contains(error.status) {
+            throw CloudError.invalidLogin
+        } catch {
+            throw CloudError.unavailable
+        }
+    }
+
+    func logout() async {
+        if let refreshTask { _ = try? await refreshTask.value }
+        if let current = session {
+            let url = configuration.url.appending(path: "auth/v1/logout").appending(queryItems: [.init(name: "scope", value: "local")])
+            let request = request(url, token: current.access_token)
+            _ = try? await URLSession.shared.data(for: request)
+        }
+        try? store(nil)
+    }
+
+    func bootstrap() async throws {
+        try await change("bootstrap", Empty())
+    }
+
+    func snapshot() async throws -> CloudSnapshot {
+        try await rpc("todo_snapshot", body: Empty())
+    }
+
+    func change<Payload: Encodable>(_ kind: String, _ payload: Payload) async throws {
+        let _: Empty = try await rpc("todo_change", body: Change(kind: kind, payload: payload))
+    }
+
+    func importTasks(_ payload: CloudImport, source: String) async throws -> CloudImportResult {
+        try await rpc("todo_import", body: ImportRequest(payload: payload, source: source))
+    }
+
+    private func rpc<Payload: Encodable, Result: Decodable>(_ name: String, body: Payload) async throws -> Result {
+        guard let current = session else { throw CloudError.expired }
+        if current.expires_at < Date().timeIntervalSince1970 + 45 { try await refresh() }
+        let url = configuration.url.appending(path: "rest/v1/rpc/\(name)")
+        do {
+            do {
+                return try await Self.decode(request(url, token: session?.access_token, body: JSONEncoder().encode(body)))
+            } catch let error as HTTPError where error.status == 401 {
+                try await refresh()
+                return try await Self.decode(request(url, token: session?.access_token, body: JSONEncoder().encode(body)))
+            }
+        } catch let error as HTTPError where error.code == "23505" {
+            throw CloudError.duplicateCategory
+        } catch let error as CloudError {
+            throw error
+        } catch is URLError {
+            throw CloudError.unavailable
+        } catch {
+            throw CloudError.requestFailed
+        }
+    }
+
+    private func refresh() async throws {
+        if let refreshTask { _ = try await refreshTask.value; return }
+        guard let session else { throw CloudError.expired }
+        let task = Task { @MainActor in
+            do {
+                let refreshed = try await token("refresh_token", body: ["refresh_token": session.refresh_token])
+                try store(refreshed)
+                return refreshed
+            } catch let error as HTTPError where [400, 401, 403].contains(error.status) {
+                try? store(nil)
+                throw CloudError.expired
+            } catch {
+                throw CloudError.unavailable
+            }
+        }
+        refreshTask = task
+        defer { refreshTask = nil }
+        _ = try await task.value
+    }
+
+    private func token(_ grant: String, body: [String: String]) async throws -> Session {
+        let url = configuration.url.appending(path: "auth/v1/token").appending(queryItems: [.init(name: "grant_type", value: grant)])
+        return try await Self.decode(request(url, body: JSONEncoder().encode(body)))
+    }
+
+    private func request(_ url: URL, token: String? = nil, body: Data? = nil) -> URLRequest {
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+        request.httpMethod = "POST"
+        request.setValue(configuration.key, forHTTPHeaderField: "apikey")
+        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        if let body {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = body
+        }
+        return request
+    }
+
+    private static func decode<T: Decodable>(_ request: URLRequest) async throws -> T {
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let status = (response as? HTTPURLResponse)?.statusCode else { throw CloudError.unavailable }
+        guard (200 ..< 300).contains(status) else {
+            throw HTTPError(status: status, code: (try? JSONDecoder().decode(ErrorBody.self, from: data))?.code)
+        }
+        return try JSONDecoder().decode(T.self, from: data)
+    }
+
+    private var sessionQuery: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: "kr.daymark.personal.cloud",
+         kSecAttrAccount as String: configuration.url.absoluteString]
+    }
+
+    private func readSession() throws -> Data? {
+        var item: CFTypeRef?
+        var query = sessionQuery
+        query[kSecReturnData as String] = true
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess else { throw CloudError.unavailable }
+        return item as? Data
+    }
+
+    private func store(_ session: Session?) throws {
+        let query = sessionQuery
+        guard let session else {
+            self.session = nil
+            SecItemDelete(query as CFDictionary)
+            return
+        }
+        let data = try JSONEncoder().encode(session)
+        let values = [kSecValueData as String: data]
+        let update = SecItemUpdate(query as CFDictionary, values as CFDictionary)
+        if update == errSecItemNotFound {
+            var entry = query.merging(values) { _, replacement in replacement }
+            #if os(iOS)
+            entry[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            #endif
+            guard SecItemAdd(entry as CFDictionary, nil) == errSecSuccess else { throw CloudError.unavailable }
+        } else if update != errSecSuccess {
+            throw CloudError.unavailable
+        }
+        self.session = session
+    }
+}

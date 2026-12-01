@@ -19,6 +19,8 @@ final class ReminderStore {
     private var fetchGeneration = 0
     private let demo: Bool
     @ObservationIgnored private var changeObservation: Task<Void, Never>?
+    @ObservationIgnored private var cloudClient: CloudTodoClient?
+    @ObservationIgnored private var cloudRead: Task<Void, Never>?
     private(set) var access = EKAuthorizationStatus.notDetermined
     private(set) var accounts: [ReminderAccount] = []
     private(set) var activeAccount: ReminderAccount?
@@ -26,7 +28,14 @@ final class ReminderStore {
     private(set) var tasks: [DaymarkTask] = []
     private(set) var isLoading = false
     private(set) var isImporting = false
+    private(set) var cloudSite: String?
+    private(set) var cloudEmail: String?
+    private(set) var isConnecting = false
+    private(set) var isSaving = false
+    private(set) var remindersImported = false
     var errorMessage: String?
+
+    var ready: Bool { cloudSite == nil ? access == .fullAccess && activeAccount != nil : cloudEmail != nil }
 
     init(demo: Bool = false) {
         self.demo = demo
@@ -45,6 +54,7 @@ final class ReminderStore {
                 Self.sample("주간 일정 확인", category: "personal", complete: true)
             ]
         } else {
+            cloudSite = UserDefaults.standard.string(forKey: "todoCloudSite")
             changeObservation = Task { [weak self] in
                 for await _ in NotificationCenter.default.notifications(named: .EKEventStoreChanged) {
                     guard let self else { return }
@@ -56,6 +66,7 @@ final class ReminderStore {
 
     deinit {
         changeObservation?.cancel()
+        cloudRead?.cancel()
     }
 
     private static func sample(
@@ -93,6 +104,10 @@ final class ReminderStore {
 
     func reload() {
         guard !demo else { return }
+        if cloudSite != nil {
+            reloadCloud()
+            return
+        }
         fetchGeneration += 1
         let generation = fetchGeneration
         if let fetchToken { eventStore.cancelFetchRequest(fetchToken) }
@@ -146,8 +161,163 @@ final class ReminderStore {
         }
     }
 
+    func connectCloud(address: String, email: String, password: String) async throws {
+        guard !isConnecting, !isSaving, !isImporting else { throw CloudTodoClient.CloudError.requestFailed }
+        isConnecting = true
+        defer { isConnecting = false }
+        let client = try await CloudTodoClient.open(address)
+        try await client.login(email: email.trimmingCharacters(in: .whitespacesAndNewlines), password: password)
+        try await client.bootstrap()
+        let snapshot = try await client.snapshot()
+        cloudRead?.cancel()
+        cloudRead = nil
+        fetchGeneration += 1
+        if let fetchToken { eventStore.cancelFetchRequest(fetchToken) }
+        fetchToken = nil
+        activeAccount = nil
+        isLoading = false
+        cloudSite = client.site.absoluteString
+        UserDefaults.standard.set(cloudSite, forKey: "todoCloudSite")
+        cloudClient = client
+        cloudEmail = client.email
+        apply(snapshot)
+    }
+
+    func disconnectCloud() async {
+        guard !isSaving, !isImporting, !isConnecting, let site = cloudSite else { return }
+        isConnecting = true
+        defer { isConnecting = false }
+        cloudRead?.cancel()
+        cloudRead = nil
+        if let client = cloudClient {
+            await client.logout()
+        } else if let client = try? await CloudTodoClient.open(site) {
+            await client.logout()
+        }
+        cloudClient = nil
+        cloudEmail = nil
+        cloudSite = nil
+        remindersImported = false
+        UserDefaults.standard.removeObject(forKey: "todoCloudSite")
+        categories = []
+        tasks = []
+        reload()
+    }
+
+    private func reloadCloud() {
+        guard let site = cloudSite, cloudRead == nil, !isConnecting, !isSaving, !isImporting else { return }
+        isLoading = true
+        cloudRead = Task { [weak self] in
+            guard let self else { return }
+            defer {
+                if !Task.isCancelled {
+                    cloudRead = nil
+                    isLoading = false
+                }
+            }
+            do {
+                let client: CloudTodoClient
+                if let cloudClient { client = cloudClient }
+                else { client = try await CloudTodoClient.open(site) }
+                guard !Task.isCancelled, cloudSite == site else { return }
+                cloudClient = client
+                if client.email == nil { return }
+                let snapshot = try await client.snapshot()
+                guard !Task.isCancelled, cloudSite == site else { return }
+                cloudEmail = client.email
+                apply(snapshot)
+            } catch {
+                if !Task.isCancelled, cloudSite == site { reportCloud(error, silently: true) }
+            }
+        }
+    }
+
+    private func apply(_ snapshot: CloudSnapshot) {
+        categories = snapshot.categories.compactMap(\.category)
+        tasks = snapshot.tasks.compactMap(\.task)
+        remindersImported = snapshot.reminders_imported
+    }
+
+    private func reportCloud(_ error: Error, silently: Bool = false) {
+        if case CloudTodoClient.CloudError.expired = error {
+            cloudEmail = nil
+            categories = []
+            tasks = []
+        }
+        if !silently { errorMessage = error.localizedDescription }
+    }
+
+    private func changeCloud<Payload: Encodable>(_ kind: String, _ payload: Payload) async -> Bool {
+        guard let cloudClient, !isSaving, !isConnecting, !isImporting else { return false }
+        isSaving = true
+        cloudRead?.cancel()
+        cloudRead = nil
+        isLoading = false
+        defer { isSaving = false }
+        do {
+            try await cloudClient.change(kind, payload)
+        } catch {
+            reportCloud(error)
+            return false
+        }
+        do { apply(try await cloudClient.snapshot()) }
+        catch { reportCloud(error) }
+        return true
+    }
+
+    #if os(macOS)
+    func copyRemindersToCloud() async -> CloudImportResult? {
+        guard let cloudClient, !isSaving, !isConnecting, !isImporting, !remindersImported else { return nil }
+        guard EKEventStore.authorizationStatus(for: .reminder) == .fullAccess,
+              let accountID = UserDefaults.standard.string(forKey: "reminderAccount") else {
+            errorMessage = "먼저 기존 미리 알림 저장 계정을 선택해 주세요."
+            return nil
+        }
+        let calendars = managedCalendars(in: accountID)
+        guard !calendars.isEmpty else {
+            errorMessage = "복사할 기존 카테고리를 찾지 못했어요."
+            return nil
+        }
+        isImporting = true
+        cloudRead?.cancel()
+        cloudRead = nil
+        isLoading = false
+        defer { isImporting = false }
+        do {
+            let legacyCategories = calendars.compactMap(Self.category)
+            let categoryNames = Dictionary(uniqueKeysWithValues: legacyCategories.map { ($0.id, $0.title) })
+            let predicate = eventStore.predicateForReminders(in: calendars)
+            let legacyTasks: [DaymarkTask] = try await withCheckedThrowingContinuation { continuation in
+                _ = eventStore.fetchReminders(matching: predicate) { reminders in
+                    guard let reminders else { continuation.resume(throwing: StoreError.couldNotRead); return }
+                    continuation.resume(returning: reminders.compactMap(Self.snapshot))
+                }
+            }
+            let tasks = legacyTasks.compactMap { task -> CloudTask? in
+                guard let category = categoryNames[task.categoryID] else { return nil }
+                return CloudTask(category: category, title: task.title, notes: task.notes, due_date: task.date.map(CloudDate.key),
+                                 is_complete: task.isComplete, repeat_rule: task.repeats.rawValue,
+                                 created_at: task.created.formatted(.iso8601))
+            }
+            let payload = CloudImport(categories: legacyCategories.map { CloudCategory(title: $0.title, color: $0.color.rawValue) }, tasks: tasks)
+            let result = try await cloudClient.importTasks(payload, source: "reminders")
+            remindersImported = true
+            do { apply(try await cloudClient.snapshot()) }
+            catch { reportCloud(error) }
+            return result
+        } catch {
+            reportCloud(error)
+            return nil
+        }
+    }
+    #endif
+
     @discardableResult
-    func addCategory(_ text: String, color: CategoryColor) -> Bool {
+    func addCategory(_ text: String, color: CategoryColor) async -> Bool {
+        if cloudSite != nil {
+            let category = CloudCategory(id: UUID().uuidString, title: text, color: color.rawValue)
+            return await changeCloud("add_category", category)
+        }
         do {
             let account = try requireAccount()
             _ = try calendar(named: text, color: color, accountID: account.id)
@@ -160,7 +330,10 @@ final class ReminderStore {
     }
 
     @discardableResult
-    func editCategory(_ category: DaymarkCategory, name text: String, color: CategoryColor) -> Bool {
+    func editCategory(_ category: DaymarkCategory, name text: String, color: CategoryColor) async -> Bool {
+        if cloudSite != nil {
+            return await changeCloud("edit_category", CloudCategory(id: category.id, title: text, color: color.rawValue))
+        }
         do {
             let account = try requireAccount()
             let name = try validatedCategoryName(text)
@@ -190,7 +363,13 @@ final class ReminderStore {
     }
 
     @discardableResult
-    func save(_ draft: TaskDraft, editing task: DaymarkTask? = nil) -> Bool {
+    func save(_ draft: TaskDraft, editing task: DaymarkTask? = nil) async -> Bool {
+        if cloudSite != nil {
+            let payload = CloudTask(id: task?.id ?? UUID().uuidString, category_id: draft.categoryID,
+                                    title: draft.title, notes: draft.notes, due_date: draft.date.map(CloudDate.key),
+                                    repeat_rule: draft.repeats.rawValue)
+            return await changeCloud(task == nil ? "add_task" : "edit_task", payload)
+        }
         do {
             let account = try requireAccount()
             let title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -221,7 +400,11 @@ final class ReminderStore {
         }
     }
 
-    func setComplete(_ complete: Bool, task: DaymarkTask) {
+    func setComplete(_ complete: Bool, task: DaymarkTask) async {
+        if cloudSite != nil {
+            _ = await changeCloud("complete_task", CloudTask(id: task.id, is_complete: complete))
+            return
+        }
         do {
             let account = try requireAccount()
             let reminder = try editableReminder(task.id, accountID: account.id)
@@ -235,7 +418,11 @@ final class ReminderStore {
         }
     }
 
-    func move(_ task: DaymarkTask, to date: Date) {
+    func move(_ task: DaymarkTask, to date: Date) async {
+        if cloudSite != nil {
+            _ = await changeCloud("move_task", CloudTask(id: task.id, due_date: CloudDate.key(date)))
+            return
+        }
         do {
             let account = try requireAccount()
             let reminder = try editableReminder(task.id, accountID: account.id)
@@ -275,7 +462,11 @@ final class ReminderStore {
         return movedComponents
     }
 
-    func delete(_ task: DaymarkTask) {
+    func delete(_ task: DaymarkTask) async {
+        if cloudSite != nil {
+            _ = await changeCloud("delete_task", CloudTask(id: task.id))
+            return
+        }
         do {
             let account = try requireAccount()
             let reminder = try editableReminder(task.id, accountID: account.id)
@@ -291,6 +482,20 @@ final class ReminderStore {
         guard !isImporting else { throw StoreError.importInProgress }
         isImporting = true
         defer { isImporting = false }
+        if cloudSite != nil {
+            guard let cloudClient, !isSaving, !isConnecting else { throw StoreError.importInProgress }
+            cloudRead?.cancel()
+            cloudRead = nil
+            isLoading = false
+            let tasks = incoming.map { task in
+                CloudTask(category: task.category, title: task.title, notes: task.notes,
+                          due_date: task.date.map(CloudDate.key), is_complete: task.isComplete)
+            }
+            let result = try await cloudClient.importTasks(CloudImport(tasks: tasks), source: "file")
+            do { apply(try await cloudClient.snapshot()) }
+            catch { reportCloud(error) }
+            return (result.added, result.skipped)
+        }
         let account = try requireAccount()
         var calendarsByName: [String: EKCalendar] = [:]
         let calendars = managedCalendars(in: account.id)
