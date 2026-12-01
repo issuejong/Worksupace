@@ -41,6 +41,21 @@ todobyjong iPhone 앱을 테스트하려면 iOS 17 이상을 대상으로 다음
 - 가져오기 전에 미리보기에서 읽힌 항목, 완료 수, 오류 행을 확인할 수 있습니다. 같은 파일을 다시 가져오면 선택 계정에 이미 있는 항목의 개수를 세어 중복 추가를 줄입니다.
 - 원본에서 시작 시각, 미리 알림, 반복 규칙, 첨부파일과 같은 데이터가 제공돼도 파일 가져오기는 위 다섯 필드만 처리합니다.
 
+### 투두메이트 화면에서 읽기
+
+맥 투두메이트의 **프로필 → 나의 기록 → 엑셀 파일로 다운**에서 내보낸 파일이 있으면 위의 파일 가져오기를 사용합니다. 화면에서 읽는 도구는 기존 앱에 로그인한 상태에서 날짜별 할 일을 열고 Mac의 Vision으로 제목과 상태를 읽습니다. 원본 할 일을 수정하는 동작은 사용하지 않습니다.
+
+Command Line Tools, Pillow가 설치된 Python 3, 그리고 도구를 실행하는 앱의 손쉬운 사용·화면 기록 권한이 필요합니다. 투두메이트에서 밝은 모드, 월요일 시작, 왼쪽에 월간 달력과 오른쪽에 할 일 목록이 있는 1000×782 포인트 창을 사용하세요. 캡처 중에는 투두메이트를 앞에 놓고, 다른 앱으로 전환하면 도구가 중단됩니다.
+
+```sh
+mkdir -p build/migration
+xcrun swiftc -target "$(uname -m)-apple-macosx14.0" Scripts/TodoMate/Screen.swift -o build/todo-mate-screen
+python3 Scripts/TodoMate/export.py --helper build/todo-mate-screen \
+  --from 2026-11-01 --through 2026-11-30 --output build/migration/todo-mate-november.csv
+```
+
+달력이 종료 날짜가 속한 달에 열려 있어야 합니다. CSV와 함께 생성되는 `.review.jsonl`을 열어 읽은 수와 확인이 필요한 날짜를 원본 화면과 대조하세요. 화면에서 보이지 않는 메모와 반복 규칙은 가져오지 않습니다. CSV는 검토한 뒤 설정 창에서 가져옵니다. `build/`의 기록 파일은 Git에 들어가지 않습니다.
+
 ## 저장 범위
 
 todobyjong은 선택한 계정의 수정 가능한 미리 알림 목록 중 `todobyjong · ` 또는 `하루칸 · `으로 시작하는 목록을 표시합니다. 카테고리는 이 목록 하나에 대응합니다. App Store 배포 및 iPhone 실기기 검증은 별도입니다.
