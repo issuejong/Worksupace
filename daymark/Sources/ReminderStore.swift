@@ -1,0 +1,404 @@
+import CoreGraphics
+@preconcurrency import EventKit
+import Foundation
+import Observation
+
+struct ReminderAccount: Identifiable, Hashable {
+    let id: String
+    let title: String
+    let local: Bool
+}
+
+@MainActor
+@Observable
+final class ReminderStore {
+    private nonisolated static let prefix = "하루칸 · "
+    static let defaultCategory = "할 일"
+
+    private let eventStore = EKEventStore()
+    private var fetchToken: Any?
+    private var fetchGeneration = 0
+    private let demo: Bool
+    private(set) var access = EKAuthorizationStatus.notDetermined
+    private(set) var accounts: [ReminderAccount] = []
+    private(set) var activeAccount: ReminderAccount?
+    private(set) var categories: [DaymarkCategory] = []
+    private(set) var tasks: [DaymarkTask] = []
+    private(set) var isLoading = false
+    var errorMessage: String?
+
+    init(demo: Bool = false) {
+        self.demo = demo
+        if demo {
+            access = .fullAccess
+            activeAccount = ReminderAccount(id: "demo", title: "미리보기", local: true)
+            categories = [
+                DaymarkCategory(id: "study", title: "공부", color: .pine),
+                DaymarkCategory(id: "personal", title: "개인", color: .clay)
+            ]
+            tasks = [
+                Self.sample("노트 정리하고 요약 보내기", category: "study"),
+                Self.sample("다음 주 과제 자료 찾기", category: "study", repeats: .weekly),
+                Self.sample("도서관 책 반납", category: "study", complete: true),
+                Self.sample("산책 20분", category: "personal"),
+                Self.sample("주간 일정 확인", category: "personal", complete: true)
+            ]
+        }
+    }
+
+    private static func sample(
+        _ title: String, category: String, complete: Bool = false, repeats: DaymarkRepeat = .never
+    ) -> DaymarkTask {
+        DaymarkTask(
+            id: UUID().uuidString, categoryID: category, title: title, notes: "", date: DaymarkDate.day(.now),
+            isComplete: complete, repeats: repeats, hasOtherRepeat: false, created: .now
+        )
+    }
+
+    func requestAccess() async {
+        do {
+            _ = try await eventStore.requestFullAccessToReminders()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        reload()
+    }
+
+    func watchChanges() async {
+        for await _ in NotificationCenter.default.notifications(named: .EKEventStoreChanged) {
+            reload()
+        }
+    }
+
+    private func sources() -> [EKSource] {
+        let reminderSources = eventStore.calendars(for: .reminder).compactMap(\.source)
+        let available = eventStore.sources.filter {
+            $0.sourceType == .local || $0.sourceType == .mobileMe ||
+            ($0.sourceType == .calDAV && $0.title.localizedCaseInsensitiveContains("icloud"))
+        }
+        var seen = Set<String>()
+        return (reminderSources + available).filter { seen.insert($0.sourceIdentifier).inserted }
+    }
+
+    func selectAccount(_ account: ReminderAccount) {
+        UserDefaults.standard.set(account.id, forKey: "reminderAccount")
+        reload()
+    }
+
+    func reload() {
+        guard !demo else { return }
+        fetchGeneration += 1
+        let generation = fetchGeneration
+        if let fetchToken { eventStore.cancelFetchRequest(fetchToken) }
+        fetchToken = nil
+
+        let currentAccess = EKEventStore.authorizationStatus(for: .reminder)
+        if currentAccess != access { eventStore.reset() }
+        access = currentAccess
+        guard access == .fullAccess else {
+            activeAccount = nil
+            accounts = []
+            categories = []
+            tasks = []
+            isLoading = false
+            return
+        }
+
+        accounts = sources().map {
+            ReminderAccount(id: $0.sourceIdentifier, title: $0.title, local: $0.sourceType == .local)
+        }
+        let saved = UserDefaults.standard.string(forKey: "reminderAccount")
+        let account = accounts.first { $0.id == saved }
+        if activeAccount?.id != account?.id { tasks = [] }
+        activeAccount = account
+        let calendars = account.map { managedCalendars(in: $0.id) } ?? []
+        categories = calendars.map(Self.category).sorted {
+            if ($0.title == Self.defaultCategory) != ($1.title == Self.defaultCategory) {
+                return $0.title == Self.defaultCategory
+            }
+            return $0.title.localizedStandardCompare($1.title) == .orderedAscending
+        }
+        guard !calendars.isEmpty else {
+            tasks = []
+            isLoading = false
+            return
+        }
+        let predicate = eventStore.predicateForReminders(in: calendars)
+        isLoading = true
+        fetchToken = eventStore.fetchReminders(matching: predicate) { [weak self] reminders in
+            let snapshots = reminders?.compactMap(Self.snapshot)
+            Task { @MainActor [weak self] in
+                guard let self, generation == fetchGeneration else { return }
+                if let snapshots {
+                    tasks = snapshots.sorted { $0.created < $1.created }
+                } else {
+                    errorMessage = "할 일을 다시 불러오지 못했어요. 잠시 후 새로고침해 주세요."
+                }
+                isLoading = false
+                fetchToken = nil
+            }
+        }
+    }
+
+    @discardableResult
+    func addCategory(_ text: String, color: CategoryColor) -> Bool {
+        do {
+            let account = try requireAccount()
+            _ = try calendar(named: text, color: color, accountID: account.id)
+            reload()
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    @discardableResult
+    func save(_ draft: TaskDraft, editing task: DaymarkTask? = nil) -> Bool {
+        do {
+            let account = try requireAccount()
+            let title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !title.isEmpty else { throw StoreError.emptyTitle }
+            guard let calendar = managedCalendars(in: account.id).first(where: { $0.calendarIdentifier == draft.categoryID }) else {
+                throw StoreError.missingCategory
+            }
+            let reminder = try task.map { try editableReminder($0.id, accountID: account.id) } ?? EKReminder(eventStore: eventStore)
+            reminder.calendar = calendar
+            reminder.title = title
+            reminder.notes = draft.notes.isEmpty ? nil : draft.notes
+            if task == nil || task?.date != draft.date {
+                let components = draft.date.map { DaymarkDate.calendar.dateComponents([.calendar, .year, .month, .day], from: $0) }
+                reminder.startDateComponents = components
+                reminder.dueDateComponents = components
+            }
+            if task == nil || task?.repeats != draft.repeats {
+                reminder.recurrenceRules = draft.date == nil ? nil : draft.repeats.rule.map { [$0] }
+            } else if draft.date == nil {
+                reminder.recurrenceRules = nil
+            }
+            try eventStore.save(reminder, commit: true)
+            reload()
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    func setComplete(_ complete: Bool, task: DaymarkTask) {
+        do {
+            let account = try requireAccount()
+            let reminder = try editableReminder(task.id, accountID: account.id)
+            guard reminder.isCompleted != complete else { reload(); return }
+            reminder.isCompleted = complete
+            try eventStore.save(reminder, commit: true)
+            replaceTask(with: Self.snapshot(reminder))
+            reload()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func delete(_ task: DaymarkTask) {
+        do {
+            let account = try requireAccount()
+            let reminder = try editableReminder(task.id, accountID: account.id)
+            try eventStore.remove(reminder, commit: true)
+            tasks.removeAll { $0.id == task.id }
+            reload()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func importTasks(_ incoming: [ImportTask]) async throws -> (added: Int, skipped: Int) {
+        let account = try requireAccount()
+        var calendarsByName: [String: EKCalendar] = [:]
+        let calendars = managedCalendars(in: account.id)
+        for calendar in calendars {
+            calendarsByName[Self.category(calendar).title.lowercased(), default: calendar] = calendar
+        }
+        var existing = try await fetchImportSignatures(calendars)
+        guard activeAccount?.id == account.id else { throw StoreError.missingAccount }
+        var added = 0
+        var skipped = 0
+        do {
+            for task in incoming {
+                let key = task.category.lowercased()
+                let signature = Self.importSignature(task)
+                if let count = existing[signature], count > 0 {
+                    existing[signature] = count - 1
+                    skipped += 1
+                    continue
+                }
+                let category = try calendarsByName[key] ?? calendar(
+                    named: task.category, color: CategoryColor.allCases[calendarsByName.count % CategoryColor.allCases.count],
+                    accountID: account.id, commit: false
+                )
+                calendarsByName[key] = category
+                let reminder = EKReminder(eventStore: eventStore)
+                reminder.calendar = category
+                reminder.title = task.title
+                reminder.notes = task.notes.isEmpty ? nil : task.notes
+                let components = task.date.map { DaymarkDate.calendar.dateComponents([.calendar, .year, .month, .day], from: $0) }
+                reminder.startDateComponents = components
+                reminder.dueDateComponents = components
+                if task.isComplete { reminder.completionDate = task.date ?? .now }
+                try eventStore.save(reminder, commit: false)
+                added += 1
+            }
+            if added > 0 { try eventStore.commit() }
+        } catch {
+            eventStore.reset()
+            reload()
+            throw error
+        }
+        reload()
+        return (added, skipped)
+    }
+
+    private func fetchImportSignatures(_ calendars: [EKCalendar]) async throws -> [String: Int] {
+        guard !calendars.isEmpty else { return [:] }
+        let predicate = eventStore.predicateForReminders(in: calendars)
+        return try await withCheckedThrowingContinuation { continuation in
+            _ = eventStore.fetchReminders(matching: predicate) { reminders in
+                guard let reminders else {
+                    continuation.resume(throwing: StoreError.couldNotRead)
+                    return
+                }
+                let signatures = reminders.compactMap { reminder -> String? in
+                    guard let task = Self.snapshot(reminder), let calendar = reminder.calendar else { return nil }
+                    return Self.importSignature(ImportTask(
+                        title: task.title, category: Self.category(calendar).title, notes: task.notes,
+                        date: task.date, isComplete: task.isComplete
+                    ))
+                }
+                continuation.resume(returning: signatures.reduce(into: [:]) { $0[$1, default: 0] += 1 })
+            }
+        }
+    }
+
+    private nonisolated static func importSignature(_ task: ImportTask) -> String {
+        let day = task.date.map { DaymarkDate.label($0, format: "yyyy-MM-dd") } ?? ""
+        return [task.category.lowercased(), day, task.title, task.notes]
+            .map { "\($0.utf8.count):\($0)" }
+            .joined()
+    }
+
+    private func replaceTask(with task: DaymarkTask?) {
+        guard let task, let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
+        tasks[index] = task
+    }
+
+    private func requireAccount() throws -> ReminderAccount {
+        guard !demo, access == .fullAccess, let activeAccount else { throw StoreError.missingAccount }
+        return activeAccount
+    }
+
+    private func editableReminder(_ id: String, accountID: String) throws -> EKReminder {
+        guard let reminder = eventStore.calendarItem(withIdentifier: id) as? EKReminder,
+              let list = reminder.calendar,
+              list.source?.sourceIdentifier == accountID,
+              list.title.hasPrefix(Self.prefix), list.allowsContentModifications else {
+            reload()
+            throw StoreError.missingTask
+        }
+        return reminder
+    }
+
+    private func managedCalendars(in accountID: String) -> [EKCalendar] {
+        eventStore.calendars(for: .reminder).filter {
+            $0.source?.sourceIdentifier == accountID && $0.title.hasPrefix(Self.prefix) && $0.allowsContentModifications
+        }
+    }
+
+    private func calendar(
+        named text: String, color: CategoryColor, accountID: String, commit: Bool = true
+    ) throws -> EKCalendar {
+        let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty && name.count <= 80 else { throw StoreError.invalidCategory }
+        let title = Self.prefix + name
+        if let existing = managedCalendars(in: accountID).first(where: {
+            $0.title.localizedCaseInsensitiveCompare(title) == .orderedSame
+        }) {
+            return existing
+        }
+        guard let source = eventStore.source(withIdentifier: accountID) else { throw StoreError.missingAccount }
+        let calendar = EKCalendar(for: .reminder, eventStore: eventStore)
+        calendar.title = title
+        calendar.source = source
+        let value = color.rgb
+        calendar.cgColor = CGColor(red: value.0, green: value.1, blue: value.2, alpha: 1)
+        try eventStore.saveCalendar(calendar, commit: commit)
+        return calendar
+    }
+
+    private nonisolated static func category(_ calendar: EKCalendar) -> DaymarkCategory {
+        let rgbSpace = CGColorSpace(name: CGColorSpace.sRGB)!
+        let components = calendar.cgColor?.converted(to: rgbSpace, intent: .defaultIntent, options: nil)?.components
+        let color = components.flatMap { values in
+            values.count >= 3 ? CategoryColor.nearest(red: values[0], green: values[1], blue: values[2]) : nil
+        } ?? .pine
+        return DaymarkCategory(id: calendar.calendarIdentifier, title: String(calendar.title.dropFirst(prefix.count)), color: color)
+    }
+
+    private nonisolated static func snapshot(_ reminder: EKReminder) -> DaymarkTask? {
+        guard let calendar = reminder.calendar, let title = reminder.title else { return nil }
+        let date = reminder.dueDateComponents.flatMap { components -> Date? in
+            guard let year = components.year, let month = components.month, let day = components.day else { return nil }
+            return DaymarkDate.calendar.date(from: DateComponents(year: year, month: month, day: day))
+        }
+        let rules = reminder.recurrenceRules ?? []
+        let repeats = rules.count == 1 ? DaymarkRepeat(rule: rules[0]) : .never
+        return DaymarkTask(
+            id: reminder.calendarItemIdentifier, categoryID: calendar.calendarIdentifier, title: title,
+            notes: reminder.notes ?? "", date: date, isComplete: reminder.isCompleted, repeats: repeats,
+            hasOtherRepeat: !rules.isEmpty && repeats == .never, created: reminder.creationDate ?? .distantPast
+        )
+    }
+}
+
+private extension DaymarkRepeat {
+    var rule: EKRecurrenceRule? {
+        let frequency: EKRecurrenceFrequency
+        switch self {
+        case .never: return nil
+        case .daily: frequency = .daily
+        case .weekly: frequency = .weekly
+        case .monthly: frequency = .monthly
+        case .yearly: frequency = .yearly
+        }
+        return EKRecurrenceRule(recurrenceWith: frequency, interval: 1, end: nil)
+    }
+
+    init(rule: EKRecurrenceRule) {
+        guard rule.interval == 1, rule.recurrenceEnd == nil,
+              rule.daysOfTheWeek == nil, rule.daysOfTheMonth == nil, rule.monthsOfTheYear == nil,
+              rule.weeksOfTheYear == nil, rule.daysOfTheYear == nil, rule.setPositions == nil else {
+            self = .never
+            return
+        }
+        switch rule.frequency {
+        case .daily: self = .daily
+        case .weekly: self = .weekly
+        case .monthly: self = .monthly
+        case .yearly: self = .yearly
+        @unknown default: self = .never
+        }
+    }
+}
+
+private enum StoreError: LocalizedError {
+    case missingAccount, missingCategory, missingTask, emptyTitle, invalidCategory, couldNotRead
+
+    var errorDescription: String? {
+        switch self {
+        case .missingAccount: "먼저 할 일을 저장할 계정을 선택해 주세요."
+        case .missingCategory: "선택한 카테고리가 사라졌어요. 다시 선택해 주세요."
+        case .missingTask: "기기에서 할 일의 위치가 바뀌었어요. 목록에서 다시 열어 주세요."
+        case .emptyTitle: "할 일 이름을 입력해 주세요."
+        case .invalidCategory: "카테고리 이름을 1~80자로 입력해 주세요."
+        case .couldNotRead: "기존 할 일을 확인하지 못했어요. 잠시 후 다시 시도해 주세요."
+        }
+    }
+}
