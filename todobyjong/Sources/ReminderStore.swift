@@ -26,6 +26,9 @@ final class ReminderStore {
     private(set) var activeAccount: ReminderAccount?
     private(set) var categories: [DaymarkCategory] = []
     private(set) var tasks: [DaymarkTask] = []
+    private(set) var routines: [DaymarkRoutine] = []
+    private var routineDays: [String: [String: RoutineStatus]] = [:]
+    private(set) var plannerAvailable = false
     private(set) var isLoading = false
     private(set) var isImporting = false
     private(set) var cloudSite: String?
@@ -53,6 +56,12 @@ final class ReminderStore {
                 Self.sample("산책 20분", category: "personal"),
                 Self.sample("주간 일정 확인", category: "personal", complete: true)
             ]
+            var study = RoutineDraft(categoryID: "study", start: .now)
+            study.title = "영어 단어 복습"
+            study.frequency = .daily
+            study.time = "19:00"
+            routines = [DaymarkRoutine(id: "study-routine", draft: study)]
+            plannerAvailable = true
         } else {
             cloudSite = UserDefaults.standard.string(forKey: "todoCloudSite")
             changeObservation = Task { [weak self] in
@@ -198,6 +207,7 @@ final class ReminderStore {
         cloudAccount = nil
         cloudSite = nil
         remindersImported = false
+        clearPlanner()
         UserDefaults.standard.removeObject(forKey: "todoCloudSite")
         categories = []
         tasks = []
@@ -236,6 +246,17 @@ final class ReminderStore {
         categories = snapshot.categories.compactMap(\.category)
         tasks = snapshot.tasks.compactMap(\.task)
         remindersImported = snapshot.reminders_imported
+        plannerAvailable = snapshot.routines != nil
+        routines = snapshot.routines?.compactMap(\.routine) ?? []
+        routineDays = (snapshot.routine_days ?? []).reduce(into: [:]) { days, entry in
+            days[entry.scheduled_on, default: [:]][entry.routine_id] = entry.status
+        }
+    }
+
+    private func clearPlanner() {
+        plannerAvailable = false
+        routines = []
+        routineDays = [:]
     }
 
     private func reportCloud(_ error: Error, silently: Bool = false) {
@@ -243,11 +264,12 @@ final class ReminderStore {
             cloudAccount = nil
             categories = []
             tasks = []
+            clearPlanner()
         }
         if !silently { errorMessage = error.localizedDescription }
     }
 
-    private func changeCloud<Payload: Encodable>(_ kind: String, _ payload: Payload) async -> Bool {
+    private func changeCloud<Payload: Encodable>(_ kind: String, _ payload: Payload, planner: Bool = false) async -> Bool {
         guard let cloudClient, !isSaving, !isConnecting, !isImporting else { return false }
         isSaving = true
         cloudRead?.cancel()
@@ -255,7 +277,7 @@ final class ReminderStore {
         isLoading = false
         defer { isSaving = false }
         do {
-            try await cloudClient.change(kind, payload)
+            try await cloudClient.change(kind, payload, planner: planner)
         } catch {
             reportCloud(error)
             return false
@@ -263,6 +285,39 @@ final class ReminderStore {
         do { apply(try await cloudClient.snapshot()) }
         catch { reportCloud(error) }
         return true
+    }
+
+    func routineOccurrences(on date: Date) -> [RoutineOccurrence] {
+        let states = routineDays[CloudDate.key(date)] ?? [:]
+        return routines.compactMap { routine in
+            let status = states[routine.id]
+            guard status != nil || routine.occurs(on: date) else { return nil }
+            return RoutineOccurrence(routine: routine, date: date, status: status)
+        }.sorted { ($0.routine.draft.time ?? "24:00") < ($1.routine.draft.time ?? "24:00") }
+    }
+
+    func saveRoutine(_ draft: RoutineDraft, editing routine: DaymarkRoutine?) async -> Bool {
+        guard plannerAvailable, draft.isValid else { return false }
+        let payload = CloudRoutine(id: routine?.id ?? UUID().uuidString, draft: draft)
+        return await changeCloud(routine == nil ? "add_routine" : "edit_routine", payload, planner: true)
+    }
+
+    func deleteRoutine(_ routine: DaymarkRoutine) async -> Bool {
+        await changeCloud("delete_routine", ["id": routine.id], planner: true)
+    }
+
+    func setRoutineStatus(_ status: RoutineStatus?, occurrence: RoutineOccurrence) async {
+        var payload = ["id": occurrence.id, "scheduled_on": CloudDate.key(occurrence.date)]
+        payload["status"] = status?.rawValue
+        _ = await changeCloud("set_routine_day", payload, planner: true)
+    }
+
+    func moveCategory(_ category: DaymarkCategory, by offset: Int) async {
+        guard plannerAvailable, let index = categories.firstIndex(of: category),
+              categories.indices.contains(index + offset) else { return }
+        var ids = categories.map(\.id)
+        ids.swapAt(index, index + offset)
+        _ = await changeCloud("reorder_categories", ["ids": ids], planner: true)
     }
 
     #if os(macOS)

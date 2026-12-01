@@ -38,6 +38,56 @@ struct CloudSnapshot: Decodable {
     let categories: [CloudCategory]
     let tasks: [CloudTask]
     let reminders_imported: Bool
+    let routines: [CloudRoutine]?
+    let routine_days: [CloudRoutineDay]?
+}
+
+struct CloudRoutine: Codable {
+    let id: String
+    let category_id: String
+    let title: String
+    let notes: String
+    let start_on: String
+    let end_on: String?
+    let time_of_day: String?
+    let frequency: RoutineFrequency
+    let every: Int
+    let weekdays: Int
+    let month_day: Int?
+
+    init(id: String, draft: RoutineDraft) {
+        self.id = id
+        category_id = draft.categoryID
+        title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        notes = draft.notes
+        start_on = CloudDate.key(draft.start)
+        end_on = draft.end.map(CloudDate.key)
+        time_of_day = draft.time
+        frequency = draft.frequency
+        every = draft.every
+        weekdays = frequency == .weekly ? draft.weekdays : 0
+        month_day = frequency == .monthly ? draft.monthDay : nil
+    }
+
+    var routine: DaymarkRoutine? {
+        guard let start = CloudDate.day(start_on) else { return nil }
+        var draft = RoutineDraft(categoryID: category_id, start: start)
+        draft.title = title
+        draft.notes = notes
+        draft.end = end_on.flatMap(CloudDate.day)
+        draft.time = time_of_day.map { String($0.prefix(5)) }
+        draft.frequency = frequency
+        draft.every = every
+        if frequency == .weekly { draft.weekdays = weekdays }
+        if let month_day { draft.monthDay = month_day }
+        return draft.isValid ? DaymarkRoutine(id: id, draft: draft) : nil
+    }
+}
+
+struct CloudRoutineDay: Decodable {
+    let routine_id: String
+    let scheduled_on: String
+    let status: RoutineStatus
 }
 
 struct CloudImport: Encodable {
@@ -182,8 +232,8 @@ final class CloudTodoClient {
         try await rpc("todo_snapshot", body: Empty())
     }
 
-    func change<Payload: Encodable>(_ kind: String, _ payload: Payload) async throws {
-        let _: Empty = try await rpc("todo_change", body: Change(kind: kind, payload: payload))
+    func change<Payload: Encodable>(_ kind: String, _ payload: Payload, planner: Bool = false) async throws {
+        let _: Empty = try await rpc(planner ? "todo_planner_change" : "todo_change", body: Change(kind: kind, payload: payload))
     }
 
     func importTasks(_ payload: CloudImport, source: String) async throws -> CloudImportResult {
