@@ -239,7 +239,7 @@ async function enterWorkspace() {
   snapshot = await cloud.snapshot();
   account.hidden = true;
   workspace.hidden = false;
-  element('email').textContent = cloud.email;
+  element('account-label').textContent = cloud.accountLabel;
   render();
 }
 
@@ -315,7 +315,7 @@ loginForm.addEventListener('submit', async (event) => {
   button.disabled = true;
   message(element('login-status'), '로그인 중…');
   try {
-    await cloud.login(data.get('email').trim(), data.get('password'));
+    await cloud.login(data.get('identifier').trim(), data.get('password'));
     await enterWorkspace();
     loginForm.reset();
   } catch (error) {

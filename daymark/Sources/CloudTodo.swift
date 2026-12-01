@@ -71,13 +71,14 @@ enum CloudDate {
 @MainActor
 final class CloudTodoClient {
     enum CloudError: LocalizedError {
-        case invalidAddress, unavailable, invalidLogin, expired, duplicateCategory, ownerOnly, requestFailed
+        case invalidAddress, unavailable, invalidLogin, loginLimited, expired, duplicateCategory, ownerOnly, requestFailed
 
         var errorDescription: String? {
             switch self {
             case .invalidAddress: "todobyjong 웹 주소를 https://부터 입력해 주세요."
             case .unavailable: "동기화 서버를 연결할 수 없어요. 웹 주소와 인터넷 연결을 확인해 주세요."
-            case .invalidLogin: "이메일과 비밀번호를 확인해 주세요."
+            case .invalidLogin: "아이디와 비밀번호를 확인해 주세요."
+            case .loginLimited: "로그인 시도가 많아요. 잠시 후 다시 시도해 주세요."
             case .expired: "로그인이 만료됐어요. 설정에서 다시 로그인해 주세요."
             case .duplicateCategory: "같은 이름의 카테고리가 있어요."
             case .ownerOnly: "todobyjong에 등록된 개인 계정으로 로그인해 주세요."
@@ -97,6 +98,7 @@ final class CloudTodoClient {
         let refresh_token: String
         let expires_at: TimeInterval
         let user: User
+        var login_id: String?
     }
 
     private struct HTTPError: Error {
@@ -114,7 +116,7 @@ final class CloudTodoClient {
     private var session: Session?
     private var refreshTask: Task<Session, Error>?
 
-    var email: String? { session?.user.email }
+    var accountLabel: String? { session?.login_id ?? session?.user.email }
 
     private init(site: URL, configuration: Configuration) {
         self.site = site
@@ -143,12 +145,20 @@ final class CloudTodoClient {
         }
     }
 
-    func login(email: String, password: String) async throws {
+    func login(identifier: String, password: String) async throws {
         do {
-            let session = try await token("password", body: ["email": email, "password": password])
+            let session: Session
+            if identifier.contains("@") {
+                session = try await token("password", body: ["email": identifier, "password": password])
+            } else {
+                let body = try JSONEncoder().encode(["identifier": identifier, "password": password])
+                session = try await Self.decode(request(site.appending(path: "api/login"), body: body))
+            }
             try store(session)
         } catch let error as HTTPError where [400, 401].contains(error.status) {
             throw CloudError.invalidLogin
+        } catch let error as HTTPError where error.status == 429 {
+            throw CloudError.loginLimited
         } catch {
             throw CloudError.unavailable
         }
@@ -209,7 +219,8 @@ final class CloudTodoClient {
         guard let session else { throw CloudError.expired }
         let task = Task { @MainActor in
             do {
-                let refreshed = try await token("refresh_token", body: ["refresh_token": session.refresh_token])
+                var refreshed = try await token("refresh_token", body: ["refresh_token": session.refresh_token])
+                refreshed.login_id = session.login_id
                 try store(refreshed)
                 return refreshed
             } catch let error as HTTPError where [400, 401, 403].contains(error.status) {
@@ -232,7 +243,7 @@ final class CloudTodoClient {
     private func request(_ url: URL, token: String? = nil, body: Data? = nil) -> URLRequest {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         request.httpMethod = "POST"
-        request.setValue(configuration.key, forHTTPHeaderField: "apikey")
+        if url.host == configuration.url.host { request.setValue(configuration.key, forHTTPHeaderField: "apikey") }
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         if let body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")

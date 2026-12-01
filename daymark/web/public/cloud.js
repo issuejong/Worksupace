@@ -46,7 +46,7 @@ class Cloud {
     try { this.session = JSON.parse(sessionStorage.getItem(this.storageKey)); } catch { this.session = null; }
   }
 
-  get email() { return this.session?.user?.email ?? ''; }
+  get accountLabel() { return this.session?.login_id ?? this.session?.user?.email ?? ''; }
   get signedIn() { return Boolean(this.session?.refresh_token); }
 
   setSession(session) {
@@ -55,11 +55,15 @@ class Cloud {
     else sessionStorage.removeItem(this.storageKey);
   }
 
-  async login(email, password) {
+  async login(identifier, password) {
     try {
-      this.setSession(await this.token('password', { email, password }));
+      const session = identifier.includes('@')
+        ? await this.token('password', { email: identifier, password })
+        : await jsonRequest('/api/login', { method: 'POST', body: { identifier, password } });
+      this.setSession(session);
     } catch (error) {
-      if (error.status === 400 || error.status === 401) throw new Error('이메일과 비밀번호를 확인해 주세요.');
+      if (error.status === 400 || error.status === 401) throw new Error('아이디와 비밀번호를 확인해 주세요.');
+      if (error.status === 429) throw new Error('로그인 시도가 많아요. 잠시 후 다시 시도해 주세요.');
       throw error;
     }
   }
@@ -71,7 +75,11 @@ class Cloud {
   async refresh() {
     if (!this.signedIn) throw new SessionExpired();
     this.refreshing ??= (async () => {
-      try { this.setSession(await this.token('refresh_token', { refresh_token: this.session.refresh_token })); }
+      try {
+        const { refresh_token, login_id } = this.session;
+        const refreshed = await this.token('refresh_token', { refresh_token });
+        this.setSession({ ...refreshed, login_id });
+      }
       catch (error) {
         if ([400, 401, 403].includes(error.status)) {
           this.setSession(null);
