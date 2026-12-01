@@ -19,9 +19,13 @@ struct DeskPalette {
 
 struct DaymarkView: View {
     let store: ReminderStore
+    var compact = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
+    #if os(macOS)
+    @Environment(\.openSettings) private var openSettings
+    #endif
     @State private var today = DaymarkDate.day(.now)
     @State private var selected = DaymarkDate.day(.now)
     @State private var quickTitle = ""
@@ -60,9 +64,6 @@ struct DaymarkView: View {
         .background(palette.paper)
         .foregroundStyle(palette.ink)
         .tint(palette.tint)
-        #if os(macOS)
-        .frame(width: 396, height: 594)
-        #endif
         .onAppear { updateToday(); store.reload() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { updateToday(); store.reload() }
@@ -80,8 +81,10 @@ struct DaymarkView: View {
                 }
             case .calendar:
                 calendarSheet
+            #if os(iOS)
             case .settings:
                 DeskSettings(store: store)
+            #endif
             case .category:
                 CategoryEditor(store: store)
             }
@@ -113,13 +116,18 @@ struct DaymarkView: View {
                 .font(.headline.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
             Spacer()
-            Button {
-                activeSheet = .settings
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.body.weight(.semibold))
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
+            Button(action: showSettings) {
+                HStack(spacing: 6) {
+                    Image(systemName: "gearshape")
+                        .font(.body.weight(.semibold))
+                    #if os(macOS)
+                    if !compact {
+                        Text("설정").font(.subheadline.weight(.medium))
+                    }
+                    #endif
+                }
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("설정")
@@ -281,7 +289,7 @@ struct DaymarkView: View {
                         store.addCategory(ReminderStore.defaultCategory, color: .pine)
                     }
                     .buttonStyle(.borderedProminent)
-                    Button("가져오기") { activeSheet = .settings }
+                    Button("가져오기", action: showSettings)
                         .buttonStyle(.bordered)
                 }
             } else {
@@ -522,6 +530,14 @@ struct DaymarkView: View {
         today = day
     }
 
+    private func showSettings() {
+        #if os(macOS)
+        openSettings()
+        #else
+        activeSheet = .settings
+        #endif
+    }
+
     private func openPermissionSettings() {
         #if os(macOS)
         let address = "x-apple.systempreferences:com.apple.preference.security?Privacy_Reminders"
@@ -534,14 +550,19 @@ struct DaymarkView: View {
 
 private enum DeskSheet: Identifiable {
     case task(DaymarkTask?)
-    case category, calendar, settings
+    case category, calendar
+    #if os(iOS)
+    case settings
+    #endif
 
     var id: String {
         switch self {
         case let .task(task): "task-\(task?.id ?? "new")"
         case .category: "category"
         case .calendar: "calendar"
+        #if os(iOS)
         case .settings: "settings"
+        #endif
         }
     }
 }

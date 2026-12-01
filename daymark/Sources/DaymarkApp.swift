@@ -6,19 +6,25 @@ struct DaymarkApp: App {
 
     var body: some Scene {
         #if os(macOS)
+        WindowGroup(TodoIdentity.name) {
+            DaymarkView(store: store)
+                .frame(minWidth: 440, minHeight: 420)
+        }
+        .defaultSize(width: 570, height: 660)
+
         MenuBarExtra(TodoIdentity.name, systemImage: "checkmark.rectangle") {
-            dashboard
+            DaymarkView(store: store, compact: true)
+                .frame(width: 396, height: 594)
         }
         .menuBarExtraStyle(.window)
+
+        Settings {
+            DeskSettings(store: store)
+        }
         #else
         WindowGroup {
-            dashboard
+            DaymarkView(store: store)
         }
         #endif
-    }
-
-    private var dashboard: some View {
-        DaymarkView(store: store)
-            .task { await store.watchChanges() }
     }
 }
