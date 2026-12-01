@@ -12,7 +12,7 @@ SwiftUI on macOS and iPhone. EventKit reads and writes lists in Apple Reminders.
 
 ## Product Purpose
 
-하루칸은 투두메이트에서 옮겨오는 개인용 할 일 앱이다. 맥 메뉴 막대에서 바로 오늘 할 일을 열고, 아이폰에서 같은 날짜별 목록을 이어서 쓴다.
+todobyjong은 투두메이트에서 옮겨오는 개인용 할 일 앱이다. 맥 메뉴 막대에서 바로 오늘 할 일을 열고, 아이폰에서 같은 날짜별 목록을 이어서 쓴다.
 
 ## Capabilities and Constraints
 

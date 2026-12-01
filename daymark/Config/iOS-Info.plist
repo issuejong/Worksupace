@@ -2,19 +2,19 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleDisplayName</key><string>하루칸</string>
+    <key>CFBundleDisplayName</key><string>todobyjong</string>
     <key>CFBundleDevelopmentRegion</key><string>ko</string>
     <key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
     <key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-    <key>CFBundleName</key><string>하루칸</string>
+    <key>CFBundleName</key><string>todobyjong</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
     <key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
     <key>NSRemindersFullAccessUsageDescription</key>
-    <string>하루칸에서 할 일을 추가·편집하고 Apple 미리 알림의 iCloud 목록을 이용해 기기 간에 동기화합니다.</string>
+    <string>todobyjong 앱에서 할 일을 추가·편집하고 Apple 미리 알림의 iCloud 목록을 이용해 기기 간에 동기화합니다.</string>
     <key>NSRemindersUsageDescription</key>
-    <string>하루칸에서 할 일을 확인하고 Apple 미리 알림에 저장합니다.</string>
+    <string>todobyjong 앱에서 할 일을 확인하고 Apple 미리 알림에 저장합니다.</string>
     <key>UILaunchScreen</key><dict/>
     <key>UISupportedInterfaceOrientations</key>
     <array>

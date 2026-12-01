@@ -109,7 +109,7 @@ struct DaymarkView: View {
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(palette.tint)
                 .accessibilityHidden(true)
-            Text("하루칸")
+            Text(TodoIdentity.name)
                 .font(.headline.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
             Spacer()
@@ -463,7 +463,7 @@ struct DaymarkView: View {
             } else {
                 Text("미리 알림에 연결")
                     .font(.title2.bold())
-                Text("하루칸에서 만드는 할 일은 Apple 미리 알림에 저장돼요. iCloud 목록을 쓰면 아이폰과 동기화할 수 있어요.")
+                Text("\(TodoIdentity.name)에서 만드는 할 일은 Apple 미리 알림에 저장돼요. iCloud 목록을 쓰면 아이폰과 동기화할 수 있어요.")
                     .foregroundStyle(palette.soft)
                 if store.access == .denied || store.access == .restricted {
                     Button("미리 알림 권한 설정") { openPermissionSettings() }

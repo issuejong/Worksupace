@@ -12,7 +12,6 @@ struct ReminderAccount: Identifiable, Hashable {
 @MainActor
 @Observable
 final class ReminderStore {
-    private nonisolated static let prefix = "하루칸 · "
     static let defaultCategory = "할 일"
 
     private let eventStore = EKEventStore()
@@ -112,7 +111,7 @@ final class ReminderStore {
         if activeAccount?.id != account?.id { tasks = [] }
         activeAccount = account
         let calendars = account.map { managedCalendars(in: $0.id) } ?? []
-        categories = calendars.map(Self.category).sorted {
+        categories = calendars.compactMap(Self.category).sorted {
             if ($0.title == Self.defaultCategory) != ($1.title == Self.defaultCategory) {
                 return $0.title == Self.defaultCategory
             }
@@ -145,6 +144,36 @@ final class ReminderStore {
         do {
             let account = try requireAccount()
             _ = try calendar(named: text, color: color, accountID: account.id)
+            reload()
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
+    @discardableResult
+    func editCategory(_ category: DaymarkCategory, name text: String, color: CategoryColor) -> Bool {
+        do {
+            let account = try requireAccount()
+            let name = try validatedCategoryName(text)
+            let calendars = managedCalendars(in: account.id)
+            guard let calendar = calendars.first(where: { $0.calendarIdentifier == category.id }) else {
+                throw StoreError.missingCategory
+            }
+            if name != category.title {
+                guard !calendars.contains(where: {
+                    $0.calendarIdentifier != category.id && Self.hasCategoryName(name, in: $0)
+                }) else { throw StoreError.duplicateCategory }
+                calendar.title = TodoIdentity.listName(for: name)
+            }
+            calendar.cgColor = Self.calendarColor(color)
+            do {
+                try eventStore.saveCalendar(calendar, commit: true)
+            } catch {
+                calendar.reset()
+                throw error
+            }
             reload()
             return true
         } catch {
@@ -216,7 +245,9 @@ final class ReminderStore {
         var calendarsByName: [String: EKCalendar] = [:]
         let calendars = managedCalendars(in: account.id)
         for calendar in calendars {
-            calendarsByName[Self.category(calendar).title.lowercased(), default: calendar] = calendar
+            if let name = TodoIdentity.categoryName(from: calendar.title)?.lowercased(), calendarsByName[name] == nil {
+                calendarsByName[name] = calendar
+            }
         }
         var existing = try await fetchImportSignatures(calendars)
         guard activeAccount?.id == account.id else { throw StoreError.missingAccount }
@@ -267,9 +298,10 @@ final class ReminderStore {
                     return
                 }
                 let signatures = reminders.compactMap { reminder -> String? in
-                    guard let task = Self.snapshot(reminder), let calendar = reminder.calendar else { return nil }
+                    guard let task = Self.snapshot(reminder), let calendar = reminder.calendar,
+                          let name = TodoIdentity.categoryName(from: calendar.title) else { return nil }
                     return Self.importSignature(ImportTask(
-                        title: task.title, category: Self.category(calendar).title, notes: task.notes,
+                        title: task.title, category: name, notes: task.notes,
                         date: task.date, isComplete: task.isComplete
                     ))
                 }
@@ -299,7 +331,7 @@ final class ReminderStore {
         guard let reminder = eventStore.calendarItem(withIdentifier: id) as? EKReminder,
               let list = reminder.calendar,
               list.source?.sourceIdentifier == accountID,
-              list.title.hasPrefix(Self.prefix), list.allowsContentModifications else {
+              TodoIdentity.categoryName(from: list.title) != nil, list.allowsContentModifications else {
             reload()
             throw StoreError.missingTask
         }
@@ -308,38 +340,50 @@ final class ReminderStore {
 
     private func managedCalendars(in accountID: String) -> [EKCalendar] {
         eventStore.calendars(for: .reminder).filter {
-            $0.source?.sourceIdentifier == accountID && $0.title.hasPrefix(Self.prefix) && $0.allowsContentModifications
+            $0.source?.sourceIdentifier == accountID && $0.allowsContentModifications &&
+                TodoIdentity.categoryName(from: $0.title) != nil
         }
     }
 
     private func calendar(
         named text: String, color: CategoryColor, accountID: String, commit: Bool = true
     ) throws -> EKCalendar {
-        let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty && name.count <= 80 else { throw StoreError.invalidCategory }
-        let title = Self.prefix + name
-        if let existing = managedCalendars(in: accountID).first(where: {
-            $0.title.localizedCaseInsensitiveCompare(title) == .orderedSame
-        }) {
+        let name = try validatedCategoryName(text)
+        if let existing = managedCalendars(in: accountID).first(where: { Self.hasCategoryName(name, in: $0) }) {
             return existing
         }
         guard let source = eventStore.source(withIdentifier: accountID) else { throw StoreError.missingAccount }
         let calendar = EKCalendar(for: .reminder, eventStore: eventStore)
-        calendar.title = title
+        calendar.title = TodoIdentity.listName(for: name)
         calendar.source = source
-        let value = color.rgb
-        calendar.cgColor = CGColor(red: value.0, green: value.1, blue: value.2, alpha: 1)
+        calendar.cgColor = Self.calendarColor(color)
         try eventStore.saveCalendar(calendar, commit: commit)
         return calendar
     }
 
-    private nonisolated static func category(_ calendar: EKCalendar) -> DaymarkCategory {
+    private func validatedCategoryName(_ text: String) throws -> String {
+        let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty && name.count <= 80 else { throw StoreError.invalidCategory }
+        return name
+    }
+
+    private static func hasCategoryName(_ name: String, in calendar: EKCalendar) -> Bool {
+        TodoIdentity.categoryName(from: calendar.title)?.localizedCaseInsensitiveCompare(name) == .orderedSame
+    }
+
+    private static func calendarColor(_ color: CategoryColor) -> CGColor {
+        let value = color.rgb
+        return CGColor(red: value.0, green: value.1, blue: value.2, alpha: 1)
+    }
+
+    private nonisolated static func category(_ calendar: EKCalendar) -> DaymarkCategory? {
+        guard let name = TodoIdentity.categoryName(from: calendar.title) else { return nil }
         let rgbSpace = CGColorSpace(name: CGColorSpace.sRGB)!
         let components = calendar.cgColor?.converted(to: rgbSpace, intent: .defaultIntent, options: nil)?.components
         let color = components.flatMap { values in
             values.count >= 3 ? CategoryColor.nearest(red: values[0], green: values[1], blue: values[2]) : nil
         } ?? .pine
-        return DaymarkCategory(id: calendar.calendarIdentifier, title: String(calendar.title.dropFirst(prefix.count)), color: color)
+        return DaymarkCategory(id: calendar.calendarIdentifier, title: name, color: color)
     }
 
     private nonisolated static func snapshot(_ reminder: EKReminder) -> DaymarkTask? {
@@ -389,7 +433,7 @@ private extension DaymarkRepeat {
 }
 
 private enum StoreError: LocalizedError {
-    case missingAccount, missingCategory, missingTask, emptyTitle, invalidCategory, couldNotRead
+    case missingAccount, missingCategory, missingTask, emptyTitle, invalidCategory, duplicateCategory, couldNotRead
 
     var errorDescription: String? {
         switch self {
@@ -398,6 +442,7 @@ private enum StoreError: LocalizedError {
         case .missingTask: "기기에서 할 일의 위치가 바뀌었어요. 목록에서 다시 열어 주세요."
         case .emptyTitle: "할 일 이름을 입력해 주세요."
         case .invalidCategory: "카테고리 이름을 1~80자로 입력해 주세요."
+        case .duplicateCategory: "같은 이름의 카테고리가 이미 있어요."
         case .couldNotRead: "기존 할 일을 확인하지 못했어요. 잠시 후 다시 시도해 주세요."
         }
     }

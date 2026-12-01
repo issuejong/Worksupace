@@ -61,13 +61,21 @@ struct TaskEditor: View {
 
 struct CategoryEditor: View {
     let store: ReminderStore
+    let category: DaymarkCategory?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
-    @State private var title = ""
-    @State private var color: CategoryColor = .pine
+    @State private var title: String
+    @State private var color: CategoryColor
+
+    init(store: ReminderStore, category: DaymarkCategory? = nil) {
+        self.store = store
+        self.category = category
+        _title = State(initialValue: category?.title ?? "")
+        _color = State(initialValue: category?.color ?? .pine)
+    }
 
     var body: some View {
-        EditorPanel(title: "새 카테고리") {
+        EditorPanel(title: category == nil ? "새 카테고리" : "카테고리 편집") {
             Form {
                 TextField("이름", text: $title)
                 Picker("색상", selection: $color) {
@@ -82,19 +90,29 @@ struct CategoryEditor: View {
         } actions: {
             Button("취소", role: .cancel) { dismiss() }
                 .keyboardShortcut(.cancelAction)
-            Button("추가") { if store.addCategory(title, color: color) { dismiss() } }
+            Button(category == nil ? "추가" : "저장") { save() }
                 .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || title.count > 80)
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
         }
+    }
+
+    private func save() {
+        let saved = category.map { store.editCategory($0, name: title, color: color) } ?? store.addCategory(title, color: color)
+        if saved { dismiss() }
     }
 }
 
 struct DeskSettings: View {
     let store: ReminderStore
     @Environment(\.dismiss) private var dismiss
-    @State private var showCategory = false
+    @State private var categoryEditor: CategorySelection?
     @State private var showImport = false
+
+    private struct CategorySelection: Identifiable {
+        let category: DaymarkCategory?
+        var id: String { category?.id ?? "new" }
+    }
 
     var body: some View {
         EditorPanel(title: "설정") {
@@ -121,19 +139,28 @@ struct DeskSettings: View {
                 }
                 if store.activeAccount != nil {
                     Section("할 일 관리") {
-                        Button("카테고리 만들기") { showCategory = true }
+                        Button("카테고리 만들기") { categoryEditor = CategorySelection(category: nil) }
+                        if !store.categories.isEmpty {
+                            Menu("카테고리 편집") {
+                                ForEach(store.categories) { category in
+                                    Button(category.title) { categoryEditor = CategorySelection(category: category) }
+                                }
+                            }
+                        }
                         Button("기존 할 일 가져오기") { showImport = true }
                     }
                 }
                 #if os(macOS)
                 Section {
-                    Button("하루칸 종료") { NSApplication.shared.terminate(nil) }
+                    Button("\(TodoIdentity.name) 종료") { NSApplication.shared.terminate(nil) }
                         .keyboardShortcut("q")
                 }
                 #endif
             }
             .formStyle(.grouped)
-            .sheet(isPresented: $showCategory) { CategoryEditor(store: store) }
+            .sheet(item: $categoryEditor) { selection in
+                CategoryEditor(store: store, category: selection.category)
+            }
             .sheet(isPresented: $showImport) { ImportView(store: store) }
         } actions: {
             Button("닫기") { dismiss() }
