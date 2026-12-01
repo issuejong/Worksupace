@@ -6,7 +6,7 @@ struct DaymarkApp: App {
 
     var body: some Scene {
         #if os(macOS)
-        MenuBarExtra("하루칸", systemImage: "checkmark.rectangle") {
+        MenuBarExtra(TodoIdentity.name, systemImage: "checkmark.rectangle") {
             dashboard
         }
         .menuBarExtraStyle(.window)

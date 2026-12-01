@@ -7,7 +7,7 @@ mkdir -p "$build_dir"
 staging="$(mktemp -d "${TMPDIR:-/tmp}/todobyjong.XXXXXX")"
 trap 'rm -rf "$staging"' EXIT
 
-app="$staging/Daymark.app"
+app="$staging/todobyjong.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp -X "$project_dir/Config/Mac-Info.plist" "$app/Contents/Info.plist"
 if [[ -f "$project_dir/Config/AppIcon.icns" ]]; then
@@ -15,7 +15,7 @@ if [[ -f "$project_dir/Config/AppIcon.icns" ]]; then
 fi
 xcrun swiftc -swift-version 5 -O -target "$(uname -m)-apple-macosx14.0" \
     -module-cache-path "$build_dir/module-cache" \
-    "$project_dir"/Sources/*.swift -o "$app/Contents/MacOS/Daymark"
+    "$project_dir"/Sources/*.swift -o "$app/Contents/MacOS/todobyjong"
 
 for attribute in com.apple.FinderInfo com.apple.ResourceFork; do
     xattr -rd "$attribute" "$app" 2>/dev/null || true
@@ -23,11 +23,11 @@ done
 codesign --force --sign - --entitlements "$project_dir/Config/Mac.entitlements" "$app"
 codesign --verify --strict "$app"
 
-if [[ -d "$build_dir/Daymark.app" ]]; then
-    mv "$build_dir/Daymark.app" "$staging/Previous.app"
+if [[ -d "$build_dir/todobyjong.app" ]]; then
+    mv "$build_dir/todobyjong.app" "$staging/Previous.app"
 fi
-if ! mv "$app" "$build_dir/Daymark.app"; then
-    if [[ -d "$staging/Previous.app" ]]; then mv "$staging/Previous.app" "$build_dir/Daymark.app"; fi
+if ! mv "$app" "$build_dir/todobyjong.app"; then
+    if [[ -d "$staging/Previous.app" ]]; then mv "$staging/Previous.app" "$build_dir/todobyjong.app"; fi
     exit 1
 fi
-print -r -- "$build_dir/Daymark.app"
+print -r -- "$build_dir/todobyjong.app"

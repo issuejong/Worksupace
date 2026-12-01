@@ -1,5 +1,21 @@
 import Foundation
 
+enum TodoIdentity {
+    static let name = "todobyjong"
+    private static let listPrefix = "\(name) · "
+    private static let previousListPrefix = "하루칸 · "
+
+    static func listName(for category: String) -> String {
+        listPrefix + category
+    }
+
+    static func categoryName(from listName: String) -> String? {
+        guard let prefix = [listPrefix, previousListPrefix].first(where: listName.hasPrefix) else { return nil }
+        let category = listName.dropFirst(prefix.count).trimmingCharacters(in: .whitespacesAndNewlines)
+        return category.isEmpty ? nil : category
+    }
+}
+
 enum DaymarkDate {
     static var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
