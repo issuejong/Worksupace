@@ -36,6 +36,18 @@ enum DaymarkDate {
         return (0..<7).map { offset(first, by: $0) }
     }
 
+    static func monthGrid(containing date: Date) -> [Date] {
+        guard let month = calendar.dateInterval(of: .month, for: date) else { return week(containing: date) }
+        let first = week(containing: month.start)[0]
+        let last = week(containing: offset(month.end, by: -1))[6]
+        let count = (calendar.dateComponents([.day], from: first, to: last).day ?? 0) + 1
+        return (0..<count).map { offset(first, by: $0) }
+    }
+
+    static func weekdayBit(_ date: Date) -> Int {
+        1 << ((calendar.component(.weekday, from: date) + 5) % 7)
+    }
+
     static func label(_ date: Date, format: String) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "ko_KR")
@@ -133,4 +145,104 @@ struct ImportTask: Hashable {
     let notes: String
     let date: Date?
     let isComplete: Bool
+}
+
+enum RoutineFrequency: String, CaseIterable, Identifiable, Codable {
+    case daily, weekly, monthly
+
+    var id: Self { self }
+    var title: String {
+        switch self {
+        case .daily: "매일"
+        case .weekly: "매주"
+        case .monthly: "매월"
+        }
+    }
+
+    var intervalUnit: String {
+        switch self {
+        case .daily: "일"
+        case .weekly: "주"
+        case .monthly: "개월"
+        }
+    }
+}
+
+struct RoutineDraft {
+    var title = ""
+    var notes = ""
+    var categoryID: String
+    var start: Date
+    var end: Date?
+    var time: String?
+    var frequency: RoutineFrequency = .weekly
+    var every = 1
+    var weekdays: Int
+    var monthDay: Int
+
+    init(categoryID: String, start: Date) {
+        self.categoryID = categoryID
+        self.start = DaymarkDate.day(start)
+        weekdays = DaymarkDate.weekdayBit(start)
+        monthDay = DaymarkDate.calendar.component(.day, from: start)
+    }
+
+    var isValid: Bool {
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !name.isEmpty && name.count <= 200 && (1...52).contains(every)
+            && end.map { DaymarkDate.day($0) >= DaymarkDate.day(start) } != false
+            && (frequency != .weekly || (1...127).contains(weekdays))
+            && (frequency != .monthly || (1...31).contains(monthDay))
+    }
+}
+
+struct DaymarkRoutine: Identifiable {
+    let id: String
+    let draft: RoutineDraft
+
+    func occurs(on date: Date) -> Bool {
+        let date = DaymarkDate.day(date)
+        let start = DaymarkDate.day(draft.start)
+        guard draft.every > 0, date >= start, draft.end.map({ date <= DaymarkDate.day($0) }) != false else { return false }
+        let calendar = DaymarkDate.calendar
+
+        switch draft.frequency {
+        case .daily:
+            let days = calendar.dateComponents([.day], from: start, to: date).day ?? 0
+            return days % draft.every == 0
+        case .weekly:
+            let firstWeek = calendar.dateInterval(of: .weekOfYear, for: start)?.start ?? start
+            let targetWeek = calendar.dateInterval(of: .weekOfYear, for: date)?.start ?? date
+            let weeks = (calendar.dateComponents([.day], from: firstWeek, to: targetWeek).day ?? 0) / 7
+            return weeks % draft.every == 0 && draft.weekdays & DaymarkDate.weekdayBit(date) != 0
+        case .monthly:
+            let year = calendar.component(.year, from: date) - calendar.component(.year, from: start)
+            let month = calendar.component(.month, from: date) - calendar.component(.month, from: start)
+            return (year * 12 + month) % draft.every == 0 && calendar.component(.day, from: date) == draft.monthDay
+        }
+    }
+
+    var scheduleLabel: String {
+        let cadence = draft.every == 1 ? draft.frequency.title : "\(draft.every)\(draft.frequency.intervalUnit)마다"
+        switch draft.frequency {
+        case .daily: return cadence
+        case .weekly:
+            let weekdays = ["월", "화", "수", "목", "금", "토", "일"].enumerated()
+                .filter { draft.weekdays & (1 << $0.offset) != 0 }.map(\.element)
+            return cadence + " " + weekdays.joined(separator: "·")
+        case .monthly: return cadence + " \(draft.monthDay)일"
+        }
+    }
+}
+
+enum RoutineStatus: String, Codable {
+    case completed, skipped
+}
+
+struct RoutineOccurrence: Identifiable {
+    let routine: DaymarkRoutine
+    let date: Date
+    let status: RoutineStatus?
+
+    var id: String { routine.id }
 }
