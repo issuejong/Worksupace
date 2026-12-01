@@ -121,6 +121,11 @@ button[aria-pressed="true"] .day-markers .dot { background: currentColor; }
 .history-result { text-align: start; }
 .history-result small { display: block; color: var(--muted); margin-top: .2rem; }
 .history-progress progress { display: block; width: 100%; }
+.social-content { display: grid; gap: .85rem; max-height: 56vh; overflow: auto; }
+.social-content section, .social-content form { display: grid; gap: .5rem; }
+.social-content article { padding-block: .4rem; border-bottom: 1px solid var(--line); }
+.social-content article p { overflow-wrap: anywhere; white-space: pre-wrap; }
+.social-content h3 { margin: 0; font-size: 1rem; }
 .planner-calendar { padding: .55rem; margin-block: 1.6rem 2rem; border: 1px solid var(--line); border-radius: .85rem; background: var(--surface); }
 .planner-calendar .month-heading { justify-content: flex-start; flex-wrap: wrap; column-gap: .4rem; padding-bottom: .45rem; }
 .planner-calendar .month-heading h2 { margin-inline-end: auto; }

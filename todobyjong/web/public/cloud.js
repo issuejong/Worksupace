@@ -47,6 +47,7 @@ class Cloud {
   }
 
   get accountLabel() { return this.session?.login_id ?? this.session?.user?.email ?? ''; }
+  get accountID() { return this.session?.user?.id; }
   get signedIn() { return Boolean(this.session?.refresh_token); }
 
   setSession(session) {
@@ -103,17 +104,26 @@ class Cloud {
   }
 
   async rpc(name, body = {}) {
+    try { return await this.rest(`rpc/${name}`, { method: 'POST', body }); }
+    catch (error) {
+      if (error.code === '23505') throw new Error('같은 이름의 카테고리가 있어요.');
+      throw error;
+    }
+  }
+
+  table(name, query = {}, options = {}) {
+    return this.rest(`${name}?${new URLSearchParams(query)}`, options);
+  }
+
+  async rest(path, { method = 'GET', body } = {}) {
     if (!this.signedIn) throw new SessionExpired();
     if (this.session.expires_at <= Date.now() / 1000 + 45) await this.refresh();
-    const call = () => jsonRequest(`${this.url}/rest/v1/rpc/${name}`, {
-      method: 'POST', headers: { ...this.headers, Authorization: `Bearer ${this.session.access_token}` }, body,
+    const call = () => jsonRequest(`${this.url}/rest/v1/${path}`, {
+      method, headers: { ...this.headers, Authorization: `Bearer ${this.session.access_token}` }, body,
     });
     try { return await call(); }
     catch (error) {
-      if (error.status !== 401) {
-        if (error.code === '23505') throw new Error('같은 이름의 카테고리가 있어요.');
-        throw error;
-      }
+      if (error.status !== 401) throw error;
       await this.refresh();
       return await call();
     }

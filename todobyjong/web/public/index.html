@@ -43,6 +43,7 @@
           <p id="full-date" class="date-context"></p>
         </div>
         <div class="button-group">
+          <button class="quiet" id="social-open">친구</button>
           <button class="quiet" id="history-open">검색·기록</button>
           <button class="quiet" id="today-button">오늘로</button>
         </div>
@@ -72,6 +73,15 @@
       <div id="lists"></div>
     </main>
   </div>
+
+  <dialog id="social-dialog" aria-labelledby="social-title">
+    <div class="history-panel">
+      <h2 id="social-title">친구와 공개 피드</h2>
+      <p class="error" id="social-status" role="status" hidden></p>
+      <div id="social-content" class="social-content"></div>
+      <div class="dialog-actions"><span></span><button class="quiet" id="social-refresh" type="button">새로고침</button><button class="quiet" type="button" data-close>닫기</button></div>
+    </div>
+  </dialog>
 
   <dialog id="history-dialog" aria-labelledby="history-title">
     <div class="history-panel">

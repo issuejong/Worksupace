@@ -1,5 +1,6 @@
 import { connectCloud, SessionExpired } from './cloud.js';
 import { calendarDays, dateKey, mondayFirst, offsetDate, offsetMonth, routineLabel, routineOccurs, weekdayIndex, weekdays } from './planner.js';
+import { setupSocial } from './social.js';
 
 const element = (id) => document.getElementById(id);
 const account = element('account');
@@ -618,6 +619,7 @@ element('add-category').addEventListener('click', () => openCategory());
 element('routines-open').addEventListener('click', showRoutines);
 element('add-routine').addEventListener('click', () => { routinesDialog.close(); openRoutine(); });
 element('today-button').addEventListener('click', () => selectDay(new Date()));
+setupSocial({ cloud: () => cloud, element, node, control, message, showLogin });
 element('history-open').addEventListener('click', () => {
   element('history-query').value = '';
   renderHistory('search');
