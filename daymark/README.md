@@ -12,9 +12,10 @@
 
 ### 웹 배포 설정
 
-- Supabase에 `Northeast Asia (Seoul)` (`ap-northeast-2`) 프로젝트를 만들고 [`supabase/migrations/20261201000000_todobyjong.sql`](supabase/migrations/20261201000000_todobyjong.sql)을 적용합니다.
-- Supabase Authentication에서 이메일 로그인을 켜고 일반 회원가입은 끕니다. **Users**에서 사용할 개인 계정을 생성하고 이메일을 확인 처리합니다. 동일한 이메일과 비밀번호로 모든 기기에 로그인합니다.
-- Vercel 프로젝트의 루트는 `daymark/web`입니다. 프로젝트 환경 변수에 `SUPABASE_URL`과 `SUPABASE_PUBLISHABLE_KEY`를 등록하고 배포합니다. 비밀 키는 사용하지 않습니다. `/api/config`는 브라우저와 앱에 프로젝트 URL과 공개 키를 전달합니다.
+- Supabase에 `Northeast Asia (Seoul)` (`ap-northeast-2`) 프로젝트를 만들고 [`supabase/migrations`](supabase/migrations)를 파일명 순서로 적용합니다.
+- Supabase Authentication에서 이메일 로그인을 켜고, **Users**에서 사용할 개인 계정을 생성하고 이메일을 확인 처리합니다. SQL Editor에서 `insert into public.todo_accounts (owner_id) values ('개인 계정의 UUID');`로 해당 계정에 데이터 접근 권한을 부여합니다. 동일한 이메일과 비밀번호로 모든 기기에 로그인합니다.
+- GitHub `todobyjong` 저장소를 Vercel의 `todobyjong`에 연결하고 Root Directory를 `web`으로 지정합니다. `main`에 푸시하면 운영 배포가 시작됩니다.
+- Vercel 프로젝트 환경 변수에 `SUPABASE_URL`과 `SUPABASE_PUBLISHABLE_KEY`를 연결합니다. `/api/config`는 브라우저와 앱에 프로젝트 URL과 공개 키를 전달합니다.
 - `web/vercel.json`에 함수 리전을 서울 `icn1`로 설정합니다. 배포 후 `/api/config` 함수의 실제 배포 리전을 확인합니다. 할 일은 Supabase 로그인과 사용자별 데이터 접근 정책으로 보호합니다.
 
 ## 맥에서 사용
