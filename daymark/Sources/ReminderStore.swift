@@ -29,13 +29,13 @@ final class ReminderStore {
     private(set) var isLoading = false
     private(set) var isImporting = false
     private(set) var cloudSite: String?
-    private(set) var cloudEmail: String?
+    private(set) var cloudAccount: String?
     private(set) var isConnecting = false
     private(set) var isSaving = false
     private(set) var remindersImported = false
     var errorMessage: String?
 
-    var ready: Bool { cloudSite == nil ? access == .fullAccess && activeAccount != nil : cloudEmail != nil }
+    var ready: Bool { cloudSite == nil ? access == .fullAccess && activeAccount != nil : cloudAccount != nil }
 
     init(demo: Bool = false) {
         self.demo = demo
@@ -161,12 +161,12 @@ final class ReminderStore {
         }
     }
 
-    func connectCloud(address: String, email: String, password: String) async throws {
+    func connectCloud(address: String, identifier: String, password: String) async throws {
         guard !isConnecting, !isSaving, !isImporting else { throw CloudTodoClient.CloudError.requestFailed }
         isConnecting = true
         defer { isConnecting = false }
         let client = try await CloudTodoClient.open(address)
-        try await client.login(email: email.trimmingCharacters(in: .whitespacesAndNewlines), password: password)
+        try await client.login(identifier: identifier.trimmingCharacters(in: .whitespacesAndNewlines), password: password)
         try await client.bootstrap()
         let snapshot = try await client.snapshot()
         cloudRead?.cancel()
@@ -179,7 +179,7 @@ final class ReminderStore {
         cloudSite = client.site.absoluteString
         UserDefaults.standard.set(cloudSite, forKey: "todoCloudSite")
         cloudClient = client
-        cloudEmail = client.email
+        cloudAccount = client.accountLabel
         apply(snapshot)
     }
 
@@ -195,7 +195,7 @@ final class ReminderStore {
             await client.logout()
         }
         cloudClient = nil
-        cloudEmail = nil
+        cloudAccount = nil
         cloudSite = nil
         remindersImported = false
         UserDefaults.standard.removeObject(forKey: "todoCloudSite")
@@ -221,10 +221,10 @@ final class ReminderStore {
                 else { client = try await CloudTodoClient.open(site) }
                 guard !Task.isCancelled, cloudSite == site else { return }
                 cloudClient = client
-                if client.email == nil { return }
+                if client.accountLabel == nil { return }
                 let snapshot = try await client.snapshot()
                 guard !Task.isCancelled, cloudSite == site else { return }
-                cloudEmail = client.email
+                cloudAccount = client.accountLabel
                 apply(snapshot)
             } catch {
                 if !Task.isCancelled, cloudSite == site { reportCloud(error, silently: true) }
@@ -240,7 +240,7 @@ final class ReminderStore {
 
     private func reportCloud(_ error: Error, silently: Bool = false) {
         if case CloudTodoClient.CloudError.expired = error {
-            cloudEmail = nil
+            cloudAccount = nil
             categories = []
             tasks = []
         }

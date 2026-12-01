@@ -108,7 +108,7 @@ struct DeskSettings: View {
     @State private var categoryEditor: CategorySelection?
     @State private var showImport = false
     @State private var address = ""
-    @State private var email = ""
+    @State private var identifier = ""
     @State private var password = ""
     @State private var cloudError: String?
     #if os(macOS)
@@ -184,8 +184,8 @@ struct DeskSettings: View {
 
     private var cloudSettings: some View {
         Section("웹 동기화") {
-            if let cloudEmail = store.cloudEmail {
-                Text(cloudEmail).textSelection(.enabled)
+            if let cloudAccount = store.cloudAccount {
+                Text(cloudAccount).textSelection(.enabled)
                 if let site = store.cloudSite, let url = URL(string: site) { Link("todobyjong 웹 열기", destination: url) }
                 Button("할 일 새로고침") { store.reload() }
                 #if os(macOS)
@@ -213,8 +213,9 @@ struct DeskSettings: View {
                     .font(.footnote).foregroundStyle(.secondary)
                 TextField("todobyjong 웹 주소", text: $address)
                     .autocorrectionDisabled()
-                TextField("이메일", text: $email)
+                TextField("아이디", text: $identifier)
                     .autocorrectionDisabled()
+                    .textContentType(.username)
                 SecureField("비밀번호", text: $password)
                     .textContentType(.password)
                 if let cloudError { Text(cloudError).foregroundStyle(.red) }
@@ -222,12 +223,12 @@ struct DeskSettings: View {
                     Task {
                         cloudError = nil
                         do {
-                            try await store.connectCloud(address: address, email: email, password: password)
+                            try await store.connectCloud(address: address, identifier: identifier, password: password)
                             password = ""
                         } catch { cloudError = error.localizedDescription }
                     }
                 }
-                .disabled(store.isConnecting || store.isSaving || store.isImporting || address.isEmpty || email.isEmpty || password.isEmpty)
+                .disabled(store.isConnecting || store.isSaving || store.isImporting || address.isEmpty || identifier.isEmpty || password.isEmpty)
             }
             if store.cloudSite != nil {
                 Button("웹 연결 해제") { Task { await store.disconnectCloud() } }

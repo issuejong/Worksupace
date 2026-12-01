@@ -17,7 +17,7 @@
       <h1>todobyjong</h1>
       <p id="account-description">맥, 아이폰에서 이어 쓰는 내 할 일.</p>
       <form id="login-form" hidden>
-        <label>이메일 <input name="email" type="email" autocomplete="username" required></label>
+        <label>아이디 <input name="identifier" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
         <label>비밀번호 <input name="password" type="password" autocomplete="current-password" required></label>
         <button class="primary" type="submit">로그인</button>
       </form>
@@ -101,7 +101,7 @@
   <dialog id="settings-dialog" aria-labelledby="settings-heading">
     <div class="dialog-content">
       <h2 id="settings-heading">설정</h2>
-      <p id="email" class="muted"></p>
+      <p id="account-label" class="muted"></p>
       <button id="refresh" class="quiet">할 일 새로고침</button>
       <div class="dialog-actions"><button id="logout" class="quiet">로그아웃</button><span></span><button class="primary" data-close>닫기</button></div>
     </div>
