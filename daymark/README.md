@@ -56,7 +56,7 @@ python3 Scripts/TodoMate/export.py --helper build/todo-mate-screen \
   --from 2026-11-01 --through 2026-11-30 --output build/migration/todo-mate-november.csv
 ```
 
-달력이 종료 날짜가 속한 달에 열려 있어야 합니다. CSV와 함께 생성되는 `.review.jsonl`을 열어 읽은 수와 확인이 필요한 날짜를 원본 화면과 대조하세요. 화면에서 보이지 않는 메모와 반복 규칙은 가져오지 않습니다. CSV는 검토한 뒤 설정 창에서 가져옵니다. `build/`의 기록 파일은 Git에 들어가지 않습니다.
+달력이 종료 날짜가 속한 달에 열려 있어야 합니다. 읽기가 중단되면 다음 날짜가 속한 달을 열고 같은 명령에 `--resume`을 붙여 이어서 읽을 수 있습니다. CSV와 함께 생성되는 `.review.jsonl`을 열어 읽은 수와 확인이 필요한 날짜를 원본 화면과 대조하세요. 화면에서 보이지 않는 메모와 반복 규칙은 가져오지 않습니다. CSV는 검토한 뒤 설정 창에서 가져옵니다. `build/`의 기록 파일은 Git에 들어가지 않습니다.
 
 ## 저장 범위
 
