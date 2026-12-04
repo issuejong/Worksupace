@@ -8,11 +8,11 @@ adaptive
 
 ## Stack
 
-SwiftUI on macOS and iPhone, and a browser planner on Windows. Supabase Auth and Postgres store the shared planner. EventKit opens existing Apple Reminders lists and copies managed lists into a signed-in cloud account on request.
+SwiftUI on macOS and iPhone, native Android Views on Android, and a browser planner on Windows. Supabase Auth and Postgres store the shared planner. EventKit opens existing Apple Reminders lists and copies managed lists into a signed-in cloud account on request.
 
 ## Product Purpose
 
-todobyjong은 투두메이트에서 옮겨오는 개인용 할 일 앱이다. 맥 메뉴 막대에서 바로 오늘 할 일을 열고, 아이폰과 윈도우 웹에서 같은 날짜별 목록을 이어서 쓴다.
+todobyjong은 투두메이트에서 옮겨오는 개인용 할 일 앱이다. 맥 메뉴 막대에서 바로 오늘 할 일을 열고, 아이폰·안드로이드 앱과 윈도우 웹에서 같은 날짜별 목록을 이어서 쓴다.
 
 ## Capabilities and Constraints
 

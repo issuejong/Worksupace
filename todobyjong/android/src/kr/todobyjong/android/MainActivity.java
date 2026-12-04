@@ -1,0 +1,717 @@
+package kr.todobyjong.android;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.DatePickerDialog;
+import android.content.res.ColorStateList;
+import android.content.res.Configuration;
+import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.ArrayAdapter;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.ScrollView;
+import android.widget.Spinner;
+import android.widget.TextView;
+import org.json.JSONObject;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
+
+public final class MainActivity extends Activity {
+    private static final String[] REPEAT_KEYS = {"never", "daily", "weekly", "monthly", "yearly"};
+    private static final String[] REPEAT_NAMES = {"반복 안 함", "매일", "매주", "매월", "매년"};
+    private static final String[] COLOR_KEYS = {"pine", "clay", "ink", "gold", "plum"};
+    private static final String[] COLOR_NAMES = {"솔잎", "벽돌", "남색", "황토", "자두"};
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("M월 d일 EEEE", Locale.KOREAN);
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEE", Locale.KOREAN);
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable poll = new Runnable() {
+        @Override public void run() {
+            if (planner != null && !busy) load(true);
+            handler.postDelayed(this, 30000);
+        }
+    };
+    private CloudClient cloud;
+    private LinearLayout root, week, list;
+    private ScrollView scroll;
+    private TextView status, dateTitle;
+    private ProgressBar progress;
+    private Button newTask;
+    private boolean busy;
+    private Planner planner;
+    private String account = "";
+    private String lastSnapshot = "";
+    private LocalDate selected = LocalDate.now();
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        if (state != null && state.getString("selected_day") != null) {
+            selected = LocalDate.parse(state.getString("selected_day"));
+        }
+        cloud = new CloudClient(getApplicationContext());
+        if (cloud.hasStoredSession()) {
+            screen();
+            showStatus("동기화 중…", false);
+            load(false);
+        } else {
+            loginScreen("");
+        }
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        if (planner != null && !busy) load(true);
+        handler.postDelayed(poll, 30000);
+    }
+
+    @Override protected void onStop() {
+        handler.removeCallbacks(poll);
+        super.onStop();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        state.putString("selected_day", selected.toString());
+        super.onSaveInstanceState(state);
+    }
+
+    @Override protected void onDestroy() {
+        worker.shutdown();
+        super.onDestroy();
+    }
+
+    private void loginScreen(String message) {
+        screen();
+        ScrollView container = new ScrollView(this);
+        container.setFillViewport(true);
+        root.addView(container, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout centering = column();
+        centering.setGravity(Gravity.CENTER);
+        centering.setPadding(dp(24), dp(24), dp(24), dp(24));
+        container.addView(centering, new ScrollView.LayoutParams(-1, -1));
+
+        LinearLayout form = column();
+        int available = getResources().getDisplayMetrics().widthPixels - dp(80);
+        centering.addView(form, new LinearLayout.LayoutParams(Math.min(available, dp(420)), -2));
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(R.drawable.todobyjong);
+        form.addView(icon, new LinearLayout.LayoutParams(dp(56), dp(56)));
+        TextView heading = label("todobyjong", 31, R.color.ink, true);
+        markHeading(heading);
+        add(form, heading, 18);
+        EditText identifier = field("아이디", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        identifier.setAutofillHints("username");
+        add(form, identifier, 24);
+        EditText password = field("비밀번호", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        password.setAutofillHints("password");
+        password.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        add(form, password, 10);
+        Button submit = button("로그인", true);
+        add(form, submit, 16);
+
+        Runnable login = () -> {
+            String loginID = identifier.getText().toString().trim();
+            String secret = password.getText().toString();
+            if (loginID.isEmpty() || secret.isEmpty()) {
+                showStatus("아이디와 비밀번호를 입력해 주세요.", true);
+                return;
+            }
+            submit.setEnabled(false);
+            work(() -> fetch(cloud.signIn(loginID, secret)), result -> {
+                getSystemService(InputMethodManager.class).hideSoftInputFromWindow(password.getWindowToken(), 0);
+                password.getText().clear();
+                plannerScreen(result);
+            }, error -> {
+                submit.setEnabled(true);
+                showStatus(errorMessage(error, true), true);
+            });
+        };
+        submit.setOnClickListener(view -> login.run());
+        password.setOnEditorActionListener((view, action, event) -> {
+            if (action != EditorInfo.IME_ACTION_DONE) return false;
+            login.run();
+            return true;
+        });
+        if (!message.isEmpty()) showStatus(message, true);
+    }
+
+    private void plannerScreen(Snapshot snapshot) {
+        screen();
+        LinearLayout header = row();
+        TextView title = label("todobyjong", 19, R.color.ink, true);
+        header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        Button settings = button("설정", false);
+        settings.setOnClickListener(view -> settings());
+        header.addView(settings);
+        add(root, header, 0);
+
+        LinearLayout dateBar = row();
+        dateTitle = label("", 24, R.color.ink, true);
+        markHeading(dateTitle);
+        dateTitle.setMinHeight(dp(48));
+        dateTitle.setGravity(Gravity.CENTER_VERTICAL);
+        dateTitle.setBackground(selectable());
+        dateTitle.setOnClickListener(view -> pickDate(selected, this::chooseDate));
+        dateBar.addView(dateTitle, new LinearLayout.LayoutParams(0, -2, 1));
+        Button today = button("오늘", false);
+        today.setOnClickListener(view -> chooseDate(LocalDate.now()));
+        dateBar.addView(today);
+        add(root, dateBar, 12);
+
+        HorizontalScrollView calendar = new HorizontalScrollView(this);
+        calendar.setFillViewport(true);
+        calendar.setHorizontalScrollBarEnabled(false);
+        week = row();
+        calendar.addView(week, new HorizontalScrollView.LayoutParams(-1, -2));
+        add(root, calendar, 6);
+
+        LinearLayout bar = row();
+        Button previous = button("이전 주", false);
+        previous.setOnClickListener(view -> chooseDate(selected.minusWeeks(1)));
+        bar.addView(previous, new LinearLayout.LayoutParams(0, -2, 1));
+        Button next = button("다음 주", false);
+        next.setOnClickListener(view -> chooseDate(selected.plusWeeks(1)));
+        bar.addView(next, new LinearLayout.LayoutParams(0, -2, 1));
+        add(root, bar, 0);
+        divider(root);
+
+        scroll = new ScrollView(this);
+        list = column();
+        scroll.addView(list, new ScrollView.LayoutParams(-1, -2));
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        newTask = button("할 일 추가", true);
+        newTask.setOnClickListener(view -> editTask(null));
+        add(root, newTask, 8);
+        apply(snapshot, true);
+    }
+
+    private void screen() {
+        status = null;
+        root = column();
+        root.setBackgroundColor(color(R.color.paper));
+        root.setPadding(dp(16), 0, dp(16), dp(8));
+        root.setOnApplyWindowInsetsListener((view, insets) -> {
+            int left, top, right, bottom;
+            if (Build.VERSION.SDK_INT >= 30) {
+                var safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                var ime = insets.getInsets(WindowInsets.Type.ime());
+                left = safe.left; top = safe.top; right = safe.right; bottom = Math.max(safe.bottom, ime.bottom);
+            } else {
+                left = insets.getSystemWindowInsetLeft(); top = insets.getSystemWindowInsetTop();
+                right = insets.getSystemWindowInsetRight(); bottom = insets.getSystemWindowInsetBottom();
+            }
+            view.setPadding(left + dp(16), top, right + dp(16), bottom + dp(8));
+            return insets;
+        });
+        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setIndeterminate(true);
+        progress.setVisibility(View.GONE);
+        root.addView(progress, new LinearLayout.LayoutParams(-1, dp(3)));
+        setContentView(root);
+        root.requestApplyInsets();
+    }
+
+    private void pickDate(LocalDate current, Consumer<LocalDate> action) {
+        new DatePickerDialog(this, (picker, year, month, day) -> action.accept(LocalDate.of(year, month + 1, day)),
+                current.getYear(), current.getMonthValue() - 1, current.getDayOfMonth()).show();
+    }
+
+    private void chooseDate(LocalDate date) {
+        selected = date;
+        render();
+        scroll.scrollTo(0, 0);
+    }
+
+    private void render() {
+        dateTitle.setText(DATE.format(selected));
+        dateTitle.setContentDescription(DATE.format(selected) + ", 달력 열기");
+        week.removeAllViews();
+        LocalDate monday = Planner.monday(selected);
+        for (int day = 0; day < 7; day++) {
+            LocalDate date = monday.plusDays(day);
+            boolean active = date.equals(selected);
+            boolean hasItems = planner.hasItems(date);
+            Button cell = button(DAY.format(date) + "\n" + date.getDayOfMonth() + (hasItems ? " ·" : ""), active);
+            cell.setTextSize(13);
+            cell.setPadding(dp(2), 0, dp(2), 0);
+            cell.setMinWidth(dp(48));
+            cell.setMinHeight(dp(56));
+            cell.setSelected(active);
+            cell.setContentDescription(DATE.format(date) + (hasItems ? ", 일정 있음" : ""));
+            cell.setOnClickListener(view -> chooseDate(date));
+            week.addView(cell, new LinearLayout.LayoutParams(dp(48), -2, 1));
+        }
+
+        list.removeAllViews();
+        List<Planner.Task> items = planner.tasksFor(selected, 0);
+        if (items.isEmpty()) add(list, label("이날에 등록된 할 일이 없어요.", 15, R.color.secondary, false), 16);
+        else taskSection("할 일", items);
+        routineSection();
+        if (selected.equals(LocalDate.now())) {
+            taskSection("밀린 할 일", planner.tasksFor(selected, 1));
+            taskSection("날짜 미정", planner.tasksFor(selected, 2));
+        }
+        newTask.setEnabled(!planner.categories.isEmpty());
+    }
+
+    private void taskSection(String heading, List<Planner.Task> items) {
+        if (items.isEmpty()) return;
+        addHeading(list, heading);
+        for (Planner.Category category : planner.categories) {
+            boolean first = true;
+            for (Planner.Task task : items) {
+                if (!task.category.equals(category.id)) continue;
+                if (first) addCategoryLabel(category);
+                first = false;
+                String detail = task.notes;
+                if (task.date != null && !task.date.equals(selected)) {
+                    detail = DATE.format(task.date) + (detail.isEmpty() ? "" : " · " + detail);
+                }
+                itemRow(task.title, detail, task.done, checked -> mutate("todo_change", "complete_task",
+                    CloudClient.data("id", task.id, "is_complete", checked), null), () -> editTask(task));
+            }
+        }
+    }
+
+    private void routineSection() {
+        List<Planner.Routine> selectedRoutines = new ArrayList<>();
+        for (Planner.Routine routine : planner.routines) if (routine.matches(selected)) selectedRoutines.add(routine);
+        if (selectedRoutines.isEmpty()) return;
+        addHeading(list, "고정 일정");
+        for (Planner.Routine routine : selectedRoutines) {
+            LocalDate date = selected;
+            String state = planner.routineStatus(routine.id, date);
+            String detail = routine.time.isEmpty() ? routine.notes : routine.time.substring(0, 5) +
+                    (routine.notes.isEmpty() ? "" : " · " + routine.notes);
+            if (state.equals("skipped")) detail = detail.isEmpty() ? "건너뜀" : detail + " · 건너뜀";
+            itemRow(routine.title, detail, state.equals("completed"), checked ->
+                routineStatus(routine, date, checked ? "completed" : null), () ->
+                new AlertDialog.Builder(this).setTitle(routine.title).setItems(
+                    new String[] {"완료", "건너뛰기", "상태 초기화"}, (dialog, choice) ->
+                    routineStatus(routine, date, new String[] {"completed", "skipped", null}[choice])).show());
+        }
+    }
+
+    private void routineStatus(Planner.Routine routine, LocalDate date, String state) {
+        mutate("todo_planner_change", "set_routine_day", CloudClient.data(
+                "id", routine.id, "scheduled_on", date.toString(), "status", state), null);
+    }
+
+    private void itemRow(String title, String note, boolean completed, Consumer<Boolean> update, Runnable open) {
+        LinearLayout row = row();
+        CheckBox box = new CheckBox(this);
+        box.setMinWidth(dp(48));
+        box.setMinimumHeight(dp(48));
+        box.setButtonTintList(ColorStateList.valueOf(color(R.color.accent)));
+        box.setContentDescription(title + " 완료");
+        box.setChecked(completed);
+        box.setOnClickListener(view -> {
+            boolean requested = box.isChecked();
+            box.setChecked(completed);
+            if (!busy) update.accept(requested);
+        });
+        row.addView(box, new LinearLayout.LayoutParams(dp(48), -2));
+
+        LinearLayout details = column();
+        details.setGravity(Gravity.CENTER_VERTICAL);
+        details.setMinimumHeight(dp(48));
+        details.setPadding(dp(4), dp(6), dp(6), dp(6));
+        details.setBackground(selectable());
+        details.setFocusable(true);
+        details.setContentDescription(title + (note.isEmpty() ? "" : ", " + note));
+        details.setOnClickListener(view -> open.run());
+        TextView name = label(title, 16, R.color.ink, false);
+        if (completed) name.setPaintFlags(name.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
+        details.addView(name);
+        if (!note.isEmpty()) details.addView(label(note, 14, R.color.secondary, false));
+        row.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
+        list.addView(row);
+        divider(list);
+    }
+
+    private void addCategoryLabel(Planner.Category category) {
+        LinearLayout heading = row();
+        View dot = new View(this);
+        dot.setBackground(shape(categoryColor(category.color), dp(10)));
+        heading.addView(dot, new LinearLayout.LayoutParams(dp(8), dp(8)));
+        TextView text = label(category.title, 14, R.color.secondary, true);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
+        params.leftMargin = dp(8);
+        heading.addView(text, params);
+        add(list, heading, 12);
+    }
+
+    private int categoryColor(String category) {
+        boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        int[] light = {0xff306e57, 0xffa64738, 0xff3d639b, 0xff875e1f, 0xff7d578c};
+        int[] night = {0xff99d4ba, 0xffef9e90, 0xffa2bcf5, 0xffd7b473, 0xffd2a6dd};
+        return (dark ? night : light)[index(COLOR_KEYS, category)];
+    }
+
+    private void editTask(Planner.Task task) {
+        if (planner.categories.isEmpty()) return;
+        LinearLayout form = dialogForm();
+        EditText title = field("할 일", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        title.setText(task == null ? "" : task.title);
+        form.addView(title);
+        List<Planner.Category> categories = new ArrayList<>(planner.categories);
+        String[] categoryNames = new String[categories.size()];
+        int categorySelection = 0;
+        for (int i = 0; i < categories.size(); i++) {
+            categoryNames[i] = categories.get(i).title;
+            if (task != null && task.category.equals(categories.get(i).id)) categorySelection = i;
+        }
+        Spinner category = picker(form, "카테고리", categoryNames, categorySelection);
+        LocalDate[] due = { task == null ? selected : task.date };
+        Button date = button(dateLabel(due[0]), false);
+        date.setOnClickListener(view -> pickDate(due[0] == null ? selected : due[0], chosen -> {
+            due[0] = chosen;
+            date.setText(dateLabel(chosen));
+        }));
+        add(form, date, 8);
+        Spinner repeat = picker(form, "반복", REPEAT_NAMES, task == null ? 0 : index(REPEAT_KEYS, task.repeat));
+        CheckBox noDate = new CheckBox(this);
+        noDate.setText("날짜 미정");
+        noDate.setChecked(due[0] == null);
+        date.setEnabled(due[0] != null);
+        repeat.setEnabled(due[0] != null);
+        noDate.setOnCheckedChangeListener((view, checked) -> {
+            date.setEnabled(!checked);
+            repeat.setEnabled(!checked);
+        });
+        add(form, noDate, 0);
+
+        EditText notes = field("메모", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        notes.setSingleLine(false);
+        notes.setMinLines(2);
+        notes.setMaxLines(4);
+        notes.setText(task == null ? "" : task.notes);
+        add(form, notes, 8);
+        String id = task == null ? UUID.randomUUID().toString() : task.id;
+        AlertDialog.Builder builder = new AlertDialog.Builder(this).setTitle(task == null ? "할 일 추가" : "할 일 편집")
+                .setView(scrollDialog(form)).setNegativeButton("취소", null).setPositiveButton("저장", null);
+        if (task != null) builder.setNeutralButton("삭제", null);
+        AlertDialog dialog = builder.create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            String name = title.getText().toString().trim();
+            if (name.isEmpty()) { title.setError("할 일을 입력해 주세요."); return; }
+            LocalDate day = noDate.isChecked() ? null : due[0] == null ? selected : due[0];
+            mutate("todo_change", task == null ? "add_task" : "edit_task", CloudClient.data(
+                    "id", id, "title", name, "category_id", categories.get(category.getSelectedItemPosition()).id,
+                    "notes", notes.getText().toString(), "due_date", day == null ? null : day.toString(),
+                    "repeat_rule", day == null ? "never" : REPEAT_KEYS[repeat.getSelectedItemPosition()]), dialog);
+        });
+        if (task != null) dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view ->
+                new AlertDialog.Builder(this).setTitle("이 할 일을 삭제할까요?").setMessage(task.title)
+                    .setNegativeButton("취소", null).setPositiveButton("삭제", (confirm, which) ->
+                        mutate("todo_change", "delete_task", CloudClient.data("id", id), dialog)).show());
+    }
+
+    private void settings() {
+        String[] actions = {"카테고리 관리", "새로고침", "로그아웃"};
+        new AlertDialog.Builder(this).setTitle(account.isEmpty() ? "설정" : account)
+            .setItems(actions, (dialog, item) -> {
+                if (item == 0) chooseCategory();
+                else if (item == 1) load(false);
+                else work(() -> { cloud.signOut(); return null; }, ignored -> {
+                    planner = null;
+                    lastSnapshot = "";
+                    selected = LocalDate.now();
+                    loginScreen("");
+                }, this::handleError);
+            }).setNegativeButton("닫기", null).show();
+    }
+
+    private void chooseCategory() {
+        String[] names = new String[planner.categories.size() + 1];
+        for (int i = 0; i < planner.categories.size(); i++) names[i] = planner.categories.get(i).title;
+        names[names.length - 1] = "새 카테고리";
+        new AlertDialog.Builder(this).setTitle("카테고리 관리").setItems(names, (dialog, position) ->
+            editCategory(position == names.length - 1 ? null : planner.categories.get(position)))
+            .setNegativeButton("닫기", null).show();
+    }
+
+    private void editCategory(Planner.Category category) {
+        LinearLayout form = dialogForm();
+        EditText title = field("카테고리 이름", InputType.TYPE_CLASS_TEXT);
+        if (category != null) title.setText(category.title);
+        form.addView(title);
+        Spinner colors = picker(form, "색상", COLOR_NAMES, category == null ? 0 : index(COLOR_KEYS, category.color));
+        String id = category == null ? UUID.randomUUID().toString() : category.id;
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(category == null ? "새 카테고리" : "카테고리 편집")
+            .setView(scrollDialog(form)).setPositiveButton("저장", null).setNegativeButton("취소", null).create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            String name = title.getText().toString().trim();
+            if (name.isEmpty() || name.codePointCount(0, name.length()) > 80) {
+                title.setError("이름을 1~80자로 입력해 주세요.");
+                return;
+            }
+            mutate("todo_change", category == null ? "add_category" : "edit_category",
+                    CloudClient.data("id", id, "title", name, "color", COLOR_KEYS[colors.getSelectedItemPosition()]), dialog);
+        });
+    }
+
+    private void load(boolean quiet) {
+        work(() -> fetch(cloud.snapshot()), result -> {
+            if (planner == null) plannerScreen(result);
+            else apply(result, false);
+        }, error -> {
+            if (error instanceof CloudClient.Expired) handleError(error);
+            else if (planner == null) {
+                showStatus(errorMessage(error, false), true);
+                if (root.getChildCount() == 2) {
+                    Button retry = button("다시 불러오기", false);
+                    retry.setOnClickListener(view -> load(false));
+                    add(root, retry, 6);
+                    Button signOut = button("로그아웃", false);
+                    signOut.setOnClickListener(view -> work(() -> { cloud.signOut(); return null; },
+                            ignored -> loginScreen(""), this::handleError));
+                    add(root, signOut, 6);
+                }
+            } else if (!quiet) handleError(error);
+        });
+    }
+
+    private Snapshot fetch(JSONObject data) {
+        return new Snapshot(new Planner(data), data.toString(), cloud.account());
+    }
+
+    private void apply(Snapshot snapshot, boolean force) {
+        account = snapshot.account;
+        if (force || !snapshot.raw.equals(lastSnapshot)) {
+            planner = snapshot.planner;
+            lastSnapshot = snapshot.raw;
+            render();
+        }
+        showStatus("", false);
+    }
+
+    private void mutate(String operation, String action, JSONObject payload, AlertDialog editor) {
+        work(() -> {
+            cloud.change(operation, action, payload);
+            try { return fetch(cloud.snapshot()); }
+            catch (CloudClient.Expired error) { throw error; }
+            catch (Exception ignored) { return null; }
+        }, snapshot -> {
+            if (editor != null) editor.dismiss();
+            if (snapshot == null) showStatus("저장했어요. 목록은 새로고침 후 확인해 주세요.", false);
+            else apply(snapshot, false);
+        }, error -> {
+            if (error instanceof CloudClient.Expired && editor != null) editor.dismiss();
+            if (editor != null && editor.isShowing()) new AlertDialog.Builder(this)
+                    .setMessage(errorMessage(error, false)).setPositiveButton("확인", null).show();
+            else handleError(error);
+        });
+    }
+
+    private <T> void work(Operation<T> action, Consumer<T> success, Consumer<Exception> failure) {
+        if (busy) return;
+        busy = true;
+        progress.setVisibility(View.VISIBLE);
+        worker.execute(() -> {
+            try {
+                T value = action.run();
+                runOnUiThread(() -> finishWork(() -> success.accept(value)));
+            } catch (Exception error) {
+                runOnUiThread(() -> finishWork(() -> failure.accept(error)));
+            }
+        });
+    }
+
+    private void finishWork(Runnable result) {
+        if (isDestroyed() || isFinishing()) return;
+        busy = false;
+        progress.setVisibility(View.GONE);
+        result.run();
+    }
+
+    private void handleError(Exception error) {
+        if (error instanceof CloudClient.Expired) {
+            planner = null;
+            lastSnapshot = "";
+            loginScreen("로그인이 만료됐어요. 다시 로그인해 주세요.");
+        } else showStatus(errorMessage(error, false), true);
+    }
+
+    private String errorMessage(Exception error, boolean login) {
+        if (error instanceof CloudClient.ServerError) {
+            CloudClient.ServerError server = (CloudClient.ServerError) error;
+            if (server.status == 429) return "요청이 많아요. 잠시 후 다시 시도해 주세요.";
+            if (login && (server.status == 400 || server.status == 401)) return "아이디와 비밀번호를 확인해 주세요.";
+            if (server.code.equals("42501")) return "todobyjong에 등록된 계정으로 로그인해 주세요.";
+            if (server.code.equals("23505")) return "같은 이름의 카테고리가 있어요.";
+        }
+        return login ? "로그인할 수 없어요. 인터넷 연결을 확인하고 다시 시도해 주세요." :
+                "작업을 마치지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.";
+    }
+
+    private void showStatus(String text, boolean error) {
+        if (status == null) {
+            status = label("", 14, R.color.secondary, false);
+            status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+            status.setPadding(0, dp(6), 0, dp(6));
+            root.addView(status, 1, new LinearLayout.LayoutParams(-1, -2));
+        }
+        status.setTextColor(color(error ? R.color.error_text : R.color.secondary));
+        status.setText(text);
+        status.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
+    }
+
+    private Spinner picker(LinearLayout parent, String name, String[] options, int selectedItem) {
+        TextView caption = label(name, 14, R.color.secondary, true);
+        add(parent, caption, 12);
+        Spinner spinner = new Spinner(this);
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, options);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinner.setAdapter(adapter);
+        spinner.setSelection(selectedItem);
+        spinner.setMinimumHeight(dp(48));
+        spinner.setContentDescription(name);
+        parent.addView(spinner, new LinearLayout.LayoutParams(-1, -2));
+        return spinner;
+    }
+
+    private LinearLayout dialogForm() {
+        LinearLayout form = column();
+        form.setPadding(dp(24), dp(12), dp(24), dp(6));
+        return form;
+    }
+
+    private ScrollView scrollDialog(LinearLayout content) {
+        ScrollView dialog = new ScrollView(this);
+        dialog.addView(content);
+        return dialog;
+    }
+
+    private String dateLabel(LocalDate date) {
+        return DATE.format(date == null ? selected : date);
+    }
+
+    private void addHeading(LinearLayout parent, String text) {
+        TextView heading = label(text, 17, R.color.ink, true);
+        markHeading(heading);
+        add(parent, heading, 16);
+    }
+
+    private static void markHeading(View view) {
+        if (Build.VERSION.SDK_INT >= 28) view.setAccessibilityHeading(true);
+    }
+
+    private LinearLayout column() {
+        LinearLayout view = new LinearLayout(this);
+        view.setOrientation(LinearLayout.VERTICAL);
+        return view;
+    }
+
+    private LinearLayout row() {
+        LinearLayout view = new LinearLayout(this);
+        view.setGravity(Gravity.CENTER_VERTICAL);
+        return view;
+    }
+
+    private void divider(LinearLayout parent) {
+        View line = new View(this);
+        line.setBackgroundColor(color(R.color.line));
+        parent.addView(line, new LinearLayout.LayoutParams(-1, dp(1)));
+    }
+
+    private void add(LinearLayout parent, View view, int top) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = dp(top);
+        parent.addView(view, params);
+    }
+
+    private TextView label(String title, int size, int tone, boolean bold) {
+        TextView label = new TextView(this);
+        label.setText(title);
+        label.setTextSize(size);
+        label.setTextColor(color(tone));
+        if (bold) label.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        return label;
+    }
+
+    private EditText field(String hint, int input) {
+        EditText field = new EditText(this);
+        field.setTextSize(16);
+        field.setSingleLine(true);
+        field.setHint(hint);
+        field.setInputType(input);
+        field.setMinHeight(dp(48));
+        return field;
+    }
+
+    private Button button(String title, boolean filled) {
+        Button button = new Button(this);
+        button.setAllCaps(false);
+        button.setText(title);
+        button.setTextSize(14);
+        button.setTextColor(color(filled ? R.color.on_accent : R.color.accent));
+        button.setMinimumWidth(dp(48));
+        button.setMinHeight(dp(48));
+        button.setPadding(dp(12), 0, dp(12), 0);
+        GradientDrawable background = shape(color(filled ? R.color.accent : R.color.paper), dp(9));
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x225eab84), background, null));
+        button.setStateListAnimator(null);
+        return button;
+    }
+
+    private RippleDrawable selectable() {
+        return new RippleDrawable(ColorStateList.valueOf(0x225eab84), null, shape(0xffffffff, dp(8)));
+    }
+
+    private static GradientDrawable shape(int color, int corner) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(color);
+        drawable.setCornerRadius(corner);
+        return drawable;
+    }
+
+    private int color(int tone) { return getColor(tone); }
+
+    private int dp(float units) {
+        return Math.round(units * getResources().getDisplayMetrics().density);
+    }
+
+    private static int index(String[] values, String key) {
+        for (int i = 0; i < values.length; i++) if (values[i].equals(key)) return i;
+        return 0;
+    }
+
+    private interface Operation<T> { T run() throws Exception; }
+
+    private static class Snapshot {
+        final Planner planner;
+        final String raw, account;
+        Snapshot(Planner planner, String raw, String account) {
+            this.planner = planner;
+            this.raw = raw;
+            this.account = account;
+        }
+    }
+}
