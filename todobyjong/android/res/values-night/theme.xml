@@ -1,0 +1,17 @@
+<resources>
+    <color name="paper">#17211D</color>
+    <color name="surface">#202D27</color>
+    <color name="ink">#EDF0E0</color>
+    <color name="secondary">#B1C3B0</color>
+    <color name="accent">#A2D6B5</color>
+    <color name="on_accent">#142D20</color>
+    <color name="line">#42534A</color>
+    <color name="error_text">#FFB4A8</color>
+    <style name="TodoTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+</resources>
