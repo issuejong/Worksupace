@@ -10,17 +10,20 @@ module.exports = async (request, response) => {
   if (origin && origin !== `https://${host}`) return response.status(403).json({ message: 'Invalid origin.' });
 
   const config = cloudConfig(process.env);
-  const loginID = process.env.TODO_LOGIN_ID?.trim().toLowerCase();
-  const email = process.env.TODO_LOGIN_EMAIL?.trim();
   const unavailable = { message: '로그인 서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.' };
-  if (!config || !loginID || !email) return response.status(503).json(unavailable);
+  if (!config) return response.status(503).json(unavailable);
 
   const { identifier, password } = request.body ?? {};
   const invalid = { message: '아이디와 비밀번호를 확인해 주세요.' };
-  if (typeof identifier !== 'string' || identifier.trim().toLowerCase() !== loginID ||
-      typeof password !== 'string' || !password) {
+  if (typeof identifier !== 'string' || typeof password !== 'string' || !password) {
     return response.status(401).json(invalid);
   }
+  const loginID = identifier.trim().toLowerCase();
+  if (!/^[a-z0-9_]{3,64}$/.test(loginID)) return response.status(401).json(invalid);
+
+  const ownerID = process.env.TODO_LOGIN_ID?.trim().toLowerCase();
+  const ownerEmail = process.env.TODO_LOGIN_EMAIL?.trim();
+  const email = loginID === ownerID && ownerEmail ? ownerEmail : `${loginID}@accounts.todobyjong.invalid`;
 
   try {
     const auth = await fetch(`${config.url}/auth/v1/token?grant_type=password`, {
