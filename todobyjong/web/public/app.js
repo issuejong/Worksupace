@@ -7,6 +7,8 @@ const account = element('account');
 const workspace = element('workspace');
 const quick = element('quick-add');
 const taskDialog = element('task-editor');
+const taskActions = element('task-actions');
+const moveForm = element('task-move-form');
 const categoryDialog = element('category-editor');
 const settingsDialog = element('settings-dialog');
 const deleteDialog = element('delete-dialog');
@@ -29,6 +31,7 @@ let calendarView = ['week', 'month'].includes(savedCalendarView)
 let categoryFilter = '';
 const collapsedCategories = new Set();
 let editingTask;
+let actionTask;
 let editingCategory;
 let editingRoutine;
 let deletingItem;
@@ -158,8 +161,9 @@ function taskRow(task, context) {
     if (!changed) input.checked = task.is_complete;
   });
   check.append(input);
-  const edit = control('task-label', '', () => openTask(task));
+  const edit = control('task-label', '', () => openTaskActions(task));
   edit.dataset.focus = `edit-${task.id}`;
+  edit.setAttribute('aria-haspopup', 'dialog');
   edit.append(node('span', 'task-title', task.title));
   const date = context === 'overdue' ? task.due_date?.slice(5).replace('-', '/') : '';
   const details = [date, task.notes, task.repeat_rule !== 'never' ? '반복' : ''].filter(Boolean).join(' · ');
@@ -433,7 +437,35 @@ function renderHistory(view) {
   if (!results.childElementCount) results.append(node('p', 'empty', '검색 결과가 없어요.'));
 }
 
-function openTask(task) {
+function showMoveForm(visible) {
+  taskActions.querySelector('.task-actions-list').hidden = visible;
+  moveForm.hidden = !visible;
+  message(element('task-actions-error'), '');
+  if (visible) moveForm.elements.day.focus();
+}
+
+function openTaskActions(task) {
+  actionTask = task;
+  element('task-actions-title').textContent = task.title;
+  const category = snapshot.categories.find(({ id }) => id === task.category_id);
+  element('task-actions-details').textContent = [category?.title, task.due_date ?? '날짜 미정', task.is_complete ? '완료' : '미완료'].filter(Boolean).join(' · ');
+  const now = new Date();
+  element('task-to-today').disabled = task.due_date === dateKey(now);
+  element('task-to-tomorrow').disabled = task.due_date === dateKey(offsetDate(now, 1));
+  moveForm.elements.day.value = task.due_date ?? dateKey(selected);
+  showMoveForm(false);
+  taskActions.showModal();
+}
+
+async function moveTaskFromActions(day, button) {
+  const task = actionTask;
+  if (!task || !day || day === task.due_date) return;
+  if (await write('move_task', { id: task.id, due_date: day }, element('task-actions-error'), button) && actionTask === task) {
+    taskActions.close();
+  }
+}
+
+function openTask(task, field = 'title') {
   editingTask = task;
   const fields = taskForm.elements;
   fields.title.value = task.title;
@@ -444,6 +476,7 @@ function openTask(task) {
   options(fields.category_id, task.category_id);
   message(taskForm.querySelector('[data-error]'), '');
   taskDialog.showModal();
+  fields[field].focus();
 }
 
 function openCategory(category) {
@@ -548,6 +581,31 @@ quick.addEventListener('submit', async (event) => {
 });
 
 taskForm.elements.due_date.addEventListener('input', () => { taskForm.elements.repeat_rule.disabled = !taskForm.elements.due_date.value; });
+element('task-to-today').addEventListener('click', (event) => void moveTaskFromActions(dateKey(new Date()), event.currentTarget));
+element('task-to-tomorrow').addEventListener('click', (event) => void moveTaskFromActions(dateKey(offsetDate(new Date(), 1)), event.currentTarget));
+element('task-choose-date').addEventListener('click', () => showMoveForm(true));
+element('task-cancel-move').addEventListener('click', () => {
+  showMoveForm(false);
+  element('task-choose-date').focus();
+});
+moveForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (moveForm.elements.day.value === actionTask?.due_date) {
+    taskActions.close();
+    return;
+  }
+  void moveTaskFromActions(moveForm.elements.day.value, event.submitter);
+});
+for (const [id, field] of [['task-open-editor', 'title'], ['task-open-notes', 'notes']]) {
+  element(id).addEventListener('click', () => {
+    taskActions.close();
+    openTask(actionTask, field);
+  });
+}
+element('task-actions-delete').addEventListener('click', () => {
+  taskActions.close();
+  confirmDelete(actionTask, false);
+});
 taskForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   const data = Object.fromEntries(new FormData(taskForm));

@@ -105,6 +105,27 @@
     </div>
   </dialog>
 
+  <dialog id="task-actions" aria-labelledby="task-actions-title">
+    <div class="dialog-content">
+      <h2 id="task-actions-title"></h2>
+      <p id="task-actions-details" class="muted"></p>
+      <div class="task-actions-list">
+        <button type="button" id="task-to-today">오늘로 옮기기</button>
+        <button type="button" id="task-to-tomorrow">내일로 옮기기</button>
+        <button type="button" id="task-choose-date">다른 날짜로 옮기기</button>
+        <button type="button" id="task-open-editor">할 일 수정</button>
+        <button type="button" id="task-open-notes">메모 편집</button>
+        <button type="button" id="task-actions-delete" class="danger">삭제</button>
+      </div>
+      <form id="task-move-form" hidden>
+        <label>옮길 날짜 <input name="day" type="date" required></label>
+        <div class="dialog-actions"><button type="button" class="quiet" id="task-cancel-move">취소</button><button class="primary" type="submit">옮기기</button></div>
+      </form>
+      <p id="task-actions-error" class="error" role="alert" hidden></p>
+      <div class="dialog-actions"><span></span><button class="quiet" type="button" data-close>닫기</button></div>
+    </div>
+  </dialog>
+
   <dialog id="task-editor" aria-labelledby="task-editor-title">
     <form id="task-form" class="dialog-content">
       <h2 id="task-editor-title">할 일 편집</h2>

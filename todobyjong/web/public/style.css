@@ -212,6 +212,8 @@ dialog::backdrop { background: #23151099; }
 .dialog-actions { display: flex; gap: .5rem; margin-top: .35rem; }
 .dialog-actions span { flex: 1; }
 .form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.task-actions-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+#task-actions-title { overflow-wrap: anywhere; }
 .weekday-options { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .25rem; padding: 0; margin: 0; border: 0; }
 .weekday-options legend { padding: 0 0 .3rem; font-size: .875rem; font-weight: 600; }
 .weekday-option { position: relative; display: block; }
