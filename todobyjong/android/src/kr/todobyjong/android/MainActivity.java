@@ -301,7 +301,7 @@ public final class MainActivity extends Activity {
                     detail = DATE.format(task.date) + (detail.isEmpty() ? "" : " · " + detail);
                 }
                 itemRow(task.title, detail, task.done, checked -> mutate("todo_change", "complete_task",
-                    CloudClient.data("id", task.id, "is_complete", checked), null), () -> editTask(task));
+                    CloudClient.data("id", task.id, "is_complete", checked), null), () -> taskActions(task));
             }
         }
     }
@@ -385,6 +385,42 @@ public final class MainActivity extends Activity {
         return (dark ? night : light)[index(COLOR_KEYS, category)];
     }
 
+    private void taskActions(Planner.Task task) {
+        LocalDate today = LocalDate.now();
+        LocalDate tomorrow = today.plusDays(1);
+        List<String> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        if (!today.equals(task.date)) {
+            labels.add("오늘로 옮기기");
+            actions.add(() -> moveTask(task, today));
+        }
+        if (!tomorrow.equals(task.date)) {
+            labels.add("내일로 옮기기");
+            actions.add(() -> moveTask(task, tomorrow));
+        }
+        labels.add("다른 날짜로 옮기기");
+        actions.add(() -> pickDate(task.date == null ? selected : task.date, date -> moveTask(task, date)));
+        labels.add("할 일 수정");
+        actions.add(() -> editTask(task));
+        labels.add("삭제");
+        actions.add(() -> confirmTaskDelete(task, null));
+        new AlertDialog.Builder(this).setTitle(task.title)
+                .setItems(labels.toArray(new String[0]), (dialog, item) -> actions.get(item).run())
+                .setNegativeButton("닫기", null).show();
+    }
+
+    private void moveTask(Planner.Task task, LocalDate date) {
+        if (!date.equals(task.date)) {
+            mutate("todo_change", "move_task", CloudClient.data("id", task.id, "due_date", date.toString()), null);
+        }
+    }
+
+    private void confirmTaskDelete(Planner.Task task, AlertDialog editor) {
+        new AlertDialog.Builder(this).setTitle("이 할 일을 삭제할까요?").setMessage(task.title)
+                .setNegativeButton("취소", null).setPositiveButton("삭제", (confirm, which) ->
+                    mutate("todo_change", "delete_task", CloudClient.data("id", task.id), editor)).show();
+    }
+
     private void editTask(Planner.Task task) {
         if (planner.categories.isEmpty()) return;
         LinearLayout form = dialogForm();
@@ -439,10 +475,8 @@ public final class MainActivity extends Activity {
                     "notes", notes.getText().toString(), "due_date", day == null ? null : day.toString(),
                     "repeat_rule", day == null ? "never" : REPEAT_KEYS[repeat.getSelectedItemPosition()]), dialog);
         });
-        if (task != null) dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view ->
-                new AlertDialog.Builder(this).setTitle("이 할 일을 삭제할까요?").setMessage(task.title)
-                    .setNegativeButton("취소", null).setPositiveButton("삭제", (confirm, which) ->
-                        mutate("todo_change", "delete_task", CloudClient.data("id", id), dialog)).show());
+        if (task != null) dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
+                .setOnClickListener(view -> confirmTaskDelete(task, dialog));
     }
 
     private void settings() {
