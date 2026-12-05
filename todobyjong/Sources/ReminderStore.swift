@@ -29,6 +29,7 @@ final class ReminderStore {
     private(set) var routines: [DaymarkRoutine] = []
     private var routineDays: [String: [String: RoutineStatus]] = [:]
     private(set) var plannerAvailable = false
+    private(set) var taskLayoutAvailable = false
     private(set) var isLoading = false
     private(set) var isImporting = false
     private(set) var cloudSite: String?
@@ -248,6 +249,7 @@ final class ReminderStore {
         tasks = snapshot.tasks.compactMap(\.task)
         remindersImported = snapshot.reminders_imported
         plannerAvailable = snapshot.routines != nil
+        taskLayoutAvailable = (snapshot.task_layout_version ?? 0) >= 1
         routines = snapshot.routines?.compactMap(\.routine) ?? []
         routineDays = (snapshot.routine_days ?? []).reduce(into: [:]) { days, entry in
             days[entry.scheduled_on, default: [:]][entry.routine_id] = entry.status
@@ -256,6 +258,7 @@ final class ReminderStore {
 
     private func clearPlanner() {
         plannerAvailable = false
+        taskLayoutAvailable = false
         routines = []
         routineDays = [:]
     }
@@ -271,6 +274,10 @@ final class ReminderStore {
     }
 
     private func changeCloud<Payload: Encodable>(_ kind: String, _ payload: Payload, planner: Bool = false) async -> Bool {
+        await updateCloud { try await $0.change(kind, payload, planner: planner) }
+    }
+
+    private func updateCloud(_ write: (CloudTodoClient) async throws -> Void) async -> Bool {
         guard let cloudClient, !isSaving, !isConnecting, !isImporting else { return false }
         isSaving = true
         cloudRead?.cancel()
@@ -278,7 +285,7 @@ final class ReminderStore {
         isLoading = false
         defer { isSaving = false }
         do {
-            try await cloudClient.change(kind, payload, planner: planner)
+            try await write(cloudClient)
         } catch {
             reportCloud(error)
             return false
@@ -286,6 +293,22 @@ final class ReminderStore {
         do { apply(try await cloudClient.snapshot()) }
         catch { reportCloud(error) }
         return true
+    }
+
+    func reorderTask(_ task: DaymarkTask, relativeTo anchor: DaymarkTask, before: Bool) async {
+        guard taskLayoutAvailable, let day = task.date, day == anchor.date, task.categoryID == anchor.categoryID else { return }
+        _ = await updateCloud { try await $0.changeTaskLayout("reorder_task", [
+            "id": task.id, "anchor_id": anchor.id, "source_day": CloudDate.key(day),
+            "placement": before ? "before" : "after"
+        ]) }
+    }
+
+    func moveAllTasks(from source: Date, to target: Date, includeCompleted: Bool) async -> Bool {
+        guard taskLayoutAvailable, source != target else { return false }
+        return await updateCloud { try await $0.changeTaskLayout("move_day", [
+            "source_day": CloudDate.key(source), "target_day": CloudDate.key(target),
+            "include_completed": includeCompleted ? "true" : "false"
+        ]) }
     }
 
     func routineOccurrences(on date: Date) -> [RoutineOccurrence] {

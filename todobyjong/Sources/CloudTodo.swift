@@ -38,6 +38,7 @@ struct CloudSnapshot: Decodable {
     let categories: [CloudCategory]
     let tasks: [CloudTask]
     let reminders_imported: Bool
+    let task_layout_version: Int?
     let routines: [CloudRoutine]?
     let routine_days: [CloudRoutineDay]?
 }
@@ -237,6 +238,10 @@ final class CloudTodoClient {
 
     func change<Payload: Encodable>(_ kind: String, _ payload: Payload, planner: Bool = false) async throws {
         let _: Empty = try await rpc(planner ? "todo_planner_change" : "todo_change", body: Change(kind: kind, payload: payload))
+    }
+
+    func changeTaskLayout(_ kind: String, _ payload: [String: String]) async throws {
+        let _: Empty = try await rpc("todo_task_layout_change", body: Change(kind: kind, payload: payload))
     }
 
     func importTasks(_ payload: CloudImport, source: String) async throws -> CloudImportResult {

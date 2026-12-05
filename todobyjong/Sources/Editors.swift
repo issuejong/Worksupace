@@ -5,6 +5,7 @@ struct TaskEditor: View {
     let store: ReminderStore
     let task: DaymarkTask?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
     @State private var draft: TaskDraft
     @State private var date: Date
     @State private var hasDate: Bool
@@ -18,33 +19,71 @@ struct TaskEditor: View {
         _hasDate = State(initialValue: initial.date != nil)
     }
 
+    private var palette: DeskPalette { DeskPalette(scheme: scheme) }
+
     var body: some View {
         EditorPanel(title: task == nil ? "할 일 추가" : "할 일 편집") {
-            Form {
-                TextField("할 일", text: $draft.title, axis: .vertical)
-                    .lineLimit(1...3)
-                Picker("카테고리", selection: $draft.categoryID) {
-                    ForEach(store.categories) { category in
-                        Text(category.title).tag(category.id)
-                    }
-                }
-                Toggle("날짜 지정", isOn: $hasDate)
-                if hasDate {
-                    DatePicker("날짜", selection: $date, displayedComponents: .date)
-                        .environment(\.locale, Locale(identifier: "ko_KR"))
-                    Picker("반복", selection: $draft.repeats) {
-                        ForEach(DaymarkRepeat.allCases) {
-                            Text($0 == .never && task?.hasOtherRepeat == true ? "기존 반복 유지" : $0.title).tag($0)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    TextField("할 일 제목", text: $draft.title, axis: .vertical)
+                        .font(.title3.weight(.semibold))
+                        .lineLimit(1...3)
+                        .padding(.bottom, 10)
+                        .overlay(alignment: .bottom) { Rectangle().fill(palette.rule).frame(height: 1) }
+                    VStack(spacing: 0) {
+                        editorRow("카테고리") {
+                            Picker("카테고리", selection: $draft.categoryID) {
+                                ForEach(store.categories) { category in
+                                    Text(category.title).tag(category.id)
+                                }
+                            }
+                            .labelsHidden()
+                        }
+                        editorRow("날짜") {
+                            if hasDate {
+                                DatePicker("날짜", selection: $date, displayedComponents: .date)
+                                    .labelsHidden()
+                                    .environment(\.locale, Locale(identifier: "ko_KR"))
+                                Button { hasDate = false } label: {
+                                    Image(systemName: "xmark.circle").frame(width: 36, height: 44)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("날짜 지우기")
+                            } else {
+                                Button("날짜 지정") { hasDate = true }
+                                    .buttonStyle(.plain)
+                            }
+                        }
+                        if hasDate {
+                            editorRow("반복") {
+                                Picker("반복", selection: $draft.repeats) {
+                                    ForEach(DaymarkRepeat.allCases) {
+                                        Text($0 == .never && task?.hasOtherRepeat == true ? "기존 반복 유지" : $0.title).tag($0)
+                                    }
+                                }
+                                .labelsHidden()
+                            }
                         }
                     }
+                    .padding(.horizontal, 12)
+                    .background(palette.field, in: RoundedRectangle(cornerRadius: 12))
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("메모").font(.subheadline.weight(.semibold))
+                        TextField("메모 적기", text: $draft.notes, axis: .vertical)
+                            .lineLimit(3...8)
+                            .padding(12)
+                            .background(palette.field, in: RoundedRectangle(cornerRadius: 12))
+                    }
+                    if let error = store.errorMessage {
+                        Text(error).font(.footnote).foregroundStyle(palette.soft)
+                    }
                 }
-                TextField("메모", text: $draft.notes, axis: .vertical)
-                    .lineLimit(2...5)
+                .padding(18)
             }
-            .formStyle(.grouped)
         } actions: {
             Button("취소", role: .cancel) { dismiss() }
                 .keyboardShortcut(.cancelAction)
+                .disabled(store.isSaving)
             Button("저장") {
                 draft.date = hasDate ? DaymarkDate.day(date) : nil
                 Task { if await store.save(draft, editing: task) { dismiss() } }
@@ -53,6 +92,20 @@ struct TaskEditor: View {
             .buttonStyle(.borderedProminent)
             .keyboardShortcut(.defaultAction)
         }
+        .foregroundStyle(palette.ink)
+        .tint(palette.tint)
+        .background(palette.paper)
+        .interactiveDismissDisabled(store.isSaving)
+    }
+
+    private func editorRow<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
+        HStack(spacing: 8) {
+            Text(label).font(.subheadline.weight(.medium))
+            Spacer(minLength: 4)
+            content()
+        }
+        .frame(minHeight: 48)
+        .overlay(alignment: .bottom) { Rectangle().fill(palette.rule).frame(height: 1) }
     }
 }
 
@@ -1019,5 +1072,93 @@ private struct ImportView: View {
                 message = error.localizedDescription
             }
         }
+    }
+}
+
+struct OverdueTasks: View {
+    let store: ReminderStore
+    let today: Date
+    @Environment(\.dismiss) private var dismiss
+    @State private var editing: DaymarkTask?
+
+    var body: some View {
+        let overdue = store.tasks.filter { !$0.isComplete && ($0.date.map { $0 < today } ?? false) }
+        EditorPanel(title: "밀린 할 일") {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    if overdue.isEmpty { Text("밀린 할 일이 없어요.").foregroundStyle(.secondary) }
+                    ForEach(overdue) { task in
+                        HStack {
+                            Button { editing = task } label: {
+                                VStack(alignment: .leading) {
+                                    Text(task.title)
+                                    if let date = task.date {
+                                        Text(DaymarkDate.label(date, format: "M월 d일")).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            Button("오늘로") { Task { await store.move(task, to: today) } }.disabled(store.isSaving)
+                        }
+                        Divider()
+                    }
+                }
+                .padding(16)
+            }
+        } actions: {
+            Button("닫기") { dismiss() }
+        }
+        .sheet(item: $editing) { task in
+            if let category = store.categories.first(where: { $0.id == task.categoryID }) {
+                TaskEditor(store: store, task: task, date: today, category: category)
+            }
+        }
+    }
+}
+
+struct MoveDayTasks: View {
+    let store: ReminderStore
+    let source: Date
+    @Environment(\.dismiss) private var dismiss
+    @State private var target: Date
+    @State private var moving = false
+    @State private var includeCompleted = false
+
+    init(store: ReminderStore, source: Date) {
+        self.store = store
+        self.source = source
+        _target = State(initialValue: DaymarkDate.offset(source, by: 1))
+    }
+
+    var body: some View {
+        let count = store.tasks.filter { $0.date == source && (includeCompleted || !$0.isComplete) }.count
+        EditorPanel(title: "할 일 전체 옮기기") {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("\(DaymarkDate.label(source, format: "M월 d일")) 일반 할 일 \(count)개")
+                DatePicker("옮길 날짜", selection: $target, displayedComponents: .date)
+                    .environment(\.locale, Locale(identifier: "ko_KR"))
+                Toggle("완료한 할 일도 옮기기", isOn: $includeCompleted)
+                if let error = store.errorMessage { Text(error).foregroundStyle(.secondary) }
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(18)
+            .disabled(moving)
+        } actions: {
+            Button("취소", role: .cancel) { dismiss() }.disabled(moving)
+            Button("\(count)개 옮기기") {
+                moving = true
+                Task {
+                    let moved = await store.moveAllTasks(from: source, to: DaymarkDate.day(target), includeCompleted: includeCompleted)
+                    moving = false
+                    if moved { dismiss() }
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(moving || count == 0 || DaymarkDate.day(target) == source)
+        }
+        .interactiveDismissDisabled(moving)
     }
 }
