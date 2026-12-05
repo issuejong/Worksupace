@@ -66,7 +66,10 @@
             <p id="full-date" class="date-context"></p>
             <h1 id="day-heading">오늘 할 일</h1>
           </div>
-          <button class="quiet" id="routines-open" type="button" hidden>고정 일정</button>
+          <div class="list-actions">
+            <button class="quiet" id="routines-open" type="button" hidden>고정 일정</button>
+            <button class="quiet" id="list-actions-open" type="button">목록 메뉴</button>
+          </div>
         </header>
         <div class="day-summary" aria-live="polite">
           <strong id="tasks-left"></strong>
@@ -82,6 +85,27 @@
       </section>
     </main>
   </div>
+
+  <dialog id="list-actions" aria-labelledby="list-actions-title">
+    <form class="dialog-content" id="list-actions-form">
+      <h2 id="list-actions-title">목록 메뉴</h2>
+      <button class="quiet" type="button" id="overdue-open">밀린 할 일</button>
+      <label id="bulk-day-label">선택한 날짜의 일반 할 일 전체 옮기기
+        <input type="date" name="day" required>
+      </label>
+      <label id="bulk-completed-label" class="bulk-checkbox"><input type="checkbox" name="include_completed"> 완료한 할 일도 옮기기</label>
+      <p id="bulk-status" class="error" role="alert" hidden></p>
+      <div class="dialog-actions"><span></span><button type="button" class="quiet" data-close>닫기</button><button type="submit" class="primary" id="bulk-submit">전체 옮기기</button></div>
+    </form>
+  </dialog>
+  <dialog id="overdue-dialog" aria-labelledby="overdue-heading">
+    <div class="dialog-content">
+      <h2 id="overdue-heading">밀린 할 일</h2>
+      <p id="overdue-status" class="error" role="alert" hidden></p>
+      <div id="overdue-list"></div>
+      <div class="dialog-actions"><span></span><button type="button" class="quiet" data-close>닫기</button></div>
+    </div>
+  </dialog>
 
   <dialog id="social-dialog" aria-labelledby="social-title">
     <div class="history-panel">
@@ -115,6 +139,8 @@
         <button type="button" id="task-choose-date">다른 날짜로 옮기기</button>
         <button type="button" id="task-open-editor">할 일 수정</button>
         <button type="button" id="task-open-notes">메모 편집</button>
+        <button type="button" id="task-order-up" hidden>위로 옮기기</button>
+        <button type="button" id="task-order-down" hidden>아래로 옮기기</button>
         <button type="button" id="task-actions-delete" class="danger">삭제</button>
       </div>
       <form id="task-move-form" hidden>
