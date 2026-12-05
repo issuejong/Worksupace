@@ -31,9 +31,32 @@ final class Planner {
         return result;
     }
 
-    boolean hasItems(LocalDate date) {
-        return tasks.stream().anyMatch(task -> date.equals(task.date)) ||
-                routines.stream().anyMatch(routine -> routine.matches(date));
+    DayProgress progressFor(LocalDate date) {
+        int total = 0;
+        int done = 0;
+        for (Task task : tasksFor(date, 0)) {
+            total++;
+            if (task.done) done++;
+        }
+        for (Routine routine : routines) {
+            String status = routineStatus(routine.id, date);
+            if ("skipped".equals(status) || (!routine.matches(date) && status.isEmpty())) continue;
+            total++;
+            if ("completed".equals(status)) done++;
+        }
+        return new DayProgress(total, done);
+    }
+
+    static final class DayProgress {
+        final int total;
+        final int done;
+
+        DayProgress(int total, int done) {
+            this.total = total;
+            this.done = done;
+        }
+
+        int remaining() { return total - done; }
     }
 
     String routineStatus(String id, LocalDate date) {
