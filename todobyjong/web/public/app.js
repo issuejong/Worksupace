@@ -23,7 +23,9 @@ const longMonth = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'lo
 let cloud;
 let snapshot = { categories: [], tasks: [] };
 let selected = new Date();
-let calendarView = localStorage.getItem('todobyjong-calendar-view') === 'month' ? 'month' : 'week';
+const savedCalendarView = localStorage.getItem('todobyjong-calendar-view');
+let calendarView = ['week', 'month'].includes(savedCalendarView)
+  ? savedCalendarView : matchMedia('(min-width: 801px)').matches ? 'month' : 'week';
 let categoryFilter = '';
 const collapsedCategories = new Set();
 let editingTask;
@@ -75,10 +77,11 @@ function dateButton(date, today, monthly) {
   const day = dateKey(date);
   const tasks = snapshot.tasks.filter((task) => task.due_date === day && visibleCategory(task.category_id));
   const routines = routinesFor(day).filter((entry) => entry.status !== 'skipped');
+  const remaining = tasks.filter((task) => !task.is_complete).length + routines.filter((entry) => entry.status !== 'completed').length;
   const ids = new Set([...tasks.map((task) => task.category_id), ...routines.map((entry) => entry.routine.category_id)]);
   const button = control('', null, () => selectDay(date));
   button.dataset.focus = `${monthly ? 'month' : 'week'}-${day}`;
-  button.setAttribute('aria-label', `${fullDate.format(date)}, 할 일 ${tasks.length}개, 고정 일정 ${routines.length}개`);
+  button.setAttribute('aria-label', `${fullDate.format(date)}, 할 일 ${tasks.length}개, 고정 일정 ${routines.length}개, 남은 할 일 ${remaining}개`);
   button.setAttribute('aria-pressed', String(day === dateKey(selected)));
   if (day === today) {
     button.classList.add('today');
@@ -89,7 +92,10 @@ function dateButton(date, today, monthly) {
   button.append(node('strong', '', date.getDate()));
   const markers = node('span', 'day-markers');
   markers.append(...snapshot.categories.filter((category) => ids.has(category.id)).slice(0, 3).map((category) => dot(category.color)));
-  button.append(markers);
+  const status = node('span', 'day-count', remaining ? remaining : ids.size ? '✓' : '');
+  status.setAttribute('aria-hidden', 'true');
+  if (!remaining && ids.size) status.classList.add('is-complete');
+  button.append(status, markers);
   return button;
 }
 
@@ -98,7 +104,7 @@ function renderCalendar(today) {
   const grid = element('calendar-grid');
   grid.className = monthly ? 'month-grid' : 'week';
   element('full-date').textContent = fullDate.format(selected);
-  element('day-heading').textContent = dateKey(selected) === today ? '오늘' : `${selected.getMonth() + 1}월 ${selected.getDate()}일`;
+  element('day-heading').textContent = dateKey(selected) === today ? '오늘 할 일' : `${selected.getMonth() + 1}월 ${selected.getDate()}일 할 일`;
   element('month-label').textContent = longMonth.format(selected);
   element('calendar-weekdays').hidden = !monthly;
   for (const button of document.querySelectorAll('[data-calendar-view]')) {
@@ -228,7 +234,12 @@ function section(tasks, context, title) {
       toggle.dataset.focus = `group-${category.id}`;
       toggle.setAttribute('aria-expanded', String(!collapsed));
       toggle.append(dot(category.color), node('span', '', category.title), node('small', 'muted', grouped.length));
-      heading.append(toggle);
+      const add = control('icon-button category-quick-add', '+', () => {
+        element('quick-category').value = category.id;
+        element('quick-title').focus();
+      });
+      add.setAttribute('aria-label', `${category.title}에 할 일 추가`);
+      heading.append(toggle, add);
     } else heading.append(dot(category.color), category.title);
     group.append(heading);
     if (context !== 'selected' || !collapsedCategories.has(category.id)) {
@@ -256,6 +267,7 @@ function render() {
   const total = scheduled.length + routineCount;
   const overdue = tasks.filter((task) => task.due_date && task.due_date < today && !task.is_complete);
   const unscheduled = tasks.filter((task) => !task.due_date);
+  element('tasks-left').textContent = total && done === total ? '모두 완료' : `남은 할 일 ${total - done}개`;
   element('progress').textContent = total ? `${done} / ${total} 완료` : '';
   element('routines-open').hidden = !Array.isArray(snapshot.routines);
   const groups = [];
