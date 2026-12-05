@@ -2,13 +2,16 @@ import SwiftUI
 
 struct DeskPalette {
     let scheme: ColorScheme
-    var paper: Color { scheme == .dark ? Color(red: 0.09, green: 0.13, blue: 0.115) : Color(red: 0.966, green: 0.95, blue: 0.908) }
-    var ink: Color { scheme == .dark ? Color(red: 0.93, green: 0.94, blue: 0.88) : Color(red: 0.10, green: 0.19, blue: 0.15) }
-    var soft: Color { scheme == .dark ? Color(red: 0.68, green: 0.76, blue: 0.69) : Color(red: 0.31, green: 0.38, blue: 0.32) }
-    var rule: Color { ink.opacity(scheme == .dark ? 0.20 : 0.15) }
-    var tint: Color { scheme == .dark ? Color(red: 0.62, green: 0.84, blue: 0.70) : Color(red: 0.12, green: 0.34, blue: 0.25) }
-    var onTint: Color { scheme == .dark ? Color(red: 0.07, green: 0.17, blue: 0.11) : .white }
-    var field: Color { ink.opacity(scheme == .dark ? 0.07 : 0.045) }
+    var paper: Color { scheme == .dark ? Color(red: 0.17, green: 0.13, blue: 0.11) : Color(red: 0.99, green: 0.945, blue: 0.863) }
+    var indexPage: Color { scheme == .dark ? Color(red: 0.22, green: 0.165, blue: 0.134) : Color(red: 0.957, green: 0.906, blue: 0.808) }
+    var cover: Color { Color(red: 0.275, green: 0.172, blue: 0.133) }
+    var onCover: Color { Color(red: 0.985, green: 0.932, blue: 0.845) }
+    var ink: Color { scheme == .dark ? Color(red: 0.957, green: 0.906, blue: 0.808) : Color(red: 0.212, green: 0.145, blue: 0.11) }
+    var soft: Color { scheme == .dark ? Color(red: 0.788, green: 0.698, blue: 0.58) : Color(red: 0.44, green: 0.342, blue: 0.28) }
+    var rule: Color { ink.opacity(scheme == .dark ? 0.22 : 0.2) }
+    var tint: Color { scheme == .dark ? Color(red: 0.875, green: 0.682, blue: 0.494) : Color(red: 0.404, green: 0.263, blue: 0.196) }
+    var onTint: Color { scheme == .dark ? Color(red: 0.17, green: 0.106, blue: 0.074) : onCover }
+    var field: Color { ink.opacity(scheme == .dark ? 0.085 : 0.065) }
 
     func category(_ category: CategoryColor) -> Color {
         let rgb = category.rgb
@@ -192,19 +195,47 @@ struct DaymarkView: View {
         .padding(.leading, 20)
         .padding(.trailing, 10)
         .padding(.top, 5)
-        .overlay(alignment: .bottom) { Rectangle().fill(palette.rule).frame(height: 1) }
+        .foregroundStyle(palette.onCover)
+        .background(palette.cover)
     }
 
     private var planner: some View {
-        VStack(spacing: 0) {
+        GeometryReader { geometry in
+            if !compact && geometry.size.width >= 760 {
+                HStack(spacing: 0) {
+                    ScrollView {
+                        notebookIndex
+                    }
+                    .frame(width: min(geometry.size.width * 0.42, 425))
+                    .background(palette.indexPage)
+                    Divider().overlay(palette.rule)
+                    taskPage(includesCategoryBar: false)
+                }
+            } else {
+                taskPage(includesCategoryBar: true)
+            }
+        }
+    }
+
+    private var notebookIndex: some View {
+        VStack(spacing: 16) {
             calendarHeader
-                .padding(.horizontal, 20)
-                .padding(.top, 16)
-                .padding(.bottom, 12)
+            categoryBar
+        }
+        .padding(20)
+    }
+
+    private func taskPage(includesCategoryBar: Bool) -> some View {
+        VStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    categoryBar
+                if includesCategoryBar {
+                    notebookIndex
+                        .background(palette.indexPage)
+                        .overlay(alignment: .bottom) { Rectangle().fill(palette.rule).frame(height: 1) }
+                }
+                VStack(alignment: .leading, spacing: 16) {
                     taskHeader
+                    daySummary
                     if store.isLoading && store.tasks.isEmpty && !store.categories.isEmpty {
                         ProgressView().frame(maxWidth: .infinity).padding(.vertical, 18)
                             .accessibilityLabel("할 일 불러오는 중")
@@ -222,10 +253,8 @@ struct DaymarkView: View {
                         extraSection("날짜 미정", tasks: unscheduledTasks)
                     }
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 16)
-                .padding(.bottom, 16)
-                .frame(maxWidth: 620)
+                .padding(20)
+                .frame(maxWidth: 680)
                 .frame(maxWidth: .infinity)
             }
             #if os(iOS)
@@ -234,6 +263,23 @@ struct DaymarkView: View {
 
             if quickCategory != nil { quickEntry }
         }
+    }
+
+    private var daySummary: some View {
+        HStack(spacing: 10) {
+            Text(scheduledCount > 0 && done == scheduledCount ? "모두 완료" : "남은 할 일 \(scheduledCount - done)개")
+                .font(.subheadline.weight(.semibold))
+            if scheduledCount > 0 {
+                Text("\(done) / \(scheduledCount) 완료")
+                    .font(.caption)
+                    .foregroundStyle(palette.soft)
+            }
+        }
+        .monospacedDigit()
+        .accessibilityElement(children: .combine)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.bottom, 10)
+        .overlay(alignment: .bottom) { Rectangle().fill(palette.rule).frame(height: 1) }
     }
 
     private var calendarHeader: some View {
@@ -318,6 +364,7 @@ struct DaymarkView: View {
         let dayRoutines = store.routineOccurrences(on: date).filter {
             $0.status != .skipped && showsCategory($0.routine.draft.categoryID)
         }
+        let remaining = dayTasks.filter { !$0.isComplete }.count + dayRoutines.filter { $0.status != .completed }.count
         let categoryIDs = Set(dayTasks.map(\.categoryID) + dayRoutines.map { $0.routine.draft.categoryID })
         let markers = store.categories.filter { categoryIDs.contains($0.id) }.prefix(3)
         let outside = monthly && !DaymarkDate.calendar.isDate(date, equalTo: selected, toGranularity: .month)
@@ -334,6 +381,17 @@ struct DaymarkView: View {
                     .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
                     .foregroundStyle(current ? palette.onTint : (outside ? palette.soft : palette.ink))
+                Group {
+                    if remaining > 0 {
+                        Text(remaining, format: .number).monospacedDigit()
+                    } else if !categoryIDs.isEmpty {
+                        Image(systemName: "checkmark")
+                    } else {
+                        Text(" ").accessibilityHidden(true)
+                    }
+                }
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(current ? palette.onTint : palette.soft)
                 HStack(spacing: 3) {
                     ForEach(markers) { category in
                         Circle().fill(current ? palette.onTint : palette.category(category.color)).frame(width: 4, height: 4)
@@ -341,13 +399,13 @@ struct DaymarkView: View {
                 }
                 .frame(height: 4)
             }
-            .frame(maxWidth: .infinity, minHeight: monthly ? 44 : 54)
+            .frame(maxWidth: .infinity, minHeight: monthly ? 49 : 58)
             .background(current ? palette.tint : (date == today ? palette.field : .clear), in: RoundedRectangle(cornerRadius: 9))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(DaymarkDate.label(date, format: "M월 d일 EEEE"))
-        .accessibilityValue("할 일 \(dayTasks.count)개, 고정 일정 \(dayRoutines.count)개")
+        .accessibilityValue("할 일 \(dayTasks.count)개, 고정 일정 \(dayRoutines.count)개, 남은 할 일 \(remaining)개")
         .accessibilityAddTraits(current ? .isSelected : [])
     }
 
@@ -397,16 +455,9 @@ struct DaymarkView: View {
     private var taskHeader: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(selected == today ? "오늘 할 일" : DaymarkDate.label(selected, format: "M월 d일 EEEE"))
-                .font(.title2.weight(.bold))
+                .font(.system(.title2, design: .serif, weight: .bold))
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 4)
-            if scheduledCount > 0 {
-                Text("\(done) / \(scheduledCount) 완료")
-                    .font(.caption.weight(.semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(palette.soft)
-                    .accessibilityLabel("전체 \(scheduledCount)개 중 \(done)개 완료")
-            }
             if store.plannerAvailable && quickCategory != nil {
                 Button { activeSheet = .routines } label: {
                     ViewThatFits(in: .horizontal) {
