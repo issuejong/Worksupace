@@ -12,12 +12,14 @@ final class Planner {
     final List<Category> categories;
     final List<Task> tasks;
     final List<Routine> routines;
+    final boolean taskLayoutAvailable;
     private final List<JSONObject> routineDays;
 
     Planner(JSONObject snapshot) {
         categories = objects(snapshot.optJSONArray("categories")).stream().map(Category::new).collect(java.util.stream.Collectors.toList());
         tasks = objects(snapshot.optJSONArray("tasks")).stream().map(Task::new).collect(java.util.stream.Collectors.toList());
         routines = objects(snapshot.optJSONArray("routines")).stream().map(Routine::new).collect(java.util.stream.Collectors.toList());
+        taskLayoutAvailable = snapshot.optInt("task_layout_version") >= 1;
         routineDays = objects(snapshot.optJSONArray("routine_days"));
     }
 
