@@ -9,6 +9,8 @@ const quick = element('quick-add');
 const taskDialog = element('task-editor');
 const taskActions = element('task-actions');
 const moveForm = element('task-move-form');
+const listActions = element('list-actions');
+const overdueDialog = element('overdue-dialog');
 const categoryDialog = element('category-editor');
 const settingsDialog = element('settings-dialog');
 const deleteDialog = element('delete-dialog');
@@ -147,7 +149,55 @@ function renderCategories() {
   options(select, categoryFilter || select.value);
 }
 
-function taskRow(task, context) {
+function reorderControl(row, task, peers) {
+  row.dataset.taskId = task.id;
+  let suppressClick = false;
+  const handle = control('icon-button drag-handle', '⠿', (event) => {
+    if (!suppressClick || event.detail === 0) openTaskActions(task);
+  });
+  handle.dataset.focus = `drag-${task.id}`;
+  handle.setAttribute('aria-label', `${task.title} 순서 이동`);
+  handle.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown');
+  const reorder = (anchor, placement) => write('reorder_task', {
+    id: task.id, anchor_id: anchor, placement, source_day: task.due_date,
+  }, element('workspace-status'), handle, 'layout');
+  handle.addEventListener('keydown', (event) => {
+    if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    const direction = event.key === 'ArrowUp' ? -1 : 1;
+    const anchor = peers[peers.findIndex(({ id }) => id === task.id) + direction];
+    if (anchor) void reorder(anchor.id, direction < 0 ? 'before' : 'after');
+  });
+  let target;
+  let start;
+  handle.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || pendingWrite) return;
+    suppressClick = false;
+    start = event.clientY;
+    handle.setPointerCapture(event.pointerId);
+  });
+  handle.addEventListener('pointermove', (event) => {
+    if (!handle.hasPointerCapture(event.pointerId)) return;
+    if (Math.abs(event.clientY - start) >= 5) suppressClick = true;
+    if (target) delete target.dataset.drop;
+    const hit = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-task-id]');
+    target = Math.abs(event.clientY - start) >= 5 && hit !== row && hit?.parentElement === row.parentElement ? hit : undefined;
+    if (target) {
+      const rect = target.getBoundingClientRect();
+      target.dataset.drop = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+    }
+  });
+  handle.addEventListener('pointerup', () => {
+    if (target) void reorder(target.dataset.taskId, target.dataset.drop);
+  });
+  handle.addEventListener('lostpointercapture', () => {
+    if (target) delete target.dataset.drop;
+    target = undefined;
+  });
+  return handle;
+}
+
+function taskRow(task, context, peers) {
   const row = node('li', 'task-row');
   row.dataset.done = task.is_complete;
   const check = node('label', 'check');
@@ -170,10 +220,10 @@ function taskRow(task, context) {
   if (details) edit.append(node('span', 'task-notes muted', details));
   row.append(check, edit);
   if (context === 'overdue') {
-    const move = control('move', '오늘로', () => write('move_task', { id: task.id, due_date: dateKey(new Date()) }, element('workspace-status'), move));
+    const move = control('move', '오늘로', () => write('move_task', { id: task.id, due_date: dateKey(new Date()) }, element('overdue-status'), move));
     move.setAttribute('aria-label', `${task.title} 오늘로 옮기기`);
     row.append(move);
-  }
+  } else if (context === 'selected' && snapshot.task_layout_version && peers.length > 1) row.append(reorderControl(row, task, peers));
   return row;
 }
 
@@ -248,12 +298,18 @@ function section(tasks, context, title) {
     group.append(heading);
     if (context !== 'selected' || !collapsedCategories.has(category.id)) {
       const list = node('ul', 'task-list');
-      list.append(...grouped.map((task) => taskRow(task, context)));
+      list.append(...grouped.map((task) => taskRow(task, context, grouped)));
       group.append(list);
     }
     panel.append(group);
   }
   return panel;
+}
+
+function renderOverdue() {
+  const today = dateKey(new Date());
+  const overdue = snapshot.tasks.filter((task) => task.due_date && task.due_date < today && !task.is_complete);
+  element('overdue-list').replaceChildren(overdue.length ? section(overdue, 'overdue') : node('p', 'empty', '밀린 할 일이 없어요.'));
 }
 
 function render() {
@@ -269,7 +325,6 @@ function render() {
   const routineCount = routines.filter((entry) => entry.status !== 'skipped').length;
   const done = scheduled.filter((task) => task.is_complete).length + routines.filter((entry) => entry.status === 'completed').length;
   const total = scheduled.length + routineCount;
-  const overdue = tasks.filter((task) => task.due_date && task.due_date < today && !task.is_complete);
   const unscheduled = tasks.filter((task) => !task.due_date);
   element('tasks-left').textContent = total && done === total ? '모두 완료' : `남은 할 일 ${total - done}개`;
   element('progress').textContent = total ? `${done} / ${total} 완료` : '';
@@ -278,9 +333,9 @@ function render() {
   if (routines.length) groups.push(routineSection(routines));
   if (scheduled.length) groups.push(section(scheduled, 'selected'));
   if (!groups.length) groups.push(node('p', 'empty', '이날에 등록된 할 일이 없어요.'));
-  if (day === today && overdue.length) groups.push(section(overdue, 'overdue', '밀린 할 일'));
   if (day === today && unscheduled.length) groups.push(section(unscheduled, 'unscheduled', '날짜 미정'));
   element('lists').replaceChildren(...groups);
+  if (overdueDialog.open) renderOverdue();
   if (focused) workspace.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
 }
 
@@ -363,7 +418,11 @@ async function write(kind, payload, status, button, planner = false) {
   ++loadVersion;
   if (button) button.disabled = true;
   message(status, '');
-  try { await (planner ? cloud.plannerChange(kind, payload) : cloud.change(kind, payload)); }
+  try {
+    if (planner === 'layout') await cloud.layoutChange(kind, payload);
+    else if (planner) await cloud.plannerChange(kind, payload);
+    else await cloud.change(kind, payload);
+  }
   catch (error) {
     if (error instanceof SessionExpired) showLogin(error.message);
     else message(status, errorMessage(error));
@@ -452,9 +511,19 @@ function openTaskActions(task) {
   const now = new Date();
   element('task-to-today').disabled = task.due_date === dateKey(now);
   element('task-to-tomorrow').disabled = task.due_date === dateKey(offsetDate(now, 1));
+  for (const [id, direction] of [['task-order-up', -1], ['task-order-down', 1]]) {
+    element(id).hidden = !taskOrderNeighbor(task, direction);
+  }
   moveForm.elements.day.value = task.due_date ?? dateKey(selected);
   showMoveForm(false);
   taskActions.showModal();
+}
+
+function taskOrderNeighbor(task, offset) {
+  if (!snapshot.task_layout_version || task.due_date !== dateKey(selected)) return;
+  const rows = snapshot.tasks.filter((row) => row.due_date === task.due_date && row.category_id === task.category_id);
+  const index = rows.findIndex(({ id }) => id === task.id);
+  return index < 0 ? undefined : rows[index + offset];
 }
 
 async function moveTaskFromActions(day, button) {
@@ -588,6 +657,47 @@ element('task-cancel-move').addEventListener('click', () => {
   showMoveForm(false);
   element('task-choose-date').focus();
 });
+const listActionsForm = element('list-actions-form');
+function updateMoveCount() {
+  const tasks = snapshot.tasks.filter((task) => task.due_date === dateKey(selected));
+  const count = listActionsForm.elements.include_completed.checked ? tasks.length : tasks.filter((task) => !task.is_complete).length;
+  const hidden = !snapshot.task_layout_version || tasks.length === 0;
+  element('bulk-day-label').hidden = hidden;
+  element('bulk-completed-label').hidden = hidden;
+  const submit = element('bulk-submit');
+  submit.hidden = hidden;
+  submit.disabled = count === 0;
+  submit.textContent = `${count}개 옮기기`;
+  return count;
+}
+element('list-actions-open').addEventListener('click', () => {
+  const form = listActionsForm;
+  form.elements.include_completed.checked = false;
+  updateMoveCount();
+  form.elements.day.value = dateKey(offsetDate(selected, 1));
+  message(element('bulk-status'), '');
+  listActions.showModal();
+});
+listActionsForm.elements.include_completed.addEventListener('change', updateMoveCount);
+element('overdue-open').addEventListener('click', () => {
+  listActions.close();
+  message(element('overdue-status'), '');
+  renderOverdue();
+  overdueDialog.showModal();
+});
+element('list-actions-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const source = dateKey(selected);
+  const target = event.currentTarget.elements.day.value;
+  if (!snapshot.task_layout_version || !target || !updateMoveCount()) return;
+  if (source === target) {
+    message(element('bulk-status'), '다른 날짜를 선택해 주세요.');
+    return;
+  }
+  const includeCompleted = listActionsForm.elements.include_completed.checked;
+  if (await write('move_day', { source_day: source, target_day: target, include_completed: includeCompleted },
+    element('bulk-status'), event.submitter, 'layout')) listActions.close();
+});
 moveForm.addEventListener('submit', (event) => {
   event.preventDefault();
   if (moveForm.elements.day.value === actionTask?.due_date) {
@@ -606,6 +716,15 @@ element('task-actions-delete').addEventListener('click', () => {
   taskActions.close();
   confirmDelete(actionTask, false);
 });
+for (const [id, direction] of [['task-order-up', -1], ['task-order-down', 1]]) {
+  element(id).addEventListener('click', async (event) => {
+    const task = actionTask;
+    const anchor = taskOrderNeighbor(task, direction);
+    if (anchor && await write('reorder_task', {
+      id: task.id, anchor_id: anchor.id, placement: direction < 0 ? 'before' : 'after', source_day: task.due_date,
+    }, element('task-actions-error'), event.currentTarget, 'layout')) taskActions.close();
+  });
+}
 taskForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   const data = Object.fromEntries(new FormData(taskForm));
