@@ -59,7 +59,7 @@ public final class MainActivity extends Activity {
     private CloudClient cloud;
     private LinearLayout root, week, list;
     private ScrollView scroll;
-    private TextView status, dateTitle;
+    private TextView status, dateTitle, daySummary;
     private ProgressBar progress;
     private Button newTask;
     private boolean busy;
@@ -171,6 +171,7 @@ public final class MainActivity extends Activity {
 
         LinearLayout dateBar = row();
         dateTitle = label("", 24, R.color.ink, true);
+        dateTitle.setTypeface(Typeface.SERIF, Typeface.BOLD);
         markHeading(dateTitle);
         dateTitle.setMinHeight(dp(48));
         dateTitle.setGravity(Gravity.CENTER_VERTICAL);
@@ -197,6 +198,10 @@ public final class MainActivity extends Activity {
         next.setOnClickListener(view -> chooseDate(selected.plusWeeks(1)));
         bar.addView(next, new LinearLayout.LayoutParams(0, -2, 1));
         add(root, bar, 0);
+        daySummary = label("", 14, R.color.secondary, true);
+        daySummary.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        daySummary.setPadding(0, dp(8), 0, dp(10));
+        add(root, daySummary, 0);
         divider(root);
 
         scroll = new ScrollView(this);
@@ -254,18 +259,22 @@ public final class MainActivity extends Activity {
         for (int day = 0; day < 7; day++) {
             LocalDate date = monday.plusDays(day);
             boolean active = date.equals(selected);
-            boolean hasItems = planner.hasItems(date);
-            Button cell = button(DAY.format(date) + "\n" + date.getDayOfMonth() + (hasItems ? " ·" : ""), active);
+            Planner.DayProgress progress = planner.progressFor(date);
+            String count = progress.remaining() > 0 ? Integer.toString(progress.remaining()) : progress.total > 0 ? "✓" : " ";
+            Button cell = button(DAY.format(date) + "\n" + date.getDayOfMonth() + "\n" + count, active);
             cell.setTextSize(13);
             cell.setPadding(dp(2), 0, dp(2), 0);
             cell.setMinWidth(dp(48));
-            cell.setMinHeight(dp(56));
+            cell.setMinHeight(dp(64));
             cell.setSelected(active);
-            cell.setContentDescription(DATE.format(date) + (hasItems ? ", 일정 있음" : ""));
+            cell.setContentDescription(DATE.format(date) + ", 남은 할 일 " + progress.remaining() + "개");
             cell.setOnClickListener(view -> chooseDate(date));
             week.addView(cell, new LinearLayout.LayoutParams(dp(48), -2, 1));
         }
 
+        Planner.DayProgress selectedProgress = planner.progressFor(selected);
+        daySummary.setText(selectedProgress.total > 0 && selectedProgress.remaining() == 0
+                ? "모두 완료" : "남은 할 일 " + selectedProgress.remaining() + "개");
         list.removeAllViews();
         List<Planner.Task> items = planner.tasksFor(selected, 0);
         if (items.isEmpty()) add(list, label("이날에 등록된 할 일이 없어요.", 15, R.color.secondary, false), 16);
@@ -299,7 +308,11 @@ public final class MainActivity extends Activity {
 
     private void routineSection() {
         List<Planner.Routine> selectedRoutines = new ArrayList<>();
-        for (Planner.Routine routine : planner.routines) if (routine.matches(selected)) selectedRoutines.add(routine);
+        for (Planner.Routine routine : planner.routines) {
+            if (routine.matches(selected) || !planner.routineStatus(routine.id, selected).isEmpty()) {
+                selectedRoutines.add(routine);
+            }
+        }
         if (selectedRoutines.isEmpty()) return;
         addHeading(list, "고정 일정");
         for (Planner.Routine routine : selectedRoutines) {
@@ -676,13 +689,13 @@ public final class MainActivity extends Activity {
         button.setMinHeight(dp(48));
         button.setPadding(dp(12), 0, dp(12), 0);
         GradientDrawable background = shape(color(filled ? R.color.accent : R.color.paper), dp(9));
-        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x225eab84), background, null));
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(color(R.color.accent) & 0x00ffffff | 0x22000000), background, null));
         button.setStateListAnimator(null);
         return button;
     }
 
     private RippleDrawable selectable() {
-        return new RippleDrawable(ColorStateList.valueOf(0x225eab84), null, shape(0xffffffff, dp(8)));
+        return new RippleDrawable(ColorStateList.valueOf(color(R.color.accent) & 0x00ffffff | 0x22000000), null, shape(0xffffffff, dp(8)));
     }
 
     private static GradientDrawable shape(int color, int corner) {
