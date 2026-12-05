@@ -58,11 +58,6 @@ struct DaymarkView: View {
         !store.isSaving && quickCategory != nil && !quickTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    private var previousTasks: [DaymarkTask] {
-        guard selected == today else { return [] }
-        return store.tasks.filter { !$0.isComplete && ($0.date.map { $0 < today } ?? false) && showsCategory($0.categoryID) }
-    }
-
     private var unscheduledTasks: [DaymarkTask] {
         guard selected == today else { return [] }
         return store.tasks.filter { $0.date == nil && showsCategory($0.categoryID) }
@@ -124,6 +119,10 @@ struct DaymarkView: View {
                 RoutineManager(store: store, date: selected)
             case .history:
                 PlannerHistory(store: store, date: selected)
+            case .overdue:
+                OverdueTasks(store: store, today: today)
+            case let .moveDay(day):
+                MoveDayTasks(store: store, source: day)
             case .social:
                 if let client = store.socialClient { SocialView(client: client) }
             case let .routine(routine):
@@ -245,12 +244,9 @@ struct DaymarkView: View {
                         emptyTasks
                     } else {
                         if !dateRoutines.isEmpty { routineRows }
-                        taskGroups(dateTasks)
+                        taskGroups(dateTasks, allowsReorder: store.taskLayoutAvailable)
                     }
 
-                    if !previousTasks.isEmpty {
-                        extraSection("밀린 할 일", tasks: previousTasks)
-                    }
                     if !unscheduledTasks.isEmpty {
                         extraSection("날짜 미정", tasks: unscheduledTasks)
                     }
@@ -460,6 +456,21 @@ struct DaymarkView: View {
                 .font(.system(.title2, design: .serif, weight: .bold))
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 4)
+            Menu {
+                Button("밀린 할 일") { activeSheet = .overdue }
+                if store.taskLayoutAvailable && store.tasks.contains(where: { $0.date == selected }) {
+                    Button("할 일 전체 옮기기") { activeSheet = .moveDay(selected) }
+                }
+            } label: {
+                Image(systemName: "list.bullet")
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .menuStyle(.borderlessButton)
+            #if os(macOS)
+            .menuIndicator(.hidden).fixedSize()
+            #endif
+            .accessibilityLabel("목록 메뉴")
             if store.plannerAvailable && quickCategory != nil {
                 Button { activeSheet = .routines } label: {
                     ViewThatFits(in: .horizontal) {
@@ -553,7 +564,7 @@ struct DaymarkView: View {
         .background(palette.field, in: RoundedRectangle(cornerRadius: 9))
     }
 
-    private func taskGroups(_ tasks: [DaymarkTask]) -> some View {
+    private func taskGroups(_ tasks: [DaymarkTask], allowsReorder: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 15) {
             ForEach(store.categories) { category in
                 let rows = tasks.filter { $0.categoryID == category.id }
@@ -562,8 +573,12 @@ struct DaymarkView: View {
                         categoryHeading(category, count: rows.count, canAdd: tasks.allSatisfy { $0.date == selected })
                         .padding(.bottom, 3)
                         if !collapsedCategories.contains(category.id) {
-                            ForEach(rows.filter { !$0.isComplete } + rows.filter(\.isComplete)) { task in
-                                taskRow(task, category: category)
+                            ForEach(allowsReorder ? rows : rows.filter { !$0.isComplete } + rows.filter(\.isComplete)) { task in
+                                if allowsReorder && rows.count > 1 {
+                                    reorderableTaskRow(task, category: category, rows: rows)
+                                } else {
+                                    taskRow(task, category: category)
+                                }
                             }
                         }
                     }
@@ -615,7 +630,18 @@ struct DaymarkView: View {
         .padding(.top, 8)
     }
 
-    private func taskRow(_ task: DaymarkTask, category: DaymarkCategory) -> some View {
+    private func reorderableTaskRow(_ task: DaymarkTask, category: DaymarkCategory, rows: [DaymarkTask]) -> some View {
+        let index = rows.firstIndex { $0.id == task.id } ?? 0
+        return taskRow(task, category: category, peers: rows)
+            .dropDestination(for: String.self) { ids, _ in
+                guard !store.isSaving, let id = ids.first,
+                      let source = rows.firstIndex(where: { $0.id == id }), source != index else { return false }
+                Task { await store.reorderTask(rows[source], relativeTo: task, before: source > index) }
+                return true
+            } isTargeted: { _ in }
+    }
+
+    private func taskRow(_ task: DaymarkTask, category: DaymarkCategory, peers: [DaymarkTask] = []) -> some View {
         HStack(spacing: 3) {
             Button {
                 Task { await store.setComplete(!task.isComplete, task: task) }
@@ -639,6 +665,14 @@ struct DaymarkView: View {
                     Button("내일로 옮기기") { Task { await store.move(task, to: tomorrow) } }
                 }
                 Button("다른 날짜로 옮기기") { activeSheet = .reschedule(task) }
+                if let index = peers.firstIndex(where: { $0.id == task.id }) {
+                    if index > 0 {
+                        Button("위로 옮기기") { Task { await store.reorderTask(task, relativeTo: peers[index - 1], before: true) } }
+                    }
+                    if index + 1 < peers.count {
+                        Button("아래로 옮기기") { Task { await store.reorderTask(task, relativeTo: peers[index + 1], before: false) } }
+                    }
+                }
                 Button("할 일 수정") { activeSheet = .task(task) }
                 Button("삭제", role: .destructive) { taskToDelete = task }
             } label: {
@@ -673,6 +707,16 @@ struct DaymarkView: View {
             #endif
             .disabled(store.isSaving)
             .accessibilityLabel("\(task.title) 옵션")
+            if !peers.isEmpty {
+                Image(systemName: "line.3.horizontal")
+                    .font(.caption)
+                    .foregroundStyle(palette.soft)
+                    .frame(width: 38, height: 44)
+                    .contentShape(Rectangle())
+                    .draggable(task.id)
+                    .accessibilityLabel("끌어서 순서 변경")
+                    .accessibilityAddTraits(.isImage)
+            }
         }
         .font(.body)
         .padding(.leading, -11)
@@ -841,6 +885,8 @@ struct DaymarkView: View {
 private enum DeskSheet: Identifiable {
     case task(DaymarkTask?)
     case reschedule(DaymarkTask)
+    case moveDay(Date)
+    case overdue
     case routine(DaymarkRoutine)
     case category, categories, calendar, routines, history, social
     #if os(iOS)
@@ -857,6 +903,8 @@ private enum DeskSheet: Identifiable {
         case .calendar: "calendar"
         case .routines: "routines"
         case .history: "history"
+        case let .moveDay(date): "move-day-\(CloudDate.key(date))"
+        case .overdue: "overdue"
         case .social: "social"
         #if os(iOS)
         case .settings: "settings"
