@@ -151,7 +151,7 @@ struct DaymarkView: View {
         HStack(spacing: 9) {
             Image(systemName: "checkmark.rectangle")
                 .font(.title3.weight(.semibold))
-                .foregroundStyle(palette.tint)
+                .foregroundStyle(palette.onCover)
                 .accessibilityHidden(true)
             Text(TodoIdentity.name)
                 .font(.headline.weight(.semibold))
