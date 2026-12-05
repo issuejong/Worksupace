@@ -108,6 +108,8 @@ struct DaymarkView: View {
                 if let category = quickCategory {
                     TaskEditor(store: store, task: task, date: selected, category: category)
                 }
+            case let .reschedule(task):
+                TaskReschedule(store: store, task: task, date: task.date ?? selected)
             case .calendar:
                 calendarSheet
             #if os(iOS)
@@ -628,46 +630,48 @@ struct DaymarkView: View {
             .disabled(store.isSaving)
             .accessibilityLabel(task.isComplete ? "\(task.title) 완료 취소" : "\(task.title) 완료")
 
-            Button { activeSheet = .task(task) } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(task.title)
-                        .strikethrough(task.isComplete)
-                        .foregroundStyle(task.isComplete ? palette.soft : palette.ink)
-                        .multilineTextAlignment(.leading)
-                    if task.date != nil && task.date != selected, let date = task.date {
-                        Text(DaymarkDate.label(date, format: "M월 d일"))
-                            .font(.caption2)
-                            .foregroundStyle(palette.soft)
-                    }
-                }
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint("할 일을 편집합니다")
-            if task.repeats != .never || task.hasOtherRepeat {
-                Image(systemName: "repeat").font(.caption)
-                    .foregroundStyle(palette.soft)
-                    .accessibilityLabel(task.hasOtherRepeat ? "사용자 설정 반복" : task.repeats.title)
-            }
             Menu {
-                Button("편집") { activeSheet = .task(task) }
-                if !task.isComplete && task.date != today {
+                if task.date != today {
                     Button("오늘로 옮기기") { Task { await store.move(task, to: today) } }
                 }
+                let tomorrow = DaymarkDate.offset(today, by: 1)
+                if task.date != tomorrow {
+                    Button("내일로 옮기기") { Task { await store.move(task, to: tomorrow) } }
+                }
+                Button("다른 날짜로 옮기기") { activeSheet = .reschedule(task) }
+                Button("할 일 수정") { activeSheet = .task(task) }
                 Button("삭제", role: .destructive) { taskToDelete = task }
             } label: {
-                Image(systemName: "ellipsis")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(palette.soft)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
+                HStack(spacing: 7) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(task.title)
+                            .strikethrough(task.isComplete)
+                            .foregroundStyle(task.isComplete ? palette.soft : palette.ink)
+                            .multilineTextAlignment(.leading)
+                        if task.date != nil && task.date != selected, let date = task.date {
+                            Text(DaymarkDate.label(date, format: "M월 d일"))
+                                .font(.caption2)
+                                .foregroundStyle(palette.soft)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    if task.repeats != .never || task.hasOtherRepeat {
+                        Image(systemName: "repeat").font(.caption)
+                            .accessibilityLabel(task.hasOtherRepeat ? "사용자 설정 반복" : task.repeats.title)
+                    }
+                    Image(systemName: "ellipsis").font(.caption.weight(.semibold))
+                        .frame(width: 34)
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(palette.soft)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
             }
             .menuStyle(.borderlessButton)
             #if os(macOS)
             .menuIndicator(.hidden)
-            .fixedSize()
             #endif
+            .disabled(store.isSaving)
             .accessibilityLabel("\(task.title) 옵션")
         }
         .font(.body)
@@ -836,6 +840,7 @@ struct DaymarkView: View {
 
 private enum DeskSheet: Identifiable {
     case task(DaymarkTask?)
+    case reschedule(DaymarkTask)
     case routine(DaymarkRoutine)
     case category, categories, calendar, routines, history, social
     #if os(iOS)
@@ -845,6 +850,7 @@ private enum DeskSheet: Identifiable {
     var id: String {
         switch self {
         case let .task(task): "task-\(task?.id ?? "new")"
+        case let .reschedule(task): "reschedule-\(task.id)"
         case let .routine(routine): "routine-\(routine.id)"
         case .category: "category"
         case .categories: "categories"
