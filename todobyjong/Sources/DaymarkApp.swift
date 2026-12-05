@@ -10,7 +10,7 @@ struct DaymarkApp: App {
             DaymarkView(store: store)
                 .frame(minWidth: 440, minHeight: 420)
         }
-        .defaultSize(width: 570, height: 660)
+        .defaultSize(width: 890, height: 680)
 
         MenuBarExtra(TodoIdentity.name, systemImage: "checkmark.rectangle") {
             DaymarkView(store: store, compact: true)
