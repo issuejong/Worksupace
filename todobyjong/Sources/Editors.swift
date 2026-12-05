@@ -56,6 +56,48 @@ struct TaskEditor: View {
     }
 }
 
+struct TaskReschedule: View {
+    let store: ReminderStore
+    let task: DaymarkTask
+    @State private var date: Date
+    @Environment(\.dismiss) private var dismiss
+    @State private var moving = false
+
+    init(store: ReminderStore, task: DaymarkTask, date: Date) {
+        self.store = store
+        self.task = task
+        _date = State(initialValue: date)
+    }
+
+    var body: some View {
+        EditorPanel(title: "다른 날짜로 옮기기") {
+            Form {
+                Text(task.title)
+                DatePicker("옮길 날짜", selection: $date, displayedComponents: .date)
+                    .environment(\.locale, Locale(identifier: "ko_KR"))
+                if let error = store.errorMessage {
+                    Text(error).foregroundStyle(.secondary)
+                }
+            }
+            .formStyle(.grouped)
+            .disabled(moving)
+        } actions: {
+            Button("취소", role: .cancel) { dismiss() }.disabled(moving)
+            Button("옮기기") {
+                moving = true
+                Task {
+                    let moved = await store.move(task, to: DaymarkDate.day(date))
+                    moving = false
+                    if moved { dismiss() }
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(moving || task.date == DaymarkDate.day(date))
+        }
+        .interactiveDismissDisabled(moving)
+    }
+}
+
 struct CategoryEditor: View {
     let store: ReminderStore
     let category: DaymarkCategory?

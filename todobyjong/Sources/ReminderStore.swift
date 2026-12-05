@@ -474,10 +474,10 @@ final class ReminderStore {
         }
     }
 
-    func move(_ task: DaymarkTask, to date: Date) async {
+    @discardableResult
+    func move(_ task: DaymarkTask, to date: Date) async -> Bool {
         if cloudSite != nil {
-            _ = await changeCloud("move_task", CloudTask(id: task.id, due_date: CloudDate.key(date)))
-            return
+            return await changeCloud("move_task", CloudTask(id: task.id, due_date: CloudDate.key(date)))
         }
         do {
             let account = try requireAccount()
@@ -500,8 +500,10 @@ final class ReminderStore {
             try eventStore.save(reminder, commit: true)
             replaceTask(with: Self.snapshot(reminder))
             reload()
+            return true
         } catch {
             errorMessage = error.localizedDescription
+            return false
         }
     }
 
