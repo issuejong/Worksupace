@@ -17,19 +17,23 @@ const deleteDialog = element('delete-dialog');
 const routineDialog = element('routine-editor');
 const routinesDialog = element('routines-dialog');
 const historyDialog = element('history-dialog');
+const calendarDialog = element('calendar-dialog');
+const wideLayout = matchMedia('(min-width: 70rem)');
+const lightPreference = matchMedia('(prefers-color-scheme: light)');
 const taskForm = element('task-form');
 const categoryForm = element('category-form');
 const routineForm = element('routine-form');
 const loginForm = element('login-form');
 const fullDate = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'full' });
 const longMonth = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long' });
+const dayHeading = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' });
 
 let cloud;
 let snapshot = { categories: [], tasks: [] };
 let selected = new Date();
 const savedCalendarView = localStorage.getItem('todobyjong-calendar-view');
-let calendarView = ['week', 'month'].includes(savedCalendarView)
-  ? savedCalendarView : matchMedia('(min-width: 801px)').matches ? 'month' : 'week';
+let calendarView = savedCalendarView === 'week' ? 'week' : 'month';
+let showAllTasks = false;
 let categoryFilter = '';
 const collapsedCategories = new Set();
 let editingTask;
@@ -64,7 +68,29 @@ function dot(color) {
 
 function selectDay(date) {
   selected = date;
+  showAllTasks = false;
   render();
+}
+
+function placeCalendar() {
+  const panel = element('calendar-panel');
+  const destination = element(wideLayout.matches ? 'planner-side' : 'calendar-dialog-panel');
+  if (panel.parentElement === destination) return;
+  const focused = panel.contains(document.activeElement);
+  const inDialog = calendarDialog.open;
+  const active = document.activeElement;
+  if (wideLayout.matches && inDialog) calendarDialog.close();
+  destination.append(panel);
+  if (focused || inDialog) {
+    if (wideLayout.matches) (focused ? active : panel.querySelector('[aria-pressed="true"]'))?.focus();
+    else element('calendar-open').focus();
+  }
+}
+
+function applyTheme(preference) {
+  document.documentElement.dataset.theme = preference === 'system'
+    ? lightPreference.matches ? 'light' : 'dark'
+    : preference === 'light' ? 'light' : 'dark';
 }
 
 function visibleCategory(id) { return !categoryFilter || id === categoryFilter; }
@@ -84,10 +110,13 @@ function dateButton(date, today, monthly) {
   const routines = routinesFor(day).filter((entry) => entry.status !== 'skipped');
   const remaining = tasks.filter((task) => !task.is_complete).length + routines.filter((entry) => entry.status !== 'completed').length;
   const ids = new Set([...tasks.map((task) => task.category_id), ...routines.map((entry) => entry.routine.category_id)]);
-  const button = control('', null, () => selectDay(date));
+  const button = control('', null, () => {
+    selectDay(date);
+    if (calendarDialog.open) calendarDialog.close();
+  });
   button.dataset.focus = `${monthly ? 'month' : 'week'}-${day}`;
   button.setAttribute('aria-label', `${fullDate.format(date)}, 할 일 ${tasks.length}개, 고정 일정 ${routines.length}개, 남은 할 일 ${remaining}개`);
-  button.setAttribute('aria-pressed', String(day === dateKey(selected)));
+  button.setAttribute('aria-pressed', String(!showAllTasks && day === dateKey(selected)));
   if (day === today) {
     button.classList.add('today');
     button.setAttribute('aria-current', 'date');
@@ -97,10 +126,12 @@ function dateButton(date, today, monthly) {
   button.append(node('strong', '', date.getDate()));
   const markers = node('span', 'day-markers');
   markers.append(...snapshot.categories.filter((category) => ids.has(category.id)).slice(0, 3).map((category) => dot(category.color)));
-  const status = node('span', 'day-count', remaining ? remaining : ids.size ? '✓' : '');
+  const status = node('span', 'day-count', remaining > 99 ? '99+' : remaining || (ids.size ? '✓' : ''));
   status.setAttribute('aria-hidden', 'true');
   if (!remaining && ids.size) status.classList.add('is-complete');
-  button.append(status, markers);
+  const detail = node('span', 'day-detail');
+  detail.append(status, markers);
+  button.append(detail);
   return button;
 }
 
@@ -108,8 +139,9 @@ function renderCalendar(today) {
   const monthly = calendarView === 'month';
   const grid = element('calendar-grid');
   grid.className = monthly ? 'month-grid' : 'week';
-  element('full-date').textContent = fullDate.format(selected);
-  element('day-heading').textContent = dateKey(selected) === today ? '오늘 할 일' : `${selected.getMonth() + 1}월 ${selected.getDate()}일 할 일`;
+  element('full-date').hidden = showAllTasks;
+  element('full-date').textContent = `${selected.getFullYear()}년`;
+  element('day-heading').textContent = showAllTasks ? '전체 할 일' : dayHeading.format(selected);
   element('month-label').textContent = longMonth.format(selected);
   element('calendar-weekdays').hidden = !monthly;
   for (const button of document.querySelectorAll('[data-calendar-view]')) {
@@ -128,6 +160,13 @@ function options(select, preferred) {
 
 function renderCategories() {
   if (!snapshot.categories.some((category) => category.id === categoryFilter)) categoryFilter = '';
+  const day = dateKey(selected);
+  const items = showAllTasks ? snapshot.tasks : snapshot.tasks.filter((task) => task.due_date === day);
+  const visibleRoutines = showAllTasks ? [] : routinesFor(day, () => true).filter(({ status }) => status !== 'skipped');
+  const counts = new Map();
+  for (const id of [...items.map((task) => task.category_id), ...visibleRoutines.map(({ routine }) => routine.category_id)]) {
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
   const rows = [{ id: '', title: '전체 할 일' }, ...snapshot.categories].map((category) => {
     const row = node('div', 'category-row');
     const filter = control('category-filter', '', () => { categoryFilter = category.id; render(); });
@@ -135,6 +174,7 @@ function renderCategories() {
     filter.setAttribute('aria-pressed', String(category.id === categoryFilter));
     if (category.id) filter.append(dot(category.color));
     filter.append(node('span', 'category-name', category.title));
+    filter.append(node('span', 'category-count', category.id ? counts.get(category.id) ?? 0 : items.length + visibleRoutines.length));
     row.append(filter);
     if (category.id) {
       const edit = control('icon-button category-edit', '⋯', () => openCategory(category));
@@ -215,7 +255,7 @@ function taskRow(task, context, peers) {
   edit.dataset.focus = `edit-${task.id}`;
   edit.setAttribute('aria-haspopup', 'dialog');
   edit.append(node('span', 'task-title', task.title));
-  const date = context === 'overdue' ? task.due_date?.slice(5).replace('-', '/') : '';
+  const date = context === 'overdue' || context === 'all' ? task.due_date ?? '날짜 미정' : '';
   const details = [date, task.notes, task.repeat_rule !== 'never' ? '반복' : ''].filter(Boolean).join(' · ');
   if (details) edit.append(node('span', 'task-notes muted', details));
   row.append(check, edit);
@@ -223,7 +263,14 @@ function taskRow(task, context, peers) {
     const move = control('move', '오늘로', () => write('move_task', { id: task.id, due_date: dateKey(new Date()) }, element('overdue-status'), move));
     move.setAttribute('aria-label', `${task.title} 오늘로 옮기기`);
     row.append(move);
-  } else if (context === 'selected' && snapshot.task_layout_version && peers.length > 1) row.append(reorderControl(row, task, peers));
+  } else if (context === 'selected' && snapshot.task_layout_version && peers.length > 1) {
+    row.append(reorderControl(row, task, peers));
+  } else {
+    const actions = control('icon-button task-more', '⋮', () => openTaskActions(task));
+    actions.setAttribute('aria-label', `${task.title} 옵션`);
+    actions.setAttribute('aria-haspopup', 'dialog');
+    row.append(actions);
+  }
   return row;
 }
 
@@ -314,12 +361,28 @@ function renderOverdue() {
 
 function render() {
   const focused = document.activeElement?.dataset.focus;
+  const activeScope = calendarDialog.open ? calendarDialog : workspace;
   const today = dateKey(new Date());
   const day = dateKey(selected);
   renderedDay = today;
-  renderCalendar(today);
   renderCategories();
+  renderCalendar(today);
   const tasks = snapshot.tasks.filter((task) => !categoryFilter || task.category_id === categoryFilter);
+  element(showAllTasks ? 'nav-today' : 'nav-all').removeAttribute('aria-current');
+  element(showAllTasks ? 'nav-all' : 'nav-today').setAttribute('aria-current', 'page');
+  element('day-controls').hidden = showAllTasks;
+  element('day-progress').hidden = showAllTasks;
+  element('list-actions-open').hidden = showAllTasks;
+  quick.hidden = showAllTasks;
+  element('routines-open').hidden = !Array.isArray(snapshot.routines);
+  if (showAllTasks) {
+    element('tasks-left').textContent = `할 일 ${tasks.length}개`;
+    element('progress').textContent = '';
+    const sorted = tasks.toSorted((a, b) => (b.due_date ?? '').localeCompare(a.due_date ?? ''));
+    element('lists').replaceChildren(sorted.length ? section(sorted, 'all') : node('p', 'empty', '등록된 할 일이 없어요.'));
+    if (focused) activeScope.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+    return;
+  }
   const scheduled = tasks.filter((task) => task.due_date === day);
   const routines = routinesFor(day);
   const routineCount = routines.filter((entry) => entry.status !== 'skipped').length;
@@ -328,7 +391,9 @@ function render() {
   const unscheduled = tasks.filter((task) => !task.due_date);
   element('tasks-left').textContent = total && done === total ? '모두 완료' : `남은 할 일 ${total - done}개`;
   element('progress').textContent = total ? `${done} / ${total} 완료` : '';
-  element('routines-open').hidden = !Array.isArray(snapshot.routines);
+  const percent = total ? Math.round(done / total * 100) : 0;
+  element('completion-meter').value = percent;
+  element('completion-percent').textContent = `${percent}%`;
   const groups = [];
   if (routines.length) groups.push(routineSection(routines));
   if (scheduled.length) groups.push(section(scheduled, 'selected'));
@@ -336,7 +401,7 @@ function render() {
   if (day === today && unscheduled.length) groups.push(section(unscheduled, 'unscheduled', '날짜 미정'));
   element('lists').replaceChildren(...groups);
   if (overdueDialog.open) renderOverdue();
-  if (focused) workspace.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+  if (focused) activeScope.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
 }
 
 function message(target, content) {
@@ -358,6 +423,7 @@ function showLogin(content = '') {
   loginForm.reset();
   snapshot = { categories: [], tasks: [] };
   categoryFilter = '';
+  showAllTasks = false;
   collapsedCategories.clear();
   element('lists').replaceChildren();
   element('quick-title').value = '';
@@ -808,6 +874,29 @@ element('add-category').addEventListener('click', () => openCategory());
 element('routines-open').addEventListener('click', showRoutines);
 element('add-routine').addEventListener('click', () => { routinesDialog.close(); openRoutine(); });
 element('today-button').addEventListener('click', () => selectDay(new Date()));
+element('nav-today').addEventListener('click', () => {
+  categoryFilter = '';
+  selectDay(new Date());
+});
+element('nav-all').addEventListener('click', () => {
+  categoryFilter = '';
+  showAllTasks = true;
+  render();
+});
+for (const button of document.querySelectorAll('[data-day-offset]')) {
+  button.addEventListener('click', () => selectDay(offsetDate(selected, Number(button.dataset.dayOffset))));
+}
+placeCalendar();
+wideLayout.addEventListener('change', placeCalendar);
+element('calendar-open').addEventListener('click', () => {
+  calendarDialog.showModal();
+  element('calendar-grid').querySelector('[aria-pressed="true"]')?.focus();
+});
+calendarDialog.addEventListener('close', () => {
+  if (!wideLayout.matches && !workspace.hidden && !document.querySelector('dialog[open]')) {
+    element('calendar-open').focus({ preventScroll: true });
+  }
+});
 setupSocial({ cloud: () => cloud, element, node, control, message, showLogin });
 element('history-open').addEventListener('click', () => {
   element('history-query').value = '';
@@ -820,6 +909,15 @@ for (const button of historyDialog.querySelectorAll('[data-history-view]')) {
   button.addEventListener('click', () => renderHistory(button.dataset.historyView));
 }
 element('settings-open').addEventListener('click', () => settingsDialog.showModal());
+const themeSelect = element('theme-select');
+const savedTheme = localStorage.getItem('todobyjong-theme');
+themeSelect.value = ['light', 'system'].includes(savedTheme) ? savedTheme : 'dark';
+applyTheme(themeSelect.value);
+themeSelect.addEventListener('change', () => {
+  localStorage.setItem('todobyjong-theme', themeSelect.value);
+  applyTheme(themeSelect.value);
+});
+lightPreference.addEventListener('change', () => applyTheme(themeSelect.value));
 element('refresh').addEventListener('click', () => { settingsDialog.close(); void refresh(true); });
 element('retry-connection').addEventListener('click', connect);
 element('logout').addEventListener('click', async () => {
@@ -832,7 +930,8 @@ element('logout').addEventListener('click', async () => {
 for (const button of document.querySelectorAll('[data-close]')) button.addEventListener('click', () => button.closest('dialog').close());
 for (const button of document.querySelectorAll('[data-period]')) button.addEventListener('click', () => {
   const direction = Number(button.dataset.period);
-  selectDay(calendarView === 'month' ? offsetMonth(selected, direction) : offsetDate(selected, direction * 7));
+  selected = calendarView === 'month' ? offsetMonth(selected, direction) : offsetDate(selected, direction * 7);
+  render();
 });
 for (const button of document.querySelectorAll('[data-calendar-view]')) button.addEventListener('click', () => {
   calendarView = button.dataset.calendarView;

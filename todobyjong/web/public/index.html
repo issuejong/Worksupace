@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="dark light">
   <meta name="description" content="맥, 아이폰, 윈도우에서 같은 목록을 이어 쓰는 개인용 할 일 앱">
   <title>todobyjong</title>
   <link rel="icon" href="/icon.png" type="image/png">
@@ -29,62 +29,83 @@
   <div id="workspace" class="workspace" hidden>
     <header class="workspace-bar">
       <div class="brand"><img class="app-icon" src="/icon.png" alt="" width="32" height="32"><span>todobyjong</span></div>
-      <div class="workspace-actions" role="group" aria-label="작업 공간">
-        <button class="quiet" id="social-open">친구</button>
-        <button class="quiet" id="history-open">검색·기록</button>
-        <button class="quiet settings" id="settings-open">설정</button>
-      </div>
+      <button type="button" class="calendar-open" id="calendar-open" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 4h2m4 0h2m-8 3h2"/></svg><span>달력·카테고리</span></button>
+      <nav class="workspace-actions" aria-label="주 메뉴">
+        <button type="button" id="nav-today" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10 12 3l9 7M5 9v11h5v-6h4v6h5V9"/></svg><span>오늘</span></button>
+        <button type="button" id="nav-all"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4m8-4v4m-8 6 3 3 5-6"/></svg><span>전체 할 일</span></button>
+        <button type="button" id="routines-open" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-8 3-3 2 3 2"/></svg><span>고정 일정</span></button>
+        <button type="button" id="history-open"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><span>검색·기록</span></button>
+        <button type="button" id="social-open"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m1-15a3 3 0 0 1 0 6m5 9v-2a4 4 0 0 0-3-4"/></svg><span>친구</span></button>
+        <button type="button" id="settings-open"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m10 3-.7 2.5-2 .9L5 5l-2 3 1.8 1.9v2.2L3 14l2 3 2.3-.8 2 .9L10 20h4l.7-2.9 2-.9 2.3.8 2-3-1.8-1.9V10L21 8l-2-3-2.3 1.4-2-.9L14 3z"/><circle cx="12" cy="11.5" r="3"/></svg><span>설정</span></button>
+      </nav>
     </header>
 
     <main class="planner" id="planner">
-      <aside class="notebook-index" aria-label="달력 및 카테고리">
-      <section class="planner-calendar" aria-labelledby="month-label">
-        <div class="month-heading">
-          <h2 id="month-label"></h2>
-          <button class="quiet" id="today-button">오늘로</button>
-          <div class="button-group calendar-period" role="group" aria-label="달력 보기">
-            <button type="button" data-calendar-view="week" aria-pressed="true">주간</button>
-            <button type="button" data-calendar-view="month" aria-pressed="false">월간</button>
-          </div>
-          <div class="button-group">
-            <button type="button" class="icon-button" data-period="-1" aria-label="이전 주">‹</button>
-            <button type="button" class="icon-button" data-period="1" aria-label="다음 주">›</button>
-          </div>
-        </div>
-        <div id="calendar-weekdays" class="month-grid weekdays" aria-hidden="true" hidden><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span>일</span></div>
-        <div id="calendar-grid" class="week" role="group" aria-label="날짜 선택"></div>
-      </section>
-        <div class="sidebar-content">
-          <div class="category-heading"><h2>카테고리</h2><button class="icon-button" id="add-category" aria-label="카테고리 추가">+</button></div>
-          <div id="categories" class="categories" role="group" aria-label="카테고리 필터"></div>
-        </div>
-      </aside>
-
-      <section class="notebook-page" aria-labelledby="day-heading">
+      <section class="task-page" aria-labelledby="day-heading">
         <header class="day-top">
-          <div>
+          <div class="day-title">
             <p id="full-date" class="date-context"></p>
             <h1 id="day-heading">오늘 할 일</h1>
           </div>
-          <div class="list-actions">
-            <button class="quiet" id="routines-open" type="button" hidden>고정 일정</button>
-            <button class="quiet" id="list-actions-open" type="button">목록 메뉴</button>
+          <div class="day-controls" id="day-controls" role="group" aria-label="날짜 이동">
+            <button class="icon-button" type="button" data-day-offset="-1" aria-label="전날">‹</button>
+            <button class="quiet" id="today-button" type="button">오늘</button>
+            <button class="icon-button" type="button" data-day-offset="1" aria-label="다음 날">›</button>
           </div>
         </header>
         <div class="day-summary" aria-live="polite">
           <strong id="tasks-left"></strong>
           <span id="progress" class="muted"></span>
         </div>
+        <div class="day-progress" id="day-progress">
+          <progress id="completion-meter" max="100" value="0" aria-label="선택한 날의 완료율"></progress>
+          <span id="completion-percent" aria-hidden="true">0%</span>
+        </div>
         <form id="quick-add" class="quick-add" aria-label="빠른 할 일 추가">
-          <input id="quick-title" aria-label="새 할 일" name="title" placeholder="할 일 적기" required>
+          <input id="quick-title" aria-label="새 할 일" name="title" placeholder="할 일 입력하기" required>
           <select id="quick-category" name="category_id" aria-label="새 할 일의 카테고리" required></select>
           <button class="primary" type="submit">추가</button>
         </form>
         <p id="workspace-status" class="error" role="status" hidden></p>
+        <div class="list-toolbar"><button class="quiet" id="list-actions-open" type="button" aria-haspopup="dialog">목록 메뉴</button></div>
         <div id="lists"></div>
       </section>
+
+      <aside class="planner-side" id="planner-side" aria-label="달력 및 카테고리">
+        <div id="calendar-panel">
+          <section class="planner-calendar" aria-labelledby="month-label">
+            <div class="button-group calendar-period" role="group" aria-label="달력 보기">
+              <button type="button" data-calendar-view="month" aria-pressed="true">월간</button>
+              <button type="button" data-calendar-view="week" aria-pressed="false">주간</button>
+            </div>
+            <div class="month-heading">
+              <h2 id="month-label"></h2>
+              <div class="button-group">
+                <button type="button" class="icon-button" data-period="-1" aria-label="이전 달">‹</button>
+                <button type="button" class="icon-button" data-period="1" aria-label="다음 달">›</button>
+              </div>
+            </div>
+            <div id="calendar-weekdays" class="month-grid weekdays" aria-hidden="true" hidden><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span>일</span></div>
+            <div id="calendar-grid" class="week" role="group" aria-label="날짜 선택"></div>
+          </section>
+          <section class="sidebar-content" aria-labelledby="categories-heading">
+            <div class="category-heading"><h2 id="categories-heading">카테고리</h2><button class="icon-button" id="add-category" type="button" aria-label="카테고리 추가">+</button></div>
+            <div id="categories" class="categories" role="group" aria-label="카테고리 필터"></div>
+          </section>
+        </div>
+      </aside>
     </main>
   </div>
+
+  <dialog id="calendar-dialog" aria-labelledby="calendar-dialog-title">
+    <div class="dialog-content">
+      <div class="calendar-dialog-top">
+        <h2 id="calendar-dialog-title">달력·카테고리</h2>
+        <button type="button" class="quiet" data-close>닫기</button>
+      </div>
+      <div id="calendar-dialog-panel"></div>
+    </div>
+  </dialog>
 
   <dialog id="list-actions" aria-labelledby="list-actions-title">
     <form class="dialog-content" id="list-actions-form">
@@ -219,6 +240,7 @@
     <div class="dialog-content">
       <h2 id="settings-heading">설정</h2>
       <p id="account-label" class="muted"></p>
+      <label>화면 테마 <select id="theme-select"><option value="dark">어둡게</option><option value="light">밝게</option><option value="system">기기 설정</option></select></label>
       <button id="refresh" class="quiet">할 일 새로고침</button>
       <div class="dialog-actions"><button id="logout" class="quiet">로그아웃</button><span></span><button class="primary" data-close>닫기</button></div>
     </div>
