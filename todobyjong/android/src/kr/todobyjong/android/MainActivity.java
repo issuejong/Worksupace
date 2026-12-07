@@ -3,6 +3,7 @@ package kr.todobyjong.android;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.DatePickerDialog;
+import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Paint;
@@ -61,13 +62,26 @@ public final class MainActivity extends Activity {
     private LinearLayout root, week, list;
     private ScrollView scroll;
     private TextView status, dateTitle, daySummary;
-    private ProgressBar progress;
+    private ProgressBar progress, completion;
+    private TextView completionPercent;
     private Button newTask;
     private boolean busy;
     private Planner planner;
     private String account = "";
     private String lastSnapshot = "";
     private LocalDate selected = LocalDate.now();
+
+    @Override protected void attachBaseContext(Context context) {
+        String appearance = context.getSharedPreferences("appearance", MODE_PRIVATE).getString("theme", "dark");
+        if ("system".equals(appearance)) {
+            super.attachBaseContext(context);
+        } else {
+            Configuration configuration = new Configuration(context.getResources().getConfiguration());
+            configuration.uiMode = (configuration.uiMode & ~Configuration.UI_MODE_NIGHT_MASK)
+                    | ("light".equals(appearance) ? Configuration.UI_MODE_NIGHT_NO : Configuration.UI_MODE_NIGHT_YES);
+            super.attachBaseContext(context.createConfigurationContext(configuration));
+        }
+    }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -172,7 +186,6 @@ public final class MainActivity extends Activity {
 
         LinearLayout dateBar = row();
         dateTitle = label("", 24, R.color.ink, true);
-        dateTitle.setTypeface(Typeface.SERIF, Typeface.BOLD);
         markHeading(dateTitle);
         dateTitle.setMinHeight(dp(48));
         dateTitle.setGravity(Gravity.CENTER_VERTICAL);
@@ -184,12 +197,13 @@ public final class MainActivity extends Activity {
         dateBar.addView(today);
         add(root, dateBar, 12);
 
+        LinearLayout calendarPanel = column();
         HorizontalScrollView calendar = new HorizontalScrollView(this);
         calendar.setFillViewport(true);
         calendar.setHorizontalScrollBarEnabled(false);
         week = row();
         calendar.addView(week, new HorizontalScrollView.LayoutParams(-1, -2));
-        add(root, calendar, 6);
+        add(calendarPanel, calendar, 0);
 
         LinearLayout bar = row();
         Button previous = button("이전 주", false);
@@ -198,7 +212,16 @@ public final class MainActivity extends Activity {
         Button next = button("다음 주", false);
         next.setOnClickListener(view -> chooseDate(selected.plusWeeks(1)));
         bar.addView(next, new LinearLayout.LayoutParams(0, -2, 1));
-        add(root, bar, 0);
+        add(calendarPanel, bar, 0);
+        calendarPanel.setVisibility(View.GONE);
+        Button calendarToggle = button("주간 달력", false);
+        calendarToggle.setOnClickListener(view -> {
+            boolean expand = calendarPanel.getVisibility() != View.VISIBLE;
+            calendarPanel.setVisibility(expand ? View.VISIBLE : View.GONE);
+            calendarToggle.setText(expand ? "주간 달력 접기" : "주간 달력");
+        });
+        add(root, calendarToggle, 2);
+        add(root, calendarPanel, 4);
         daySummary = label("", 14, R.color.secondary, true);
         daySummary.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         daySummary.setPadding(0, dp(8), 0, dp(10));
@@ -208,7 +231,18 @@ public final class MainActivity extends Activity {
         listMenu.setOnClickListener(view -> listActions());
         listHeader.addView(listMenu);
         add(root, listHeader, 0);
-        divider(root);
+        LinearLayout progressRow = row();
+        completion = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        completion.setMax(100);
+        completion.setContentDescription("선택일 완료율");
+        completion.setProgressTintList(ColorStateList.valueOf(color(R.color.accent)));
+        completion.setProgressBackgroundTintList(ColorStateList.valueOf(color(R.color.line)));
+        progressRow.addView(completion, new LinearLayout.LayoutParams(0, dp(8), 1));
+        completionPercent = label("", 13, R.color.secondary, false);
+        completionPercent.setPadding(dp(10), 0, 0, 0);
+        completionPercent.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        progressRow.addView(completionPercent);
+        add(root, progressRow, 2);
 
         scroll = new ScrollView(this);
         list = column();
@@ -281,6 +315,10 @@ public final class MainActivity extends Activity {
         Planner.DayProgress selectedProgress = planner.progressFor(selected);
         daySummary.setText(selectedProgress.total > 0 && selectedProgress.remaining() == 0
                 ? "모두 완료" : "남은 할 일 " + selectedProgress.remaining() + "개");
+        int percent = selectedProgress.total == 0 ? 0
+                : Math.round(100f * selectedProgress.done / selectedProgress.total);
+        completion.setProgress(percent);
+        completionPercent.setText(percent + "%");
         list.removeAllViews();
         List<Planner.Task> items = planner.tasksFor(selected, 0);
         if (items.isEmpty()) add(list, label("이날에 등록된 할 일이 없어요.", 15, R.color.secondary, false), 16);
@@ -489,8 +527,8 @@ public final class MainActivity extends Activity {
 
     private int categoryColor(String category) {
         boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        int[] light = {0xff306e57, 0xffa64738, 0xff3d639b, 0xff875e1f, 0xff7d578c};
-        int[] night = {0xff99d4ba, 0xffef9e90, 0xffa2bcf5, 0xffd7b473, 0xffd2a6dd};
+        int[] light = {0xff4b704f, 0xff9c4f3a, 0xff465d74, 0xff845817, 0xff79516d};
+        int[] night = {0xffa8caa4, 0xffe49a85, 0xff96b8d1, 0xffdebb7d, 0xffc7a6ca};
         return (dark ? night : light)[index(COLOR_KEYS, category)];
     }
 
@@ -589,11 +627,12 @@ public final class MainActivity extends Activity {
     }
 
     private void settings() {
-        String[] actions = {"카테고리 관리", "새로고침", "로그아웃"};
+        String[] actions = {"카테고리 관리", "화면 테마", "새로고침", "로그아웃"};
         new AlertDialog.Builder(this).setTitle(account.isEmpty() ? "설정" : account)
             .setItems(actions, (dialog, item) -> {
                 if (item == 0) chooseCategory();
-                else if (item == 1) load(false);
+                else if (item == 1) chooseTheme();
+                else if (item == 2) load(false);
                 else work(() -> { cloud.signOut(); return null; }, ignored -> {
                     planner = null;
                     lastSnapshot = "";
@@ -601,6 +640,21 @@ public final class MainActivity extends Activity {
                     loginScreen("");
                 }, this::handleError);
             }).setNegativeButton("닫기", null).show();
+    }
+
+    private void chooseTheme() {
+        String[] labels = {"어둡게", "밝게", "기기 설정"};
+        String[] keys = {"dark", "light", "system"};
+        var preferences = getSharedPreferences("appearance", MODE_PRIVATE);
+        int current = index(keys, preferences.getString("theme", "dark"));
+        new AlertDialog.Builder(this).setTitle("화면 테마")
+                .setSingleChoiceItems(labels, current, (dialog, choice) -> {
+                    dialog.dismiss();
+                    if (choice != current) {
+                        preferences.edit().putString("theme", keys[choice]).apply();
+                        recreate();
+                    }
+                }).setNegativeButton("닫기", null).show();
     }
 
     private void chooseCategory() {
