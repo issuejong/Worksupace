@@ -647,11 +647,11 @@ public final class MainActivity extends Activity {
     }
 
     private void settings() {
-        String[] actions = {"카테고리 관리", "화면 테마", "새로고침", "로그아웃"};
+        String[] actions = {"화면 테마", "카테고리 관리", "새로고침", "로그아웃"};
         new AlertDialog.Builder(this).setTitle(account.isEmpty() ? "설정" : account)
             .setItems(actions, (dialog, item) -> {
-                if (item == 0) chooseCategory();
-                else if (item == 1) chooseTheme();
+                if (item == 0) chooseTheme();
+                else if (item == 1) chooseCategory();
                 else if (item == 2) load(false);
                 else work(() -> { cloud.signOut(); return null; }, ignored -> {
                     planner = null;
@@ -663,8 +663,8 @@ public final class MainActivity extends Activity {
     }
 
     private void chooseTheme() {
-        String[] labels = {"어둡게", "밝게", "기기 설정"};
-        String[] keys = {"dark", "light", "system"};
+        String[] labels = {"라이트 모드", "다크 모드", "기기 설정"};
+        String[] keys = {"light", "dark", "system"};
         var preferences = getSharedPreferences("appearance", MODE_PRIVATE);
         int current = index(keys, preferences.getString("theme", "dark"));
         new AlertDialog.Builder(this).setTitle("화면 테마")

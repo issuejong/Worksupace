@@ -35,7 +35,7 @@ struct DaymarkApp: App {
 }
 
 enum PlannerAppearance: String, CaseIterable, Identifiable {
-    case dark, light, system
+    case light, dark, system
 
     var id: Self { self }
 
@@ -49,8 +49,8 @@ enum PlannerAppearance: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .dark: "어둡게"
-        case .light: "밝게"
+        case .dark: "다크 모드"
+        case .light: "라이트 모드"
         case .system: "기기 설정"
         }
     }

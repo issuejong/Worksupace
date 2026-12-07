@@ -439,8 +439,12 @@ struct DeskSettings: View {
 
     private var settingsForm: some View {
         Form {
-            Picker("화면 테마", selection: $appearance) {
-                ForEach(PlannerAppearance.allCases) { Text($0.title).tag($0) }
+            Section("화면 테마") {
+                Picker("화면 테마", selection: $appearance) {
+                    ForEach(PlannerAppearance.allCases) { Text($0.title).tag($0) }
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
             }
             cloudSettings
             if store.cloudSite == nil {
