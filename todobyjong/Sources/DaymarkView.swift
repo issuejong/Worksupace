@@ -2,21 +2,32 @@ import SwiftUI
 
 struct DeskPalette {
     let scheme: ColorScheme
-    var paper: Color { scheme == .dark ? Color(red: 0.17, green: 0.13, blue: 0.11) : Color(red: 0.99, green: 0.945, blue: 0.863) }
-    var indexPage: Color { scheme == .dark ? Color(red: 0.22, green: 0.165, blue: 0.134) : Color(red: 0.957, green: 0.906, blue: 0.808) }
-    var cover: Color { Color(red: 0.275, green: 0.172, blue: 0.133) }
-    var onCover: Color { Color(red: 0.985, green: 0.932, blue: 0.845) }
-    var ink: Color { scheme == .dark ? Color(red: 0.957, green: 0.906, blue: 0.808) : Color(red: 0.212, green: 0.145, blue: 0.11) }
-    var soft: Color { scheme == .dark ? Color(red: 0.788, green: 0.698, blue: 0.58) : Color(red: 0.44, green: 0.342, blue: 0.28) }
-    var rule: Color { ink.opacity(scheme == .dark ? 0.22 : 0.2) }
-    var tint: Color { scheme == .dark ? Color(red: 0.875, green: 0.682, blue: 0.494) : Color(red: 0.404, green: 0.263, blue: 0.196) }
-    var onTint: Color { scheme == .dark ? Color(red: 0.17, green: 0.106, blue: 0.074) : onCover }
-    var field: Color { ink.opacity(scheme == .dark ? 0.085 : 0.065) }
+    var paper: Color { color(0x1c211f, 0xf5f7f2) }
+    var indexPage: Color { color(0x1b201e, 0xedf2ea) }
+    var cover: Color { indexPage }
+    var onCover: Color { ink }
+    var ink: Color { color(0xeef1ed, 0x222e26) }
+    var soft: Color { color(0xa9b5ae, 0x4e5e53) }
+    var rule: Color { color(0x434d47, 0xc7d1c8) }
+    var tint: Color { color(0xa8caa4, 0x315b42) }
+    var onTint: Color { color(0x18251b, 0xffffff) }
+    var field: Color { color(0x36463c, 0xdce8d9) }
+
+    private func color(_ dark: UInt32, _ light: UInt32) -> Color {
+        let rgb = scheme == .dark ? dark : light
+        return Color(red: Double(rgb >> 16) / 255,
+                     green: Double((rgb >> 8) & 255) / 255,
+                     blue: Double(rgb & 255) / 255)
+    }
 
     func category(_ category: CategoryColor) -> Color {
-        let rgb = category.rgb
-        let lift = scheme == .dark ? 0.34 : 0
-        return Color(red: rgb.0 + lift, green: rgb.1 + lift, blue: rgb.2 + lift)
+        switch category {
+        case .pine: color(0xa8caa4, 0x4b704f)
+        case .clay: color(0xe49a85, 0x9c4f3a)
+        case .ink: color(0x96b8d1, 0x465d74)
+        case .gold: color(0xdebb7d, 0x845817)
+        case .plum: color(0xc7a6ca, 0x79516d)
+        }
     }
 }
 
@@ -31,11 +42,12 @@ struct DaymarkView: View {
     #endif
     @State private var today = DaymarkDate.day(.now)
     @State private var selected = DaymarkDate.day(.now)
+    @State private var showingAll = false
     @State private var quickTitle = ""
     @State private var quickCategoryID: String?
     @State private var categoryFilter: String?
     @State private var collapsedCategories: Set<String> = []
-    @AppStorage("plannerCalendarDisplay") private var calendarDisplay = CalendarDisplay.week
+    @AppStorage("plannerCalendarDisplay") private var calendarDisplay = CalendarDisplay.month
     @State private var activeSheet: DeskSheet?
     @State private var taskToDelete: DaymarkTask?
     @FocusState private var isQuickFocused: Bool
@@ -65,10 +77,10 @@ struct DaymarkView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            top
             if store.ready {
                 planner
             } else {
+                top
                 setup
             }
         }
@@ -107,6 +119,14 @@ struct DaymarkView: View {
                 TaskReschedule(store: store, task: task, date: task.date ?? selected)
             case .calendar:
                 calendarSheet
+            case .calendarPanel:
+                EditorPanel(title: "달력·카테고리") {
+                    ScrollView { calendarPanel }
+                } actions: {
+                    Button("닫기") { activeSheet = nil }
+                }
+                .foregroundStyle(palette.ink)
+                .background(palette.paper)
             #if os(iOS)
             case .settings:
                 DeskSettings(store: store)
@@ -148,95 +168,154 @@ struct DaymarkView: View {
         }
     }
 
-    private var top: some View {
-        HStack(spacing: 9) {
-            Image(systemName: "checkmark.rectangle")
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(palette.onCover)
-                .accessibilityHidden(true)
-            Text(TodoIdentity.name)
-                .font(.headline.weight(.semibold))
-                .accessibilityAddTraits(.isHeader)
-            Spacer()
-            if store.socialClient != nil {
-                Button { activeSheet = .social } label: {
-                    Image(systemName: "person.2")
-                        .frame(width: 44, height: 44).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("친구와 공개 피드")
-                .help("친구와 공개 피드")
-            }
-            if store.ready {
-                Button { activeSheet = .history } label: {
-                    Image(systemName: "magnifyingglass")
-                        .frame(width: 44, height: 44).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("할 일 검색 및 완료 현황")
-                .help("할 일 검색 및 완료 현황")
-            }
-            Button(action: showSettings) {
-                HStack(spacing: 6) {
-                    Image(systemName: "gearshape")
-                        .font(.body.weight(.semibold))
-                    #if os(macOS)
-                    if !compact {
-                        Text("설정").font(.subheadline.weight(.medium))
-                    }
-                    #endif
-                }
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("설정")
-            .help("설정")
+    private var brand: some View {
+        Label {
+            Text(TodoIdentity.name).font(.system(.headline, design: .serif, weight: .bold))
+        } icon: {
+            Image(systemName: "checkmark.square.fill").foregroundStyle(palette.tint)
         }
-        .padding(.leading, 20)
-        .padding(.trailing, 10)
-        .padding(.top, 5)
-        .foregroundStyle(palette.onCover)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private var top: some View {
+        HStack(spacing: 8) {
+            brand
+            Spacer(minLength: 0)
+            if store.ready {
+                Button { activeSheet = .calendarPanel } label: {
+                    Image(systemName: "calendar")
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("달력과 카테고리")
+                Menu {
+                    navigationActions
+                } label: {
+                    Image(systemName: "line.3.horizontal")
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .menuStyle(.borderlessButton)
+                #if os(macOS)
+                .menuIndicator(.hidden).fixedSize()
+                #endif
+                .accessibilityLabel("주 메뉴")
+            } else {
+                Button(action: showSettings) {
+                    Image(systemName: "gearshape")
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("설정")
+            }
+        }
+        .frame(minHeight: 48)
+        .padding(.horizontal, 16)
         .background(palette.cover)
+        .overlay(alignment: .bottom) { Rectangle().fill(palette.rule).frame(height: 1) }
+    }
+
+    @ViewBuilder private var navigationActions: some View {
+        navigationButton("오늘", icon: "house", selected: !showingAll) {
+            showingAll = false
+            selected = today
+            categoryFilter = nil
+        }
+        navigationButton("전체 할 일", icon: "checklist", selected: showingAll) {
+            showingAll = true
+            categoryFilter = nil
+        }
+        if store.plannerAvailable {
+            navigationButton("고정 일정", icon: "calendar.badge.clock") { activeSheet = .routines }
+        }
+        navigationButton("검색·기록", icon: "magnifyingglass") { activeSheet = .history }
+        if store.socialClient != nil {
+            navigationButton("친구", icon: "person.2") { activeSheet = .social }
+        }
+        navigationButton("설정", icon: "gearshape", action: showSettings)
+    }
+
+    private func navigationButton(_ title: String, icon: String, selected: Bool = false,
+                                  action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .padding(.horizontal, 10)
+                .background(selected ? palette.field : .clear, in: RoundedRectangle(cornerRadius: 8))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private var planner: some View {
         GeometryReader { geometry in
-            if !compact && geometry.size.width >= 760 {
-                HStack(spacing: 0) {
-                    ScrollView {
-                        notebookIndex
+            if !compact && geometry.size.width >= 720 {
+                VStack(spacing: 0) {
+                    if geometry.size.width < 960 { top }
+                    HStack(spacing: 0) {
+                        if geometry.size.width >= 960 {
+                            ScrollView {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    brand.padding(.bottom, 18)
+                                    navigationActions
+                                }
+                                .padding(16)
+                            }
+                            .frame(width: 166)
+                            .background(palette.indexPage)
+                            Divider().overlay(palette.rule)
+                        }
+                        taskPage
+                        Divider().overlay(palette.rule)
+                        ScrollView { calendarPanel }
+                            .frame(width: min(geometry.size.width * 0.34, 350))
+                            .background(palette.indexPage)
                     }
-                    .frame(width: min(geometry.size.width * 0.42, 425))
-                    .background(palette.indexPage)
-                    Divider().overlay(palette.rule)
-                    taskPage(includesCategoryBar: false)
                 }
             } else {
-                taskPage(includesCategoryBar: true)
+                VStack(spacing: 0) {
+                    top
+                    taskPage
+                }
             }
         }
     }
 
-    private var notebookIndex: some View {
+    private var calendarPanel: some View {
         VStack(spacing: 16) {
             calendarHeader
-            categoryBar
+            Divider()
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("카테고리").font(.subheadline.weight(.semibold))
+                    Spacer(minLength: 0)
+                    Button { activeSheet = .categories } label: {
+                        Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("카테고리 관리")
+                }
+                categoryChip(nil)
+                ForEach(store.categories) { category in categoryChip(category) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(20)
+        .padding(16)
     }
 
-    private func taskPage(includesCategoryBar: Bool) -> some View {
-        VStack(spacing: 0) {
-            ScrollView {
-                if includesCategoryBar {
-                    notebookIndex
-                        .background(palette.indexPage)
-                        .overlay(alignment: .bottom) { Rectangle().fill(palette.rule).frame(height: 1) }
-                }
-                VStack(alignment: .leading, spacing: 16) {
-                    taskHeader
+    private var taskPage: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                taskHeader
+                if showingAll {
+                    let tasks = store.tasks.filter { showsCategory($0.categoryID) }
+                        .sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+                    Text("할 일 \(tasks.count)개").foregroundStyle(palette.soft)
+                    if tasks.isEmpty { emptyTasks } else { taskGroups(tasks) }
+                } else {
                     daySummary
+                    if quickCategory != nil { quickEntry }
                     if store.isLoading && store.tasks.isEmpty && !store.categories.isEmpty {
                         ProgressView().frame(maxWidth: .infinity).padding(.vertical, 18)
                             .accessibilityLabel("할 일 불러오는 중")
@@ -246,45 +325,60 @@ struct DaymarkView: View {
                         if !dateRoutines.isEmpty { routineRows }
                         taskGroups(dateTasks, allowsReorder: store.taskLayoutAvailable)
                     }
-
-                    if !unscheduledTasks.isEmpty {
-                        extraSection("날짜 미정", tasks: unscheduledTasks)
-                    }
+                    if !unscheduledTasks.isEmpty { extraSection("날짜 미정", tasks: unscheduledTasks) }
                 }
-                .padding(20)
-                .frame(maxWidth: 680)
-                .frame(maxWidth: .infinity)
             }
-            #if os(iOS)
-            .scrollDismissesKeyboard(.interactively)
-            #endif
-
-            if quickCategory != nil { quickEntry }
+            .padding(20)
+            .frame(maxWidth: 770)
+            .frame(maxWidth: .infinity)
         }
+        #if os(iOS)
+        .scrollDismissesKeyboard(.interactively)
+        #endif
+        .background(palette.paper)
     }
 
     private var daySummary: some View {
-        HStack(spacing: 10) {
-            Text(scheduledCount > 0 && done == scheduledCount ? "모두 완료" : "남은 할 일 \(scheduledCount - done)개")
-                .font(.subheadline.weight(.semibold))
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                Text(scheduledCount > 0 && done == scheduledCount ? "모두 완료" : "남은 할 일 \(scheduledCount - done)개")
+                    .font(.subheadline.weight(.semibold))
+                if scheduledCount > 0 {
+                    Text("\(done) / \(scheduledCount) 완료").font(.caption).foregroundStyle(palette.soft)
+                }
+            }
             if scheduledCount > 0 {
-                Text("\(done) / \(scheduledCount) 완료")
-                    .font(.caption)
-                    .foregroundStyle(palette.soft)
+                HStack(spacing: 10) {
+                    GeometryReader { geometry in
+                        Capsule().fill(palette.rule)
+                            .overlay(alignment: .leading) {
+                                Capsule().fill(palette.tint)
+                                    .frame(width: geometry.size.width * Double(done) / Double(scheduledCount))
+                            }
+                    }
+                    .frame(height: 7)
+                    .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("선택일 완료율")
+                        .accessibilityValue(Text(Double(done) / Double(scheduledCount), format: .percent.precision(.fractionLength(0))))
+                    Text(Double(done) / Double(scheduledCount), format: .percent.precision(.fractionLength(0)))
+                        .font(.caption).foregroundStyle(palette.soft)
+                        .accessibilityHidden(true)
+                }
             }
         }
         .monospacedDigit()
-        .accessibilityElement(children: .combine)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.bottom, 10)
-        .overlay(alignment: .bottom) { Rectangle().fill(palette.rule).frame(height: 1) }
     }
 
     private var calendarHeader: some View {
         VStack(spacing: 11) {
             HStack(spacing: 4) {
                 Button {
-                    activeSheet = .calendar
+                    if case .calendarPanel = activeSheet {
+                        calendarDisplay = .month
+                    } else {
+                        activeSheet = .calendar
+                    }
                 } label: {
                     HStack(spacing: 7) {
                         Text(DaymarkDate.label(selected, format: "yyyy년 M월"))
@@ -368,6 +462,8 @@ struct DaymarkView: View {
         let outside = monthly && !DaymarkDate.calendar.isDate(date, equalTo: selected, toGranularity: .month)
         return Button {
             selected = date
+            showingAll = false
+            if case .calendarPanel = activeSheet { activeSheet = nil }
         } label: {
             VStack(spacing: monthly ? 3 : 4) {
                 if !monthly {
@@ -407,27 +503,13 @@ struct DaymarkView: View {
         .accessibilityAddTraits(current ? .isSelected : [])
     }
 
-    private var categoryBar: some View {
-        HStack(spacing: 8) {
-            ScrollView(.horizontal) {
-                HStack(spacing: 6) {
-                    categoryChip(nil)
-                    ForEach(store.categories) { category in categoryChip(category) }
-                }
-            }
-            .scrollIndicators(.hidden)
-            Button { activeSheet = .categories } label: {
-                Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("카테고리 관리")
-            .help("카테고리 관리")
-        }
-    }
-
     private func categoryChip(_ category: DaymarkCategory?) -> some View {
         let isSelected = categoryFilter == category?.id
+        let id = category?.id
+        let count = store.tasks.filter { (showingAll || $0.date == selected) && (id == nil || $0.categoryID == id) }.count
+        let routines = showingAll ? 0 : store.routineOccurrences(on: selected).filter {
+            $0.status != .skipped && (id == nil || $0.routine.draft.categoryID == id)
+        }.count
         return Button {
             categoryFilter = category?.id
             quickCategoryID = category?.id
@@ -437,13 +519,16 @@ struct DaymarkView: View {
                     Circle().fill(palette.category(category.color)).frame(width: 7, height: 7)
                         .accessibilityHidden(true)
                 }
-                Text(category?.title ?? "전체").lineLimit(1)
+                Text(category?.title ?? "전체 할 일").lineLimit(1)
+                Spacer(minLength: 4)
+                Text(count + routines, format: .number)
+                    .monospacedDigit()
+                    .foregroundStyle(palette.soft)
             }
             .font(.subheadline.weight(isSelected ? .semibold : .regular))
             .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(isSelected ? palette.field : .clear, in: RoundedRectangle(cornerRadius: 6))
             .frame(minHeight: 44)
+            .background(isSelected ? palette.field : .clear, in: RoundedRectangle(cornerRadius: 6))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -452,11 +537,26 @@ struct DaymarkView: View {
 
     private var taskHeader: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(selected == today ? "오늘 할 일" : DaymarkDate.label(selected, format: "M월 d일 EEEE"))
-                .font(.system(.title2, design: .serif, weight: .bold))
-                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 4) {
+                if !showingAll {
+                    Text(DaymarkDate.label(selected, format: "yyyy년"))
+                        .font(.subheadline).foregroundStyle(palette.soft)
+                }
+                Text(showingAll ? "전체 할 일" : DaymarkDate.label(selected, format: "M월 d일 EEEE"))
+                    .font(.largeTitle.weight(.bold))
+                    .accessibilityAddTraits(.isHeader)
+            }
             Spacer(minLength: 4)
+            if !showingAll { taskListMenu }
+        }
+    }
+
+    private var taskListMenu: some View {
             Menu {
+                Button("오늘") { selected = today }
+                Button("전날") { selected = DaymarkDate.offset(selected, by: -1) }
+                Button("다음 날") { selected = DaymarkDate.offset(selected, by: 1) }
+                Divider()
                 Button("밀린 할 일") { activeSheet = .overdue }
                 if store.taskLayoutAvailable && store.tasks.contains(where: { $0.date == selected }) {
                     Button("할 일 전체 옮기기") { activeSheet = .moveDay(selected) }
@@ -471,22 +571,6 @@ struct DaymarkView: View {
             .menuIndicator(.hidden).fixedSize()
             #endif
             .accessibilityLabel("목록 메뉴")
-            if store.plannerAvailable && quickCategory != nil {
-                Button { activeSheet = .routines } label: {
-                    ViewThatFits(in: .horizontal) {
-                        Label("고정 일정", systemImage: "calendar.badge.clock").fixedSize()
-                        Image(systemName: "calendar.badge.clock")
-                    }
-                    .font(.subheadline.weight(.medium))
-                    .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("고정 일정 관리")
-                .help("고정 일정 관리")
-            }
-        }
-        .padding(.top, 1)
     }
 
     private var routineRows: some View {
@@ -682,7 +766,7 @@ struct DaymarkView: View {
                             .strikethrough(task.isComplete)
                             .foregroundStyle(task.isComplete ? palette.soft : palette.ink)
                             .multilineTextAlignment(.leading)
-                        if task.date != nil && task.date != selected, let date = task.date {
+                    if let date = task.date, showingAll || date != selected {
                             Text(DaymarkDate.label(date, format: "M월 d일"))
                                 .font(.caption2)
                                 .foregroundStyle(palette.soft)
@@ -719,6 +803,7 @@ struct DaymarkView: View {
             }
         }
         .font(.body)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, -11)
         .padding(.trailing, -10)
         .overlay(alignment: .bottom) {
@@ -771,11 +856,10 @@ struct DaymarkView: View {
         }
         .font(.subheadline)
         .padding(.horizontal, 16)
-        .padding(.vertical, 9)
-        .frame(maxWidth: 620)
+        .padding(.vertical, 5)
         .frame(maxWidth: .infinity)
-        .overlay(alignment: .top) { Rectangle().fill(palette.rule).frame(height: 1) }
-        .background(palette.paper)
+        .background(palette.indexPage, in: RoundedRectangle(cornerRadius: 9))
+        .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(palette.rule) }
     }
 
     private var setup: some View {
@@ -888,7 +972,7 @@ private enum DeskSheet: Identifiable {
     case moveDay(Date)
     case overdue
     case routine(DaymarkRoutine)
-    case category, categories, calendar, routines, history, social
+    case category, categories, calendar, calendarPanel, routines, history, social
     #if os(iOS)
     case settings
     #endif
@@ -901,6 +985,7 @@ private enum DeskSheet: Identifiable {
         case .category: "category"
         case .categories: "categories"
         case .calendar: "calendar"
+        case .calendarPanel: "calendar-panel"
         case .routines: "routines"
         case .history: "history"
         case let .moveDay(date): "move-day-\(CloudDate.key(date))"

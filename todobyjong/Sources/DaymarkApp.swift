@@ -3,28 +3,55 @@ import SwiftUI
 @main
 struct DaymarkApp: App {
     @State private var store = ReminderStore(demo: ProcessInfo.processInfo.arguments.contains("--preview"))
+    @AppStorage("plannerAppearance") private var appearance = PlannerAppearance.dark
 
     var body: some Scene {
         #if os(macOS)
         WindowGroup(TodoIdentity.name) {
             DaymarkView(store: store)
+                .preferredColorScheme(appearance.scheme)
                 .frame(minWidth: 440, minHeight: 420)
         }
-        .defaultSize(width: 890, height: 680)
+        .defaultSize(width: 1050, height: 680)
 
         MenuBarExtra(TodoIdentity.name, systemImage: "checkmark.rectangle") {
             DaymarkView(store: store, compact: true)
+                .preferredColorScheme(appearance.scheme)
                 .frame(width: 396, height: 594)
         }
         .menuBarExtraStyle(.window)
 
         Settings {
             DeskSettings(store: store)
+                .preferredColorScheme(appearance.scheme)
         }
         #else
         WindowGroup {
             DaymarkView(store: store)
+                .preferredColorScheme(appearance.scheme)
         }
         #endif
+    }
+}
+
+enum PlannerAppearance: String, CaseIterable, Identifiable {
+    case dark, light, system
+
+    var id: Self { self }
+
+    var scheme: ColorScheme? {
+        switch self {
+        case .dark: .dark
+        case .light: .light
+        case .system: nil
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .dark: "어둡게"
+        case .light: "밝게"
+        case .system: "기기 설정"
+        }
     }
 }

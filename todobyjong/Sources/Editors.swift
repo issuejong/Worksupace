@@ -410,6 +410,7 @@ struct RoutineEditor: View {
 struct DeskSettings: View {
     let store: ReminderStore
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("plannerAppearance") private var appearance = PlannerAppearance.dark
     @State private var categoryEditor: CategorySelection?
     @State private var showImport = false
     @State private var address = ""
@@ -438,6 +439,9 @@ struct DeskSettings: View {
 
     private var settingsForm: some View {
         Form {
+            Picker("화면 테마", selection: $appearance) {
+                ForEach(PlannerAppearance.allCases) { Text($0.title).tag($0) }
+            }
             cloudSettings
             if store.cloudSite == nil {
                 Section("미리 알림 저장 계정") {
