@@ -75,11 +75,11 @@ function selectDay(date) {
 function placeCalendar() {
   const panel = element('calendar-panel');
   const destination = element(wideLayout.matches ? 'planner-side' : 'calendar-dialog-panel');
-  if (panel.parentElement === destination) return;
   const focused = panel.contains(document.activeElement);
   const inDialog = calendarDialog.open;
   const active = document.activeElement;
   if (wideLayout.matches && inDialog) calendarDialog.close();
+  if (panel.parentElement === destination) return;
   destination.append(panel);
   if (focused || inDialog) {
     if (wideLayout.matches) (focused ? active : panel.querySelector('[aria-pressed="true"]'))?.focus();
@@ -889,6 +889,8 @@ for (const button of document.querySelectorAll('[data-day-offset]')) {
 placeCalendar();
 wideLayout.addEventListener('change', placeCalendar);
 element('calendar-open').addEventListener('click', () => {
+  if (wideLayout.matches) return;
+  placeCalendar();
   calendarDialog.showModal();
   element('calendar-grid').querySelector('[aria-pressed="true"]')?.focus();
 });
