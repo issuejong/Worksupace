@@ -911,15 +911,17 @@ for (const button of historyDialog.querySelectorAll('[data-history-view]')) {
   button.addEventListener('click', () => renderHistory(button.dataset.historyView));
 }
 element('settings-open').addEventListener('click', () => settingsDialog.showModal());
-const themeSelect = element('theme-select');
+const themePicker = element('theme-picker');
 const savedTheme = localStorage.getItem('todobyjong-theme');
-themeSelect.value = ['light', 'system'].includes(savedTheme) ? savedTheme : 'dark';
-applyTheme(themeSelect.value);
-themeSelect.addEventListener('change', () => {
-  localStorage.setItem('todobyjong-theme', themeSelect.value);
-  applyTheme(themeSelect.value);
+const themePreference = () => themePicker.querySelector(':checked').value;
+if (['light', 'system'].includes(savedTheme)) themePicker.querySelector(`input[value="${savedTheme}"]`).checked = true;
+applyTheme(themePreference());
+themePicker.addEventListener('change', () => {
+  const preference = themePreference();
+  localStorage.setItem('todobyjong-theme', preference);
+  applyTheme(preference);
 });
-lightPreference.addEventListener('change', () => applyTheme(themeSelect.value));
+lightPreference.addEventListener('change', () => applyTheme(themePreference()));
 element('refresh').addEventListener('click', () => { settingsDialog.close(); void refresh(true); });
 element('retry-connection').addEventListener('click', connect);
 element('logout').addEventListener('click', async () => {
