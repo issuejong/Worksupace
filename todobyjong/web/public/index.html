@@ -240,7 +240,14 @@
     <div class="dialog-content">
       <h2 id="settings-heading">설정</h2>
       <p id="account-label" class="muted"></p>
-      <label>화면 테마 <select id="theme-select"><option value="dark">어둡게</option><option value="light">밝게</option><option value="system">기기 설정</option></select></label>
+      <fieldset class="theme-picker" id="theme-picker">
+        <legend>화면 테마</legend>
+        <div class="theme-options">
+          <label><input type="radio" name="theme" value="light"><span>라이트 모드</span></label>
+          <label><input type="radio" name="theme" value="dark" checked><span>다크 모드</span></label>
+          <label><input type="radio" name="theme" value="system"><span>기기 설정</span></label>
+        </div>
+      </fieldset>
       <button id="refresh" class="quiet">할 일 새로고침</button>
       <div class="dialog-actions"><button id="logout" class="quiet">로그아웃</button><span></span><button class="primary" data-close>닫기</button></div>
     </div>
