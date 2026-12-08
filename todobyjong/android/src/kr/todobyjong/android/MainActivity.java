@@ -379,29 +379,40 @@ public final class MainActivity extends Activity {
             List<Planner.Task> rows = new ArrayList<>();
             for (Planner.Task task : items) if (task.category.equals(category.id)) rows.add(task);
             if (!rows.isEmpty() || dayList) addCategoryLabel(category, dayList, rows);
-            boolean reorderable = dayList && planner.taskLayoutAvailable && rows.size() > 1;
-            List<LinearLayout> rowViews = new ArrayList<>();
-            View dropRoom = new View(this);
-            for (Planner.Task task : rows) {
-                String detail = task.notes;
-                if (task.date != null && !task.date.equals(selected)) {
-                    detail = DATE.format(task.date) + (detail.isEmpty() ? "" : " · " + detail);
-                }
-                LinearLayout row = itemRow(task.title, detail, task.done, checked -> mutate("todo_change", "complete_task",
-                    CloudClient.data("id", task.id, "is_complete", checked), null),
-                    () -> taskActions(task, reorderable ? rows : java.util.Collections.emptyList()));
-                if (dayList && (reorderable || planner.categories.size() > 1)) {
-                    rowViews.add(row);
-                    enableDrag(row.getChildAt(1), row, task);
-                    enableDrop(row, category, task, rowViews, dropRoom);
-                }
-            }
+            List<Planner.Task> remaining = new ArrayList<>();
+            List<Planner.Task> completed = new ArrayList<>();
+            for (Planner.Task task : rows) (task.done ? completed : remaining).add(task);
+
+            addTaskRows(category, remaining, dayList);
             if (dayList) {
-                list.addView(dropRoom, new LinearLayout.LayoutParams(-1, 0));
                 if (category.id.equals(inlineCategory)) addInlineEntry(category);
-                routineSection(category);
+                routineSection(category, false);
+            }
+            addTaskRows(category, completed, dayList);
+            if (dayList) routineSection(category, true);
+        }
+    }
+
+    private void addTaskRows(Planner.Category category, List<Planner.Task> rows, boolean dayList) {
+        boolean reorderable = dayList && planner.taskLayoutAvailable && rows.size() > 1;
+        boolean draggable = dayList && (reorderable || planner.categories.size() > 1);
+        List<LinearLayout> rowViews = new ArrayList<>();
+        View dropRoom = new View(this);
+        for (Planner.Task task : rows) {
+            String detail = task.notes;
+            if (task.date != null && !task.date.equals(selected)) {
+                detail = DATE.format(task.date) + (detail.isEmpty() ? "" : " · " + detail);
+            }
+            LinearLayout row = itemRow(task.title, detail, task.done, checked -> mutate("todo_change", "complete_task",
+                CloudClient.data("id", task.id, "is_complete", checked), null),
+                () -> taskActions(task, reorderable ? rows : java.util.Collections.emptyList()));
+            if (draggable) {
+                rowViews.add(row);
+                enableDrag(row.getChildAt(1), row, task);
+                enableDrop(row, category, task, rowViews, dropRoom);
             }
         }
+        if (!rowViews.isEmpty()) list.addView(dropRoom, new LinearLayout.LayoutParams(-1, 0));
     }
 
     private void enableDrag(View handle, View row, Object item) {
@@ -434,7 +445,7 @@ public final class MainActivity extends Activity {
             boolean crossCategory = drag != null && !drag.task.category.equals(category.id);
             if (drag != null) {
                 if (!selected.equals(drag.task.date) || drag.task == anchor) return false;
-                if (!crossCategory && (anchor == null || !planner.taskLayoutAvailable)) return false;
+                if (!crossCategory && (anchor == null || !planner.taskLayoutAvailable || drag.task.done != anchor.done)) return false;
             } else if (!(item instanceof Planner.Category) || item == category) return false;
 
             switch (event.getAction()) {
@@ -587,17 +598,12 @@ public final class MainActivity extends Activity {
         dialog.show();
     }
 
-    private void routineSection(Planner.Category category) {
-        List<Planner.Routine> selectedRoutines = new ArrayList<>();
+    private void routineSection(Planner.Category category, boolean completed) {
+        LocalDate date = selected;
         for (Planner.Routine routine : planner.routines) {
-            if (routine.category.equals(category.id) && (routine.matches(selected) || !planner.routineStatus(routine.id, selected).isEmpty())) {
-                selectedRoutines.add(routine);
-            }
-        }
-        if (selectedRoutines.isEmpty()) return;
-        for (Planner.Routine routine : selectedRoutines) {
-            LocalDate date = selected;
+            if (!routine.category.equals(category.id)) continue;
             String state = planner.routineStatus(routine.id, date);
+            if (state.equals("completed") != completed || (state.isEmpty() && !routine.matches(date))) continue;
             String detail = routine.time.isEmpty() ? routine.notes : routine.time.substring(0, 5) +
                     (routine.notes.isEmpty() ? "" : " · " + routine.notes);
             if (routine.manualAdd && state.isEmpty()) {

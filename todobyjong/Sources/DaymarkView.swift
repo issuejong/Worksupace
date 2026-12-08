@@ -699,13 +699,16 @@ struct DaymarkView: View {
         return VStack(alignment: .leading, spacing: 15) {
             ForEach(store.categories) { category in
                 let rows = tasks.filter { $0.categoryID == category.id }
+                let routines = routineEntries.filter { $0.routine.draft.categoryID == category.id }
                 if dayList ? showsCategory(category.id) : !rows.isEmpty {
                     VStack(alignment: .leading, spacing: 1) {
                         if dayList, store.categories.count > 1 {
                             categoryHeading(category, count: rows.count, canAdd: true)
                                 .dropDestination(for: String.self) { items, point in
                                     draggedTaskID = nil
-                                    return drop(items, category: category, anchor: rows.first, before: point.y < 22)
+                                    let source = dateTasks.first { "task:\($0.id)" == items.first }
+                                    let anchor = rows.first { $0.isComplete == source?.isComplete }
+                                    return drop(items, category: category, anchor: anchor, before: point.y < 22)
                                 } isTargeted: { highlight(category.id, $0) }
                                 .background(dropTargetID == category.id ? palette.field : .clear,
                                             in: RoundedRectangle(cornerRadius: 7))
@@ -715,23 +718,31 @@ struct DaymarkView: View {
                                 .padding(.bottom, 3)
                         }
                         if !collapsedCategories.contains(category.id) {
-                            ForEach(dayList && store.taskLayoutAvailable ? rows : rows.filter { !$0.isComplete } + rows.filter(\.isComplete)) { task in
-                                if dayList && (store.taskLayoutAvailable && rows.count > 1 || store.categories.count > 1) {
-                                    reorderableTaskRow(task, category: category, rows: rows)
-                                } else {
-                                    taskRow(task, category: category)
-                                }
-                            }
-                            if let target = dropTargetID, let dragged = draggedTaskID,
-                               rows.contains(where: { $0.id == target }), !rows.contains(where: { $0.id == dragged }) {
-                                Color.clear.frame(height: taskRowHeights[dragged] ?? 44).accessibilityHidden(true)
-                            }
+                            taskRows(rows.filter { !$0.isComplete }, category: category, dayList: dayList)
                             if dayList && inlineCategoryID == category.id { inlineEntry(category) }
-                            ForEach(routineEntries.filter { $0.routine.draft.categoryID == category.id }) { routineRow($0) }
+                            ForEach(routines.filter { $0.status != .completed }) { routineRow($0) }
+                            taskRows(rows.filter(\.isComplete), category: category, dayList: dayList)
+                            ForEach(routines.filter { $0.status == .completed }) { routineRow($0) }
                         }
                     }
                 }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func taskRows(_ rows: [DaymarkTask], category: DaymarkCategory, dayList: Bool) -> some View {
+        ForEach(rows) { task in
+            if dayList && (store.taskLayoutAvailable && rows.count > 1 || store.categories.count > 1) {
+                reorderableTaskRow(task, category: category, rows: rows)
+            } else {
+                taskRow(task, category: category)
+            }
+        }
+        if let target = dropTargetID, let dragged = draggedTaskID,
+           rows.contains(where: { $0.id == target }),
+           dateTasks.contains(where: { $0.id == dragged && $0.categoryID != category.id }) {
+            Color.clear.frame(height: taskRowHeights[dragged] ?? 44).accessibilityHidden(true)
         }
     }
 
@@ -881,7 +892,8 @@ struct DaymarkView: View {
             Task { await store.moveTaskCategory(source, to: category, anchor: anchor, before: before) }
             return true
         }
-        guard store.taskLayoutAvailable, let anchor, anchor.id != source.id else { return false }
+        guard store.taskLayoutAvailable, let anchor, anchor.id != source.id,
+              anchor.isComplete == source.isComplete else { return false }
         clearInlineEntry()
         Task { await store.reorderTask(source, relativeTo: anchor, before: before) }
         return true
@@ -939,7 +951,11 @@ struct DaymarkView: View {
             let movedUp = items.first.flatMap { payload in rows.firstIndex { "task:\($0.id)" == payload } }
                 .map { $0 > index }
             return drop(items, category: category, anchor: task, before: movedUp ?? true)
-        } isTargeted: { highlight(task.id, $0) }
+        } isTargeted: { targeted in
+            let dragged = dateTasks.first { $0.id == draggedTaskID }
+            let sameCategory = dragged?.categoryID == category.id
+            highlight(task.id, targeted && (!sameCategory || dragged?.isComplete == task.isComplete))
+        }
     }
 
     private var rowDivider: some View { Rectangle().fill(palette.rule).frame(height: 1) }

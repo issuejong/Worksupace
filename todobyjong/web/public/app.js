@@ -248,7 +248,8 @@ function enableRowReorder(row, label, task, peers, color) {
     if (!group) return undefined;
     const crossCategory = group.dataset.taskCategory !== task.category_id;
     const list = group.querySelector('.scheduled-tasks');
-    const rows = [...(list?.children ?? [])];
+    const rows = [...(list?.querySelectorAll('[data-task-id]') ?? [])]
+      .filter((peer) => peer.dataset.done === row.dataset.done);
     const anchor = rows.find((peer) => {
       const rect = peer.getBoundingClientRect();
       return y >= rect.top && y < rect.bottom;
@@ -615,21 +616,18 @@ function section(tasks, context, title, routines = []) {
     } else heading.append(dot(category.color), category.title);
     if (!heading.parentElement) group.append(heading);
     if (context !== 'selected' || !collapsedCategories.has(category.id)) {
-      if (grouped.length || context === 'selected') {
-        const list = node('ul', context === 'selected' ? 'task-list scheduled-tasks' : 'task-list');
-        list.append(...grouped.map((task) => taskRow(task, context, grouped, category)));
-        group.append(list);
+      const list = node('ul', context === 'selected' ? 'task-list scheduled-tasks' : 'task-list');
+      const entries = context === 'selected'
+        ? routines.filter(({ routine }) => routine.category_id === category.id)
+        : [];
+      for (const complete of [false, true]) {
+        const peers = grouped.filter((task) => task.is_complete === complete);
+        list.append(...peers.map((task) => taskRow(task, context, peers, category)));
+        list.append(...entries.filter(({ status }) => (status === 'completed') === complete).map(routineRow));
       }
+      group.append(list);
       if (context === 'selected' && inlineDraft?.category === category.id && inlineDraft.day === dateKey(selected)) {
         group.append(inlineEntry(category, inlineDraft));
-      }
-    }
-    if (context === 'selected' && !collapsedCategories.has(category.id)) {
-      const entries = routines.filter(({ routine }) => routine.category_id === category.id);
-      if (entries.length) {
-        const routineList = node('ul', 'task-list category-routines');
-        routineList.append(...entries.map(routineRow));
-        group.append(routineList);
       }
     }
     panel.append(group);
