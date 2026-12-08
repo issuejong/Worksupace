@@ -369,7 +369,7 @@ public final class MainActivity extends Activity {
         for (Planner.Category category : planner.categories) {
             List<Planner.Task> rows = new ArrayList<>();
             for (Planner.Task task : items) if (task.category.equals(category.id)) rows.add(task);
-            if (!rows.isEmpty() || dayList) addCategoryLabel(category, dayList);
+            if (!rows.isEmpty() || dayList) addCategoryLabel(category, dayList, rows);
             boolean reorderable = dayList && planner.taskLayoutAvailable && rows.size() > 1;
             List<LinearLayout> rowViews = new ArrayList<>();
             View dropRoom = new View(this);
@@ -496,36 +496,70 @@ public final class MainActivity extends Activity {
         if (planner == null || busy) return;
         LocalDate source = selected;
         List<Planner.Task> tasks = planner.tasksFor(source, 0);
-        boolean canMove = planner.taskLayoutAvailable && !tasks.isEmpty();
-        String[] labels = canMove ? new String[]{"밀린 할 일", "할 일 전체 옮기기"} : new String[]{"밀린 할 일"};
+        List<Planner.Task> remaining = new ArrayList<>();
+        for (Planner.Task task : tasks) if (!task.done) remaining.add(task);
+        List<String> labels = new ArrayList<>();
+        List<Runnable> actions = new ArrayList<>();
+        if (!remaining.isEmpty()) {
+            labels.add("미완료 할 일 내일 하기");
+            actions.add(() -> {
+                LocalDate tomorrow = LocalDate.now().plusDays(1);
+                if (source.equals(tomorrow)) chooseListDate("move", source, remaining);
+                else applyListAction("move", source, tomorrow, remaining, null);
+            });
+            labels.add("미완료 할 일 다른 날 하기");
+            actions.add(() -> chooseListDate("move", source, remaining));
+        }
+        if (!tasks.isEmpty()) {
+            labels.add("할 일 선택");
+            actions.add(() -> selectListTasks(source, tasks));
+            labels.add("모든 할 일 복사");
+            actions.add(() -> chooseListDate("copy", source, tasks));
+            labels.add("모든 할 일 삭제");
+            actions.add(() -> confirmListDeletion(source, tasks));
+        }
+        labels.add("밀린 할 일");
+        actions.add(this::showOverdueTasks);
         new AlertDialog.Builder(this).setTitle("목록 메뉴")
-                .setItems(labels, (dialog, item) -> {
-                    if (item == 0) showOverdueTasks();
-                    else pickDate(source.plusDays(1), target -> {
-                        if (source.equals(target)) return;
-                        confirmDayMove(source, target, tasks);
-                    });
-                }).setNegativeButton("닫기", null).show();
+                .setItems(labels.toArray(new String[0]), (dialog, item) -> actions.get(item).run())
+                .setNegativeButton("닫기", null).show();
     }
 
-    private void confirmDayMove(LocalDate source, LocalDate target, List<Planner.Task> tasks) {
-        CheckBox includeCompleted = new CheckBox(this);
-        includeCompleted.setText("완료한 할 일도 옮기기");
-        LinearLayout content = dialogForm();
-        add(content, includeCompleted, 0);
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(DATE.format(target) + "로 옮기기")
-                .setView(content).setNegativeButton("취소", null).setPositiveButton("옮기기", (ignored, which) ->
-                    mutate("todo_task_layout_change", "move_day", CloudClient.data(
-                            "source_day", source.toString(), "target_day", target.toString(),
-                            "include_completed", includeCompleted.isChecked()), null)).show();
-        int remaining = (int) tasks.stream().filter(task -> !task.done).count();
-        Button confirm = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-        Consumer<Integer> count = value -> {
-            confirm.setText(value + "개 옮기기");
-            confirm.setEnabled(value > 0);
-        };
-        count.accept(remaining);
-        includeCompleted.setOnCheckedChangeListener((view, checked) -> count.accept(checked ? tasks.size() : remaining));
+    private void selectListTasks(LocalDate source, List<Planner.Task> tasks) {
+        String[] names = tasks.stream().map(task -> task.title).toArray(String[]::new);
+        boolean[] included = new boolean[tasks.size()];
+        new AlertDialog.Builder(this).setTitle("할 일 선택")
+                .setMultiChoiceItems(names, included, (ignored, index, checked) -> included[index] = checked)
+                .setNegativeButton("취소", null).setPositiveButton("확인", (ignored, choice) -> {
+                    List<Planner.Task> chosen = new ArrayList<>();
+                    for (int i = 0; i < tasks.size(); i++) if (included[i]) chosen.add(tasks.get(i));
+                    if (chosen.isEmpty()) return;
+                    new AlertDialog.Builder(this).setTitle("선택한 할 일 " + chosen.size() + "개")
+                            .setItems(new String[]{"옮기기", "복사", "삭제"}, (dialog, action) -> {
+                                if (action == 2) confirmListDeletion(source, chosen);
+                                else chooseListDate(action == 0 ? "move" : "copy", source, chosen);
+                            }).setNegativeButton("취소", null).show();
+                }).show();
+    }
+
+    private void chooseListDate(String action, LocalDate source, List<Planner.Task> tasks) {
+        pickDate(source.plusDays(1), target -> {
+            if (source.equals(target)) showStatus("다른 날짜를 선택해 주세요.", true);
+            else applyListAction(action, source, target, tasks, null);
+        });
+    }
+
+    private void confirmListDeletion(LocalDate source, List<Planner.Task> tasks) {
+        new AlertDialog.Builder(this).setTitle("할 일 " + tasks.size() + "개를 삭제할까요?")
+                .setNegativeButton("취소", null).setPositiveButton("삭제", (ignored, choice) ->
+                    applyListAction("delete", source, null, tasks, null)).show();
+    }
+
+    private void applyListAction(String kind, LocalDate source, LocalDate target, List<Planner.Task> tasks, Planner.Category category) {
+        org.json.JSONArray ids = new org.json.JSONArray();
+        for (Planner.Task task : tasks) ids.put(task.id);
+        mutate("todo_list_action", kind, CloudClient.data("source_day", source.toString(), "ids", ids,
+                "target_day", target == null ? null : target.toString(), "category_id", category == null ? null : category.id), null);
     }
 
     private void showOverdueTasks() {
@@ -634,7 +668,7 @@ public final class MainActivity extends Activity {
         return row;
     }
 
-    private void addCategoryLabel(Planner.Category category, boolean canAdd) {
+    private void addCategoryLabel(Planner.Category category, boolean canAdd, List<Planner.Task> tasks) {
         LinearLayout heading = row();
         View dot = new View(this);
         dot.setBackground(shape(categoryColor(category.color), dp(10)));
@@ -644,6 +678,20 @@ public final class MainActivity extends Activity {
         params.leftMargin = dp(8);
         heading.addView(text, params);
         if (canAdd) {
+            if (tasks.size() > 1 && planner.taskLayoutAvailable) {
+                Button sort = button("정렬", false);
+                sort.setContentDescription(category.title + " 정렬");
+                sort.setOnClickListener(view -> new AlertDialog.Builder(this).setTitle("카테고리 정렬")
+                    .setItems(new String[]{"이름순", "미완료 우선"}, (dialog, choice) -> {
+                        List<Planner.Task> ordered = new ArrayList<>(tasks);
+                        if (choice == 0) {
+                            java.text.Collator collator = java.text.Collator.getInstance(Locale.KOREAN);
+                            ordered.sort((a, b) -> collator.compare(a.title, b.title));
+                        } else ordered.sort((a, b) -> Boolean.compare(a.done, b.done));
+                        applyListAction("sort", selected, null, ordered, category);
+                    }).show());
+                heading.addView(sort);
+            }
             Button plus = button("+", false);
             plus.setContentDescription(category.title + "에 할 일 추가");
             plus.setOnClickListener(view -> {
@@ -903,11 +951,56 @@ public final class MainActivity extends Activity {
         EditText title = field("카테고리 이름", InputType.TYPE_CLASS_TEXT);
         if (category != null) title.setText(category.title);
         form.addView(title);
-        Spinner colors = picker(form, "색상", COLOR_NAMES, category == null ? 0 : index(COLOR_KEYS, category.color));
+        int[] colorChoice = {category == null ? 0 : index(COLOR_KEYS, category.color)};
+        addHeading(form, "색상 선택");
+        LinearLayout swatches = row();
+        List<Button> options = new ArrayList<>();
+        for (int i = 0; i < COLOR_KEYS.length; i++) {
+            final int position = i;
+            Button swatch = button(i == colorChoice[0] ? "✓" : "", false);
+            swatch.setContentDescription(COLOR_NAMES[i]);
+            swatch.setSelected(i == colorChoice[0]);
+            int fill = categoryColor(COLOR_KEYS[i]);
+            double lightness = .2126 * android.graphics.Color.red(fill) + .7152 * android.graphics.Color.green(fill)
+                    + .0722 * android.graphics.Color.blue(fill);
+            swatch.setTextColor(lightness > 155 ? android.graphics.Color.BLACK : android.graphics.Color.WHITE);
+            swatch.setBackground(shape(fill, dp(22)));
+            swatch.setPadding(0, 0, 0, 0);
+            swatch.setMinWidth(0);
+            swatch.setMinimumWidth(0);
+            swatch.setOnClickListener(view -> {
+                colorChoice[0] = position;
+                for (Button option : options) {
+                    boolean active = option == swatch;
+                    option.setSelected(active);
+                    option.setText(active ? "✓" : "");
+                }
+            });
+            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(0, dp(44), 1);
+            size.setMargins(dp(3), 0, dp(3), 0);
+            swatches.addView(swatch, size);
+            options.add(swatch);
+        }
+        add(form, swatches, 8);
         String id = category == null ? UUID.randomUUID().toString() : category.id;
         AlertDialog dialog = new AlertDialog.Builder(this).setTitle(category == null ? "새 카테고리" : "카테고리 편집")
             .setView(scrollDialog(form)).setPositiveButton("저장", null).setNegativeButton("취소", null).create();
         dialog.show();
+        if (category != null && planner.categories.size() > 1) {
+            int current = planner.categories.indexOf(category);
+            LinearLayout position = row();
+            for (int offset : new int[]{-1, 1}) {
+                int next = current + offset;
+                Button reorder = button(offset < 0 ? "위로" : "아래로", false);
+                reorder.setEnabled(next >= 0 && next < planner.categories.size());
+                reorder.setOnClickListener(view -> {
+                    reorderCategory(category, planner.categories.get(next), offset < 0);
+                    dialog.dismiss();
+                });
+                position.addView(reorder);
+            }
+            add(form, position, 12);
+        }
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
             String name = title.getText().toString().trim();
             if (name.isEmpty() || name.codePointCount(0, name.length()) > 80) {
@@ -915,7 +1008,7 @@ public final class MainActivity extends Activity {
                 return;
             }
             mutate("todo_change", category == null ? "add_category" : "edit_category",
-                    CloudClient.data("id", id, "title", name, "color", COLOR_KEYS[colors.getSelectedItemPosition()]), dialog);
+                    CloudClient.data("id", id, "title", name, "color", COLOR_KEYS[colorChoice[0]]), dialog);
         });
     }
 
