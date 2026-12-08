@@ -54,9 +54,14 @@ struct DaymarkView: View {
     @FocusState private var inlineFocused: Bool
     @State private var categoryFilter: String?
     @State private var collapsedCategories: Set<String> = []
+    @AppStorage("plannerAppearance") private var appearance = PlannerAppearance.dark
+    @State private var sortingCategoryID: String?
     @AppStorage("plannerCalendarDisplay") private var calendarDisplay = CalendarDisplay.month
     @State private var activeSheet: DeskSheet?
     @State private var taskToDelete: DaymarkTask?
+
+    private let rowControlSize: CGFloat = 44
+    private let rowColumnSpacing: CGFloat = 6
 
     private var palette: DeskPalette { DeskPalette(scheme: scheme) }
     private var dateTasks: [DaymarkTask] {
@@ -208,6 +213,7 @@ struct DaymarkView: View {
                 #endif
                 .accessibilityLabel("주 메뉴")
             } else {
+                themeButton
                 Button(action: showSettings) {
                     Image(systemName: "gearshape")
                         .frame(width: 44, height: 44).contentShape(Rectangle())
@@ -541,7 +547,7 @@ struct DaymarkView: View {
     }
 
     private var taskHeader: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
+        HStack(alignment: .center, spacing: 6) {
             VStack(alignment: .leading, spacing: 4) {
                 if !showingAll {
                     Text(DaymarkDate.label(selected, format: "yyyy년"))
@@ -552,8 +558,22 @@ struct DaymarkView: View {
                     .accessibilityAddTraits(.isHeader)
             }
             Spacer(minLength: 4)
+            themeButton
             if !showingAll { taskListMenu }
         }
+    }
+
+    private var themeButton: some View {
+        let dark = scheme == .dark
+        let label = dark ? "라이트 모드로 전환" : "다크 모드로 전환"
+        return Button { appearance = dark ? .light : .dark } label: {
+            Image(systemName: dark ? "sun.max" : "moon")
+                .frame(width: rowControlSize, height: rowControlSize)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .help(label)
     }
 
     private var taskListMenu: some View {
@@ -572,17 +592,17 @@ struct DaymarkView: View {
         let suggestion = plan.manualAdd && occurrence.status == nil
         let completed = occurrence.status == .completed
         let skipped = occurrence.status == .skipped
-        return HStack(spacing: 8) {
+        return HStack(spacing: rowColumnSpacing) {
             if suggestion {
                 RoundedRectangle(cornerRadius: 5).fill(palette.rule).frame(width: 18, height: 18)
-                    .frame(width: 44, height: 44).accessibilityHidden(true)
+                    .frame(width: rowControlSize, height: rowControlSize).accessibilityHidden(true)
             } else {
                 Button {
                     Task { await store.setRoutineStatus(completed ? (plan.manualAdd ? .added : nil) : .completed, occurrence: occurrence) }
                 } label: {
                     Image(systemName: completed ? "checkmark.circle.fill" : "circle")
                         .foregroundStyle(category.map { palette.category($0.color) } ?? palette.tint)
-                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                        .frame(width: rowControlSize, height: rowControlSize).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .disabled(skipped || store.isSaving)
@@ -603,7 +623,7 @@ struct DaymarkView: View {
                 Button {
                     Task { await store.setRoutineStatus(.added, occurrence: occurrence) }
                 } label: {
-                    Image(systemName: "plus").frame(width: 44, height: 44).contentShape(Rectangle())
+                    Image(systemName: "plus").frame(width: rowControlSize, height: rowControlSize).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .disabled(store.isSaving)
@@ -614,7 +634,7 @@ struct DaymarkView: View {
                         Task { await store.setRoutineStatus(skipped || plan.manualAdd ? nil : .skipped, occurrence: occurrence) }
                     }
                 } label: {
-                    Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
+                    Image(systemName: "ellipsis").frame(width: rowControlSize, height: rowControlSize).contentShape(Rectangle())
                 }
                 .menuStyle(.borderlessButton)
                 #if os(macOS)
@@ -625,7 +645,7 @@ struct DaymarkView: View {
             }
         }
         .foregroundStyle(suggestion ? palette.soft : palette.ink)
-        .overlay(alignment: .bottom) { Rectangle().fill(palette.rule).frame(height: 1) }
+        .overlay(alignment: .bottom) { rowDivider }
     }
 
     @ViewBuilder
@@ -722,17 +742,23 @@ struct DaymarkView: View {
                 } preview: { dragPreview(category.title, color: category.color) }
             } else { heading }
             if canAdd, store.taskLayoutAvailable, count > 1 {
-                Menu {
-                    Button("이름순") { sortTasks(in: category, byName: true) }
-                    Button("미완료 우선") { sortTasks(in: category, byName: false) }
-                } label: {
-                    Image(systemName: "arrow.up.arrow.down").frame(width: 38, height: 44)
+                Button { sortingCategoryID = category.id } label: {
+                    Image(systemName: "arrow.up.arrow.down")
+                        .frame(width: rowControlSize, height: rowControlSize)
+                        .contentShape(Rectangle())
                 }
-                .menuStyle(.borderlessButton)
-                #if os(macOS)
-                .menuIndicator(.hidden)
-                #endif
+                .buttonStyle(.plain)
                 .accessibilityLabel("\(category.title) 정렬")
+                .popover(isPresented: Binding(
+                    get: { sortingCategoryID == category.id },
+                    set: { if !$0 && sortingCategoryID == category.id { sortingCategoryID = nil } }
+                )) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Button("이름순") { sortingCategoryID = nil; sortTasks(in: category, byName: true) }
+                        Button("미완료 우선") { sortingCategoryID = nil; sortTasks(in: category, byName: false) }
+                    }
+                    .padding(14)
+                }
             }
             if canAdd {
                 Button {
@@ -797,7 +823,7 @@ struct DaymarkView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("입력 닫기")
         }
-        .padding(.leading, 34)
+        .padding(.leading, rowControlSize + rowColumnSpacing)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("planner")) } action: { inlineFrame = $0 }
         .accessibilityElement(children: .contain)
     }
@@ -896,15 +922,17 @@ struct DaymarkView: View {
         } isTargeted: { highlight(task.id, $0) }
     }
 
+    private var rowDivider: some View { Rectangle().fill(palette.rule).frame(height: 1) }
+
     private func taskRow(_ task: DaymarkTask, category: DaymarkCategory, peers: [DaymarkTask] = [], draggable: Bool = false) -> some View {
-        HStack(spacing: 3) {
+        HStack(spacing: rowColumnSpacing) {
             Button {
                 Task { await store.setComplete(!task.isComplete, task: task) }
             } label: {
                 Image(systemName: task.isComplete ? "checkmark.circle.fill" : "circle")
                     .font(.body.weight(.medium))
                     .foregroundStyle(palette.category(category.color))
-                    .frame(width: 44, height: 44)
+                    .frame(width: rowControlSize, height: rowControlSize)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -922,11 +950,7 @@ struct DaymarkView: View {
         }
         .font(.body)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.leading, -11)
-        .padding(.trailing, -10)
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(palette.rule).frame(height: 1).padding(.leading, 11).padding(.trailing, 10)
-        }
+        .overlay(alignment: .bottom) { rowDivider }
     }
 
     private func taskTitleButton(_ task: DaymarkTask, peers: [DaymarkTask]) -> some View {
