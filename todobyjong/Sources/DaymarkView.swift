@@ -329,7 +329,6 @@ struct DaymarkView: View {
                     } else if store.categories.isEmpty {
                         emptyTasks
                     } else {
-                        if !dateRoutines.isEmpty { routineRows }
                         taskGroups(dateTasks, dayList: true)
                     }
                     if !unscheduledTasks.isEmpty { extraSection("날짜 미정", tasks: unscheduledTasks) }
@@ -579,53 +578,66 @@ struct DaymarkView: View {
             .accessibilityLabel("목록 메뉴")
     }
 
-    private var routineRows: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text("고정 일정").font(.subheadline.weight(.semibold)).accessibilityAddTraits(.isHeader)
-            ForEach(dateRoutines) { occurrence in
-                let plan = occurrence.routine.draft
-                let category = store.categories.first { $0.id == plan.categoryID }
-                let completed = occurrence.status == .completed
-                let skipped = occurrence.status == .skipped
-                HStack(spacing: 8) {
-                    Button {
-                        Task { await store.setRoutineStatus(completed ? nil : .completed, occurrence: occurrence) }
-                    } label: {
-                        Image(systemName: completed ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(category.map { palette.category($0.color) } ?? palette.tint)
-                            .frame(width: 44, height: 44).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(skipped || store.isSaving)
-                    .accessibilityLabel(completed ? "\(plan.title) 완료 취소" : "\(plan.title) 완료")
-                    Button { activeSheet = .routine(occurrence.routine) } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(plan.title).strikethrough(completed || skipped)
-                            Text([plan.time, category?.title, skipped ? "건너뜀" : nil].compactMap { $0 }.joined(separator: " · "))
-                                .font(.caption).foregroundStyle(palette.soft)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    if occurrence.routine.occurs(on: occurrence.date) || skipped {
-                        Menu {
-                            Button(skipped ? "이날 다시 표시" : "이날 건너뛰기") {
-                                Task { await store.setRoutineStatus(skipped ? nil : .skipped, occurrence: occurrence) }
-                            }
-                        } label: {
-                            Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
-                        }
-                        .menuStyle(.borderlessButton)
-                        #if os(macOS)
-                        .menuIndicator(.hidden).fixedSize()
-                        #endif
-                        .disabled(store.isSaving)
-                        .accessibilityLabel("\(plan.title) 일정 옵션")
+    private func routineRow(_ occurrence: RoutineOccurrence) -> some View {
+        let plan = occurrence.routine.draft
+        let category = store.categories.first { $0.id == plan.categoryID }
+        let suggestion = plan.manualAdd && occurrence.status == nil
+        let completed = occurrence.status == .completed
+        let skipped = occurrence.status == .skipped
+        return HStack(spacing: 8) {
+            if suggestion {
+                RoundedRectangle(cornerRadius: 5).fill(palette.rule).frame(width: 18, height: 18)
+                    .frame(width: 44, height: 44).accessibilityHidden(true)
+            } else {
+                Button {
+                    Task { await store.setRoutineStatus(completed ? (plan.manualAdd ? .added : nil) : .completed, occurrence: occurrence) }
+                } label: {
+                    Image(systemName: completed ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(category.map { palette.category($0.color) } ?? palette.tint)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(skipped || store.isSaving)
+                .accessibilityLabel(completed ? "\(plan.title) 완료 취소" : "\(plan.title) 완료")
+            }
+            Button { activeSheet = .routine(occurrence.routine) } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(suggestion ? [plan.title, plan.time].compactMap { $0 }.joined(separator: " ") : plan.title)
+                        .strikethrough(completed || skipped)
+                    if !suggestion, let detail = skipped ? "건너뜀" : plan.time {
+                        Text(detail).font(.caption).foregroundStyle(palette.soft)
                     }
                 }
-                .overlay(alignment: .bottom) { Rectangle().fill(palette.rule).frame(height: 1) }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if suggestion {
+                Button {
+                    Task { await store.setRoutineStatus(.added, occurrence: occurrence) }
+                } label: {
+                    Image(systemName: "plus").frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(store.isSaving)
+                .accessibilityLabel("\(plan.title) 추가")
+            } else if occurrence.routine.occurs(on: occurrence.date) || skipped {
+                Menu {
+                    Button(skipped ? "이날 다시 표시" : plan.manualAdd ? "추가 취소" : "이날 건너뛰기") {
+                        Task { await store.setRoutineStatus(skipped || plan.manualAdd ? nil : .skipped, occurrence: occurrence) }
+                    }
+                } label: {
+                    Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .menuStyle(.borderlessButton)
+                #if os(macOS)
+                .menuIndicator(.hidden).fixedSize()
+                #endif
+                .disabled(store.isSaving)
+                .accessibilityLabel("\(plan.title) 일정 옵션")
             }
         }
+        .foregroundStyle(suggestion ? palette.soft : palette.ink)
+        .overlay(alignment: .bottom) { Rectangle().fill(palette.rule).frame(height: 1) }
     }
 
     @ViewBuilder
@@ -655,7 +667,8 @@ struct DaymarkView: View {
     }
 
     private func taskGroups(_ tasks: [DaymarkTask], dayList: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 15) {
+        let routineEntries = dayList ? store.routineOccurrences(on: selected, includingSuggestions: true) : []
+        return VStack(alignment: .leading, spacing: 15) {
             ForEach(store.categories) { category in
                 let rows = tasks.filter { $0.categoryID == category.id }
                 if dayList ? showsCategory(category.id) : !rows.isEmpty {
@@ -664,7 +677,7 @@ struct DaymarkView: View {
                             categoryHeading(category, count: rows.count, canAdd: true)
                                 .dropDestination(for: String.self) { items, point in
                                     draggedTaskID = nil
-                                    return drop(items, category: category, before: point.y < 22)
+                                    return drop(items, category: category, anchor: rows.first, before: point.y < 22)
                                 } isTargeted: { highlight(category.id, $0) }
                                 .background(dropTargetID == category.id ? palette.field : .clear,
                                             in: RoundedRectangle(cornerRadius: 7))
@@ -681,7 +694,12 @@ struct DaymarkView: View {
                                     taskRow(task, category: category)
                                 }
                             }
+                            if let target = dropTargetID, let dragged = draggedTaskID,
+                               rows.contains(where: { $0.id == target }), !rows.contains(where: { $0.id == dragged }) {
+                                Color.clear.frame(height: taskRowHeights[dragged] ?? 44).accessibilityHidden(true)
+                            }
                             if dayList && inlineCategoryID == category.id { inlineEntry(category) }
+                            ForEach(routineEntries.filter { $0.routine.draft.categoryID == category.id }) { routineRow($0) }
                         }
                     }
                 }
@@ -805,7 +823,7 @@ struct DaymarkView: View {
         guard let source = dateTasks.first(where: { "task:\($0.id)" == payload }) else { return false }
         if source.categoryID != category.id {
             clearInlineEntry()
-            Task { await store.moveTaskCategory(source, to: category) }
+            Task { await store.moveTaskCategory(source, to: category, anchor: anchor, before: before) }
             return true
         }
         guard store.taskLayoutAvailable, let anchor, anchor.id != source.id else { return false }
@@ -837,6 +855,10 @@ struct DaymarkView: View {
             if source < index, index <= destination { shift = -step }
             if destination <= index, index < source { shift = step }
         }
+        let crossCategory = source == nil && draggedTaskID != nil && destination != nil
+        if crossCategory, let destination, index >= destination, let draggedTaskID {
+            shift = (taskRowHeights[draggedTaskID] ?? 44) + 1
+        }
         let leavesSlot = source == index && destination != nil && destination != source
         return ZStack(alignment: .topLeading) {
             taskRow(task, category: category, peers: store.taskLayoutAvailable ? rows : [], draggable: true)
@@ -857,11 +879,11 @@ struct DaymarkView: View {
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: shift)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { taskRowHeights[task.id] = $0 }
         .contentShape(Rectangle())
-        .dropDestination(for: String.self) { items, point in
+        .dropDestination(for: String.self) { items, _ in
             draggedTaskID = nil
             let movedUp = items.first.flatMap { payload in rows.firstIndex { "task:\($0.id)" == payload } }
                 .map { $0 > index }
-            return drop(items, category: category, anchor: task, before: movedUp ?? (point.y < 22))
+            return drop(items, category: category, anchor: task, before: movedUp ?? true)
         } isTargeted: { highlight(task.id, $0) }
     }
 

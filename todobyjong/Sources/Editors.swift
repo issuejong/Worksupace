@@ -355,6 +355,10 @@ struct RoutineEditor: View {
                     }
                     TextField("메모", text: $draft.notes, axis: .vertical).lineLimit(1...3)
                 }
+                Picker("목록에 추가", selection: $draft.manualAdd) {
+                    Text("자동 추가").tag(false)
+                    Text("직접 추가 (+)").tag(true)
+                }
                 Section("반복") {
                     Picker("주기", selection: $draft.frequency) {
                         ForEach(RoutineFrequency.allCases) { Text($0.title).tag($0) }
