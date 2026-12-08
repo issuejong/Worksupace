@@ -42,6 +42,7 @@ let actionTask;
 let editingCategory;
 let editingRoutine;
 let deletingItem;
+let sortingCategory;
 let pendingWrite = false;
 let loadVersion = 0;
 let renderedDay = '';
@@ -179,6 +180,8 @@ function renderCategories() {
     filter.append(node('span', 'category-count', category.id ? counts.get(category.id) ?? 0 : items.length + visibleRoutines.length));
     row.append(filter);
     if (category.id) {
+      row.dataset.categoryOrder = category.id;
+      if (canReorderCategories()) enableCategoryReorder(row, filter, category, '[data-category-order]');
       const edit = control('icon-button category-edit', '⋯', () => openCategory(category));
       edit.dataset.focus = `edit-category-${category.id}`;
       edit.setAttribute('aria-label', `${category.title} 카테고리 편집`);
@@ -192,6 +195,36 @@ function renderCategories() {
 function dropPosition(element, y) {
   const rect = element.getBoundingClientRect();
   return y < rect.top + rect.height / 2 ? 'before' : 'after';
+}
+
+function canReorderCategories() {
+  return Array.isArray(snapshot.routines) && snapshot.categories.length > 1;
+}
+
+function enableCategoryReorder(source, handle, category, selector) {
+  const group = handle.closest(selector) ?? source;
+  const reorder = (anchor, placement) => {
+    const ids = snapshot.categories.map(({ id }) => id).filter((id) => id !== category.id);
+    const index = ids.indexOf(anchor);
+    if (index < 0) return;
+    ids.splice(index + (placement === 'after' ? 1 : 0), 0, category.id);
+    if (ids.every((id, i) => id === snapshot.categories[i].id)) return;
+    return write('reorder_categories', { ids }, element('workspace-status'), handle, true);
+  };
+  handle.setAttribute('aria-keyshortcuts', 'Alt+ArrowUp Alt+ArrowDown');
+  handle.addEventListener('keydown', (event) => {
+    if (!event.altKey || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    const position = snapshot.categories.findIndex(({ id }) => id === category.id);
+    const up = event.key === 'ArrowUp';
+    const neighbor = snapshot.categories[position + (up ? -1 : 1)];
+    if (neighbor) void reorder(neighbor.id, up ? 'before' : 'after');
+  });
+  enableDrag(source, handle, category.title, category.color, (hit, y) => {
+    const target = hit?.closest(selector);
+    if (!target || target === group || target.parentElement !== group.parentElement) return undefined;
+    return { element: target, placement: dropPosition(target, y) };
+  }, ({ element: anchor, placement }) => reorder(anchor.dataset.categoryOrder ?? anchor.dataset.taskCategory, placement));
 }
 
 function enableRowReorder(row, label, task, peers, color) {
@@ -265,7 +298,7 @@ function enableDrag(source, label, title, color, findTarget, commit) {
       if (target) target.element.dataset.drop = target.placement;
     }
     const anchor = target?.element;
-    if (!source.matches('.task-row') || !anchor) return;
+    if (!source.matches('.task-row, .category-row') || !anchor) return;
     if (target.category) {
       const rect = source.getBoundingClientRect();
       const boundary = anchor.getBoundingClientRect();
@@ -320,9 +353,10 @@ function enableDrag(source, label, title, color, findTarget, commit) {
     slot.setAttribute('aria-hidden', 'true');
     slot.style.width = `${rect.width}px`;
     slot.style.height = `${rect.height}px`;
-    document.body.append(slot);
+    const layer = source.closest('dialog[open]') ?? document.body;
+    layer.append(slot);
     previewCard.append(dot(color), node('span', '', title));
-    document.body.append(previewCard);
+    layer.append(previewCard);
     suppressClick = true;
     source.dataset.dragging = '';
     cancelActiveDrag = () => finish(false);
@@ -559,41 +593,27 @@ function section(tasks, context, title, routines = []) {
       add.setAttribute('aria-label', `${category.title}에 할 일 추가`);
       heading.append(toggle);
       if (grouped.length > 1 && snapshot.task_layout_version) {
-        const sort = node('select', 'category-sort');
-        sort.setAttribute('aria-label', `${category.title} 정렬`);
-        for (const [value, title] of [['', '정렬'], ['name', '이름순'], ['pending', '미완료 우선']]) {
-          const option = node('option', '', title);
-          option.value = value;
-          sort.append(option);
-        }
-        sort.addEventListener('change', async () => {
-          if (!sort.value) return;
-          const rows = grouped.toSorted(sort.value === 'name'
-            ? (a, b) => a.title.localeCompare(b.title, 'ko')
-            : (a, b) => Number(a.is_complete) - Number(b.is_complete));
-          await write('sort', { source_day: dateKey(selected), category_id: category.id, ids: rows.map(({ id }) => id) },
-            element('workspace-status'), sort, 'list');
-          sort.value = '';
+        const sort = control('icon-button category-sort', '', () => {
+          sortingCategory = { category, grouped, day: dateKey(selected) };
+          message(element('category-sort-status'), '');
+          element('category-sort-dialog').showModal();
         });
+        sort.setAttribute('aria-label', `${category.title} 정렬`);
+        sort.setAttribute('aria-haspopup', 'dialog');
+        sort.dataset.focus = `sort-category-${category.id}`;
+        const icon = node('span', 'sort-arrows');
+        icon.setAttribute('aria-hidden', 'true');
+        icon.append(node('span'), node('span'));
+        sort.append(icon);
         heading.append(sort);
       }
       heading.append(add);
-      if (Array.isArray(snapshot.routines) && !categoryFilter && snapshot.categories.length > 1) {
-        enableDrag(heading, toggle, category.title, category.color, (hit, y) => {
-          const other = hit?.closest('[data-task-category]');
-          if (!other || other === group) return undefined;
-          return { element: other, category: other.dataset.taskCategory, placement: dropPosition(other, y) };
-        }, ({ category: anchor, placement }) => {
-          const ids = snapshot.categories.map(({ id }) => id).filter((id) => id !== category.id);
-          const index = ids.indexOf(anchor);
-          if (index >= 0) {
-            ids.splice(index + (placement === 'after' ? 1 : 0), 0, category.id);
-            return write('reorder_categories', { ids }, element('workspace-status'), toggle, true);
-          }
-        });
+      group.append(heading);
+      if (!categoryFilter && canReorderCategories()) {
+        enableCategoryReorder(heading, toggle, category, '[data-task-category]');
       }
     } else heading.append(dot(category.color), category.title);
-    group.append(heading);
+    if (!heading.parentElement) group.append(heading);
     if (context !== 'selected' || !collapsedCategories.has(category.id)) {
       if (grouped.length || context === 'selected') {
         const list = node('ul', context === 'selected' ? 'task-list scheduled-tasks' : 'task-list');
@@ -1198,6 +1218,24 @@ for (const button of document.querySelectorAll('[data-category-offset]')) {
     updateCategoryPosition();
   });
 }
+
+const sortDialog = element('category-sort-dialog');
+for (const button of sortDialog.querySelectorAll('[data-sort]')) {
+  button.addEventListener('click', async () => {
+    if (!sortingCategory) return;
+    const { category, grouped, day } = sortingCategory;
+    const rows = grouped.toSorted(button.dataset.sort === 'name'
+      ? (a, b) => a.title.localeCompare(b.title, 'ko')
+      : (a, b) => Number(a.is_complete) - Number(b.is_complete));
+    if (await write('sort', { source_day: day, category_id: category.id, ids: rows.map(({ id }) => id) },
+      element('category-sort-status'), button, 'list')) sortDialog.close();
+  });
+}
+sortDialog.addEventListener('close', () => {
+  const id = sortingCategory?.category.id;
+  sortingCategory = undefined;
+  if (id) element('lists').querySelector(`[data-focus="sort-category-${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+});
 
 element('add-category').addEventListener('click', () => openCategory());
 element('routines-open').addEventListener('click', showRoutines);
