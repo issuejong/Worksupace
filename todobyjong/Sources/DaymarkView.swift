@@ -45,17 +45,15 @@ struct DaymarkView: View {
     @State private var showingAll = false
     @State private var inlineCategoryID: String?
     @State private var inlineTitle = ""
+    @State private var inlineFrame: CGRect = .null
     @State private var taskOptionsID: String?
     @State private var dropTargetID: String?
     @FocusState private var inlineFocused: Bool
-    @State private var quickTitle = ""
-    @State private var quickCategoryID: String?
     @State private var categoryFilter: String?
     @State private var collapsedCategories: Set<String> = []
     @AppStorage("plannerCalendarDisplay") private var calendarDisplay = CalendarDisplay.month
     @State private var activeSheet: DeskSheet?
     @State private var taskToDelete: DaymarkTask?
-    @FocusState private var isQuickFocused: Bool
 
     private var palette: DeskPalette { DeskPalette(scheme: scheme) }
     private var dateTasks: [DaymarkTask] {
@@ -68,11 +66,8 @@ struct DaymarkView: View {
     private var done: Int { dateTasks.filter(\.isComplete).count + dateRoutines.filter { $0.status == .completed }.count }
 
     private func showsCategory(_ id: String) -> Bool { categoryFilter == nil || categoryFilter == id }
-    private var quickCategory: DaymarkCategory? {
-        store.categories.first { $0.id == quickCategoryID } ?? store.categories.first
-    }
-    private var canAdd: Bool {
-        !store.isSaving && quickCategory != nil && !quickTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    private var defaultCategory: DaymarkCategory? {
+        store.categories.first { $0.id == categoryFilter } ?? store.categories.first
     }
 
     private var unscheduledTasks: [DaymarkTask] {
@@ -90,6 +85,10 @@ struct DaymarkView: View {
             }
         }
         .background(palette.paper)
+        .coordinateSpace(name: "planner")
+        .simultaneousGesture(SpatialTapGesture(coordinateSpace: .named("planner")).onEnded { tap in
+            if inlineFocused, !inlineFrame.contains(tap.location) { clearInlineEntry() }
+        })
         .foregroundStyle(palette.ink)
         .tint(palette.tint)
         .onAppear { updateToday(); store.reload() }
@@ -100,14 +99,10 @@ struct DaymarkView: View {
             if phase == .active { updateToday(); store.reload() }
         }
         .onChange(of: store.activeAccount?.id) { _, _ in
-            quickTitle = ""
-            quickCategoryID = nil
             categoryFilter = nil
             clearInlineEntry()
         }
         .onChange(of: store.cloudSite) { _, _ in
-            quickTitle = ""
-            quickCategoryID = nil
             categoryFilter = nil
             clearInlineEntry()
         }
@@ -122,7 +117,7 @@ struct DaymarkView: View {
         .sheet(item: $activeSheet) { sheet in
             switch sheet {
             case let .task(task):
-                if let category = quickCategory {
+                if let category = defaultCategory {
                     TaskEditor(store: store, task: task, date: selected, category: category)
                 }
             case let .reschedule(task):
@@ -156,7 +151,7 @@ struct DaymarkView: View {
             case .social:
                 if let client = store.socialClient { SocialView(client: client) }
             case let .routine(routine):
-                if let category = quickCategory {
+                if let category = defaultCategory {
                     RoutineEditor(store: store, routine: routine, date: selected, category: category)
                 }
             }
@@ -325,7 +320,6 @@ struct DaymarkView: View {
                     if tasks.isEmpty { emptyTasks } else { taskGroups(tasks) }
                 } else {
                     daySummary
-                    if quickCategory != nil { quickEntry }
                     if store.isLoading && store.tasks.isEmpty && !store.categories.isEmpty {
                         ProgressView().frame(maxWidth: .infinity).padding(.vertical, 18)
                             .accessibilityLabel("할 일 불러오는 중")
@@ -522,7 +516,6 @@ struct DaymarkView: View {
         }.count
         return Button {
             categoryFilter = category?.id
-            quickCategoryID = category?.id
         } label: {
             HStack(spacing: 6) {
                 if let category {
@@ -659,17 +652,26 @@ struct DaymarkView: View {
     }
 
     private func taskGroups(_ tasks: [DaymarkTask], dayList: Bool = false) -> some View {
-        let allowsReorder = dayList && store.taskLayoutAvailable
-        return VStack(alignment: .leading, spacing: 15) {
+        VStack(alignment: .leading, spacing: 15) {
             ForEach(store.categories) { category in
                 let rows = tasks.filter { $0.categoryID == category.id }
                 if dayList ? showsCategory(category.id) : !rows.isEmpty {
                     VStack(alignment: .leading, spacing: 1) {
-                        categoryHeading(category, count: rows.count, canAdd: dayList)
-                        .padding(.bottom, 3)
+                        if dayList, store.categories.count > 1 {
+                            categoryHeading(category, count: rows.count, canAdd: true)
+                                .dropDestination(for: String.self) { items, point in
+                                    drop(items, category: category, before: point.y < 22)
+                                } isTargeted: { highlight(category.id, $0) }
+                                .background(dropTargetID == category.id ? palette.field : .clear,
+                                            in: RoundedRectangle(cornerRadius: 7))
+                                .padding(.bottom, 3)
+                        } else {
+                            categoryHeading(category, count: rows.count, canAdd: dayList)
+                                .padding(.bottom, 3)
+                        }
                         if !collapsedCategories.contains(category.id) {
-                            ForEach(allowsReorder ? rows : rows.filter { !$0.isComplete } + rows.filter(\.isComplete)) { task in
-                                if allowsReorder && rows.count > 1 {
+                            ForEach(dayList && store.taskLayoutAvailable ? rows : rows.filter { !$0.isComplete } + rows.filter(\.isComplete)) { task in
+                                if dayList && (store.taskLayoutAvailable && rows.count > 1 || store.categories.count > 1) {
                                     reorderableTaskRow(task, category: category, rows: rows)
                                 } else {
                                     taskRow(task, category: category)
@@ -685,8 +687,7 @@ struct DaymarkView: View {
 
     private func categoryHeading(_ category: DaymarkCategory, count: Int, canAdd: Bool) -> some View {
         let collapsed = collapsedCategories.contains(category.id)
-        return HStack(spacing: 0) {
-            Button {
+        let heading = Button {
                 if collapsed { collapsedCategories.remove(category.id) }
                 else { collapsedCategories.insert(category.id) }
             } label: {
@@ -703,8 +704,13 @@ struct DaymarkView: View {
             }
             .buttonStyle(.plain)
             .accessibilityValue(collapsed ? "접힘" : "펼침")
+        return HStack(spacing: 0) {
+            if canAdd, store.plannerAvailable, categoryFilter == nil, store.categories.count > 1 {
+                heading.draggable("category:\(category.id)") { dragPreview(category.title, color: category.color) }
+            } else { heading }
             if canAdd {
                 Button {
+                    inlineFocused = false
                     if inlineCategoryID != category.id { inlineTitle = "" }
                     collapsedCategories.remove(category.id)
                     inlineCategoryID = category.id
@@ -735,6 +741,7 @@ struct DaymarkView: View {
         inlineFocused = false
         inlineCategoryID = nil
         inlineTitle = ""
+        inlineFrame = .null
     }
 
     private func inlineEntry(_ category: DaymarkCategory) -> some View {
@@ -757,6 +764,7 @@ struct DaymarkView: View {
             .accessibilityLabel("입력 닫기")
         }
         .padding(.leading, 34)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("planner")) } action: { inlineFrame = $0 }
         .accessibilityElement(children: .contain)
     }
 
@@ -774,22 +782,54 @@ struct DaymarkView: View {
         }
     }
 
+    private func highlight(_ id: String, _ targeted: Bool) {
+        if targeted { dropTargetID = id }
+        else if dropTargetID == id { dropTargetID = nil }
+    }
+
+    private func drop(_ items: [String], category: DaymarkCategory, anchor: DaymarkTask? = nil, before: Bool) -> Bool {
+        guard !store.isSaving, items.count == 1, let payload = items.first else { return false }
+        if payload.hasPrefix("category:"), store.plannerAvailable, categoryFilter == nil,
+           let source = store.categories.first(where: { "category:\($0.id)" == payload }), source != category {
+            clearInlineEntry()
+            Task { await store.moveCategory(source, relativeTo: category, before: before) }
+            return true
+        }
+        guard let source = dateTasks.first(where: { "task:\($0.id)" == payload }) else { return false }
+        if source.categoryID != category.id {
+            clearInlineEntry()
+            Task { await store.moveTaskCategory(source, to: category) }
+            return true
+        }
+        guard store.taskLayoutAvailable, let anchor, anchor.id != source.id else { return false }
+        clearInlineEntry()
+        Task { await store.reorderTask(source, relativeTo: anchor, before: before) }
+        return true
+    }
+
+    private func dragPreview(_ title: String, color: CategoryColor) -> some View {
+        HStack(spacing: 10) {
+            Circle().fill(palette.category(color)).frame(width: 8, height: 8)
+            Text(title).lineLimit(2)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .foregroundStyle(palette.ink)
+        .background(palette.indexPage, in: RoundedRectangle(cornerRadius: 12))
+    }
+
     private func reorderableTaskRow(_ task: DaymarkTask, category: DaymarkCategory, rows: [DaymarkTask]) -> some View {
         let index = rows.firstIndex { $0.id == task.id } ?? 0
-        return taskRow(task, category: category, peers: rows)
-            .dropDestination(for: String.self) { ids, _ in
-                guard !store.isSaving, let id = ids.first,
-                      let source = rows.firstIndex(where: { $0.id == id }), source != index else { return false }
-                Task { await store.reorderTask(rows[source], relativeTo: task, before: source > index) }
-                return true
-            } isTargeted: { targeted in
-                if targeted { dropTargetID = task.id }
-                else if dropTargetID == task.id { dropTargetID = nil }
-            }
+        return taskRow(task, category: category, peers: store.taskLayoutAvailable ? rows : [], draggable: true)
+            .dropDestination(for: String.self) { items, point in
+                let movedUp = items.first.flatMap { payload in rows.firstIndex { "task:\($0.id)" == payload } }
+                    .map { $0 > index }
+                return drop(items, category: category, anchor: task, before: movedUp ?? (point.y < 22))
+            } isTargeted: { highlight(task.id, $0) }
             .background(dropTargetID == task.id ? palette.field : .clear, in: RoundedRectangle(cornerRadius: 7))
     }
 
-    private func taskRow(_ task: DaymarkTask, category: DaymarkCategory, peers: [DaymarkTask] = []) -> some View {
+    private func taskRow(_ task: DaymarkTask, category: DaymarkCategory, peers: [DaymarkTask] = [], draggable: Bool = false) -> some View {
         HStack(spacing: 3) {
             Button {
                 Task { await store.setComplete(!task.isComplete, task: task) }
@@ -805,7 +845,9 @@ struct DaymarkView: View {
             .accessibilityLabel(task.isComplete ? "\(task.title) 완료 취소" : "\(task.title) 완료")
 
             let title = taskTitleButton(task, peers: peers)
-            if peers.isEmpty { title } else { title.draggable(task.id) }
+            if draggable {
+                title.draggable("task:\(task.id)") { dragPreview(task.title, color: category.color) }
+            } else { title }
 
         }
         .font(.body)
@@ -873,57 +915,6 @@ struct DaymarkView: View {
         }
         Button("할 일 수정") { activeSheet = .task(task) }
         Button("삭제", role: .destructive) { taskToDelete = task }
-    }
-
-    private var quickEntry: some View {
-        HStack(spacing: 7) {
-            Menu {
-                ForEach(store.categories) { category in
-                    Button(category.title) { quickCategoryID = category.id }
-                }
-                Divider()
-                Button("카테고리 만들기") { activeSheet = .category }
-            } label: {
-                Image(systemName: "circle.grid.2x2.fill")
-                    .foregroundStyle(quickCategory.map { palette.category($0.color) } ?? palette.tint)
-                    .frame(width: 44, height: 44)
-            }
-            .menuStyle(.borderlessButton)
-            #if os(macOS)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            #endif
-            .accessibilityLabel("카테고리: \(quickCategory?.title ?? "")")
-            .help(quickCategory?.title ?? "카테고리")
-
-            TextField("할 일 추가", text: $quickTitle)
-                .textFieldStyle(.plain)
-                .focused($isQuickFocused)
-                .submitLabel(.done)
-                .onSubmit(addQuickTask)
-                .accessibilityHint("선택한 날짜에 추가합니다")
-
-            Button {
-                if canAdd { addQuickTask() }
-                else { activeSheet = .task(nil) }
-            } label: {
-                Image(systemName: "plus")
-                    .font(.body.weight(.semibold))
-                    .frame(width: 44, height: 44)
-                    .foregroundStyle(palette.onTint)
-                    .background(palette.tint, in: RoundedRectangle(cornerRadius: 8))
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("할 일 추가")
-            .help("할 일 추가")
-        }
-        .font(.subheadline)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 5)
-        .frame(maxWidth: .infinity)
-        .background(palette.indexPage, in: RoundedRectangle(cornerRadius: 9))
-        .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(palette.rule) }
     }
 
     private var setup: some View {
@@ -996,14 +987,6 @@ struct DaymarkView: View {
         #if os(macOS)
         .frame(width: 325)
         #endif
-    }
-
-    private func addQuickTask() {
-        guard canAdd, let quickCategory else { return }
-        let draft = TaskDraft(title: quickTitle, date: selected, categoryID: quickCategory.id)
-        Task {
-            if await store.save(draft), quickTitle == draft.title { quickTitle = "" }
-        }
     }
 
     private func updateToday() {

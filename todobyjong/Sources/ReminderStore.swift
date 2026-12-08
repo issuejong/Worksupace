@@ -303,6 +303,25 @@ final class ReminderStore {
         ]) }
     }
 
+    func moveTaskCategory(_ task: DaymarkTask, to category: DaymarkCategory) async {
+        guard !isSaving, let day = task.date, task.categoryID != category.id else { return }
+        if cloudSite != nil {
+            _ = await updateCloud { try await $0.moveTaskCategory(task, on: day, to: category) }
+            return
+        }
+        do {
+            let account = try requireAccount()
+            guard let calendar = managedCalendars(in: account.id).first(where: { $0.calendarIdentifier == category.id }) else {
+                throw StoreError.missingCategory
+            }
+            let reminder = try editableReminder(task.id, accountID: account.id)
+            guard reminder.calendar.calendarIdentifier == task.categoryID else { reload(); return }
+            reminder.calendar = calendar
+            try eventStore.save(reminder, commit: true)
+            reload()
+        } catch { errorMessage = error.localizedDescription }
+    }
+
     func moveAllTasks(from source: Date, to target: Date, includeCompleted: Bool) async -> Bool {
         guard taskLayoutAvailable, source != target else { return false }
         return await updateCloud { try await $0.changeTaskLayout("move_day", [
@@ -339,8 +358,15 @@ final class ReminderStore {
     func moveCategory(_ category: DaymarkCategory, by offset: Int) async {
         guard plannerAvailable, let index = categories.firstIndex(of: category),
               categories.indices.contains(index + offset) else { return }
+        await moveCategory(category, relativeTo: categories[index + offset], before: offset < 0)
+    }
+
+    func moveCategory(_ category: DaymarkCategory, relativeTo anchor: DaymarkCategory, before: Bool) async {
+        guard plannerAvailable, category.id != anchor.id, categories.contains(where: { $0.id == category.id }) else { return }
         var ids = categories.map(\.id)
-        ids.swapAt(index, index + offset)
+        ids.removeAll { $0 == category.id }
+        guard let index = ids.firstIndex(of: anchor.id) else { return }
+        ids.insert(category.id, at: index + (before ? 0 : 1))
         _ = await changeCloud("reorder_categories", ["ids": ids], planner: true)
     }
 
