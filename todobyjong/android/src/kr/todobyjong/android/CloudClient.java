@@ -64,7 +64,12 @@ final class CloudClient {
     }
 
     JSONObject snapshot() throws Exception {
-        return rpc("todo_snapshot", new JSONObject());
+        try {
+            return rpc("todo_snapshot_v2", new JSONObject());
+        } catch (ServerError error) {
+            if (!"PGRST202".equals(error.code)) throw error;
+            return rpc("todo_snapshot", new JSONObject());
+        }
     }
 
     void change(String operation, String kind, JSONObject payload) throws Exception {

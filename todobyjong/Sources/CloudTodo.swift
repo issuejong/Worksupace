@@ -236,7 +236,14 @@ final class CloudTodoClient {
     }
 
     func snapshot() async throws -> CloudSnapshot {
-        try await rpc("todo_snapshot", body: Empty())
+        do {
+            let data = try await rest(path: "rpc/todo_snapshot_v2", method: "POST", body: Data("{}".utf8))
+            return try JSONDecoder().decode(CloudSnapshot.self, from: data)
+        } catch let error as HTTPError where error.code == "PGRST202" {
+            return try await rpc("todo_snapshot", body: Empty())
+        } catch let error as HTTPError where error.code == "42501" {
+            throw CloudError.ownerOnly
+        }
     }
 
     func change<Payload: Encodable>(_ kind: String, _ payload: Payload, planner: Bool = false) async throws {
