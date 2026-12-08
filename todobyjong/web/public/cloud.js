@@ -139,10 +139,11 @@ class Cloud {
   async moveTaskCategory(task, category, anchor, placement) {
     if (anchor) {
       try {
-        return await this.rpc('todo_drop_task_category', { payload: {
+        await this.rpc('todo_drop_task_category', { payload: {
           id: task.id, source_category: task.category_id, target_category: category,
           source_day: task.due_date, anchor_id: anchor, placement,
         } });
+        return;
       } catch (error) {
         if (error.code !== 'PGRST202') throw error;
       }

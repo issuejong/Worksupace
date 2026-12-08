@@ -694,7 +694,10 @@ function message(target, content) {
 
 function errorMessage(error) {
   if (error.code === '42501') return 'todobyjong에 등록된 개인 계정으로 로그인해 주세요.';
-  return error instanceof SessionExpired || !error.status ? error.message : '작업을 마치지 못했어요. 잠시 후 다시 시도해 주세요.';
+  if ((error instanceof SessionExpired || !error.status) && typeof error.message === 'string' && error.message.trim()) {
+    return error.message;
+  }
+  return '작업을 마치지 못했어요. 잠시 후 다시 시도해 주세요.';
 }
 
 function showLogin(content = '') {
@@ -770,7 +773,7 @@ async function write(kind, payload, status, button, planner = false) {
   try {
     if (kind === 'move_task_category') {
       const warning = await cloud.moveTaskCategory(payload.task, payload.category, payload.anchor, payload.placement);
-      if (warning) message(status, warning);
+      if (typeof warning === 'string') message(status, warning);
     } else if (kind === 'add_routine' || kind === 'edit_routine') await cloud.saveRoutine(kind, payload);
     else if (planner === 'list') await cloud.listAction(kind, payload);
     else if (planner === 'layout') await cloud.layoutChange(kind, payload);
@@ -779,6 +782,9 @@ async function write(kind, payload, status, button, planner = false) {
   }
   catch (error) {
     if (error instanceof SessionExpired) showLogin(error.message);
+    else if (error.code === '22023' && ['reorder_task', 'move_task_category'].includes(kind)) {
+      message(status, '할 일 위치가 바뀌었어요. 새로고침한 뒤 다시 옮겨 주세요.');
+    }
     else message(status, errorMessage(error));
     return false;
   } finally {
