@@ -6,7 +6,9 @@ import android.app.DatePickerDialog;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
+import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
@@ -17,7 +19,9 @@ import android.os.Looper;
 import android.text.InputType;
 import android.view.DragEvent;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.inputmethod.EditorInfo;
@@ -65,7 +69,6 @@ public final class MainActivity extends Activity {
     private TextView status, dateTitle, daySummary;
     private ProgressBar progress, completion;
     private TextView completionPercent;
-    private Button newTask;
     private boolean busy;
     private Planner planner;
     private String account = "";
@@ -73,6 +76,9 @@ public final class MainActivity extends Activity {
     private String inlineCategory;
     private String inlineTitle = "";
     private EditText inlineInput;
+    private LinearLayout inlineRow;
+    private LinearLayout outsideTapEntry;
+    private float tapX, tapY;
     private LocalDate selected = LocalDate.now();
 
     @Override protected void attachBaseContext(Context context) {
@@ -271,9 +277,6 @@ public final class MainActivity extends Activity {
         list = column();
         scroll.addView(list, new ScrollView.LayoutParams(-1, -2));
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-        newTask = button("할 일 추가", true);
-        newTask.setOnClickListener(view -> editTask(null));
-        add(root, newTask, 8);
         apply(snapshot, true);
     }
 
@@ -346,6 +349,7 @@ public final class MainActivity extends Activity {
         boolean restoreInputFocus = inlineInput != null && inlineInput.hasFocus();
         if (inlineInput != null) inlineTitle = inlineInput.getText().toString();
         inlineInput = null;
+        inlineRow = null;
         list.removeAllViews();
         List<Planner.Task> items = planner.tasksFor(selected, 0);
         if (planner.categories.isEmpty()) add(list, label("카테고리를 만들면 할 일을 추가할 수 있어요.", 15, R.color.secondary, false), 16);
@@ -354,7 +358,6 @@ public final class MainActivity extends Activity {
         if (selected.equals(LocalDate.now())) {
             taskSection("날짜 미정", planner.tasksFor(selected, 2), false);
         }
-        newTask.setEnabled(!planner.categories.isEmpty());
         if (restoreInputFocus && inlineInput != null) {
             inlineInput.requestFocus();
             inlineInput.setSelection(inlineInput.length());
@@ -377,37 +380,76 @@ public final class MainActivity extends Activity {
                 LinearLayout row = itemRow(task.title, detail, task.done, checked -> mutate("todo_change", "complete_task",
                     CloudClient.data("id", task.id, "is_complete", checked), null),
                     () -> taskActions(task, reorderable ? rows : java.util.Collections.emptyList()));
-                if (reorderable) enableReorder(row, task, rows);
+                if (dayList && (reorderable || planner.categories.size() > 1)) {
+                    enableDrag(row.getChildAt(1), row, task);
+                    enableDrop(row, category, task);
+                }
             }
             if (dayList && category.id.equals(inlineCategory)) addInlineEntry(category);
         }
     }
 
-    private void enableReorder(LinearLayout row, Planner.Task task, List<Planner.Task> peers) {
-        View title = row.getChildAt(1);
-        title.setOnLongClickListener(view -> !busy && view.startDragAndDrop(
-                null, new View.DragShadowBuilder(row), task, 0));
-        row.setOnDragListener((view, event) -> {
-            if (!(event.getLocalState() instanceof Planner.Task)) return false;
-            Planner.Task source = (Planner.Task) event.getLocalState();
-            if (source == task || !peers.contains(source)) return false;
+    private void enableDrag(View handle, View row, Object item) {
+        handle.setOnLongClickListener(view -> {
+            if (busy) return false;
+            View.DragShadowBuilder preview = new View.DragShadowBuilder(row) {
+                @Override public void onDrawShadow(Canvas canvas) {
+                    Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    paint.setColor(color(R.color.paper));
+                    canvas.drawRoundRect(0, 0, row.getWidth(), row.getHeight(), dp(12), dp(12), paint);
+                    super.onDrawShadow(canvas);
+                }
+            };
+            return view.startDragAndDrop(null, preview, item, 0);
+        });
+    }
+
+    private void enableDrop(View target, Planner.Category category, Planner.Task anchor) {
+        target.setOnDragListener((view, event) -> {
+            Object item = event.getLocalState();
+            if (item instanceof Planner.Task) {
+                Planner.Task source = (Planner.Task) item;
+                if (!selected.equals(source.date) || source == anchor) return false;
+                if (source.category.equals(category.id) && (anchor == null || !planner.taskLayoutAvailable)) return false;
+            } else if (!(item instanceof Planner.Category) || item == category) return false;
+
             switch (event.getAction()) {
                 case DragEvent.ACTION_DRAG_STARTED:
                     return !busy;
                 case DragEvent.ACTION_DRAG_ENTERED:
-                    view.setBackgroundColor(color(R.color.line));
+                    view.setBackground(shape(color(R.color.line), dp(8)));
                     return true;
                 case DragEvent.ACTION_DRAG_EXITED:
                 case DragEvent.ACTION_DRAG_ENDED:
                     view.setBackground(null);
                     return true;
                 case DragEvent.ACTION_DROP:
-                    reorderTask(source, task, event.getY() < view.getHeight() / 2f);
+                    if (busy) return false;
+                    closeInlineEntry();
+                    boolean before = event.getY() < view.getHeight() / 2f;
+                    if (item instanceof Planner.Category) {
+                        reorderCategory((Planner.Category) item, category, before);
+                    } else {
+                        Planner.Task task = (Planner.Task) item;
+                        if (task.category.equals(category.id)) reorderTask(task, anchor, before);
+                        else mutate(() -> { cloud.moveTaskCategory(task, category); return null; }, null, () -> {});
+                    }
                     return true;
                 default:
                     return true;
             }
         });
+    }
+
+    private void reorderCategory(Planner.Category category, Planner.Category anchor, boolean before) {
+        List<Planner.Category> categories = new ArrayList<>(planner.categories);
+        if (!categories.remove(category)) return;
+        int index = categories.indexOf(anchor);
+        if (index < 0) return;
+        categories.add(index + (before ? 0 : 1), category);
+        org.json.JSONArray ids = new org.json.JSONArray();
+        for (Planner.Category item : categories) ids.put(item.id);
+        mutate("todo_planner_change", "reorder_categories", CloudClient.data("ids", ids), null);
     }
 
     private void reorderTask(Planner.Task task, Planner.Task anchor, boolean before) {
@@ -542,6 +584,7 @@ public final class MainActivity extends Activity {
             Button plus = button("+", false);
             plus.setContentDescription(category.title + "에 할 일 추가");
             plus.setOnClickListener(view -> {
+                outsideTapEntry = null;
                 if (!category.id.equals(inlineCategory)) {
                     clearInlineEntry();
                     inlineCategory = category.id;
@@ -554,14 +597,49 @@ public final class MainActivity extends Activity {
                 }
             });
             heading.addView(plus, new LinearLayout.LayoutParams(dp(48), -2));
+            if (planner.categories.size() > 1) {
+                if (planner.taskLayoutAvailable) enableDrag(text, heading, category);
+                enableDrop(heading, category, null);
+            }
         }
         add(list, heading, 12);
+    }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            outsideTapEntry = null;
+            if (inlineRow != null) {
+                Rect bounds = new Rect();
+                tapX = event.getRawX();
+                tapY = event.getRawY();
+                if (inlineRow.getGlobalVisibleRect(bounds) && !bounds.contains((int) tapX, (int) tapY)) {
+                    outsideTapEntry = inlineRow;
+                }
+            }
+        }
+        boolean handled = super.dispatchTouchEvent(event);
+        if (event.getActionMasked() == MotionEvent.ACTION_UP) {
+            int slop = ViewConfiguration.get(this).getScaledTouchSlop();
+            if (outsideTapEntry != null && outsideTapEntry == inlineRow
+                    && Math.hypot(event.getRawX() - tapX, event.getRawY() - tapY) <= slop) closeInlineEntry();
+            outsideTapEntry = null;
+        }
+        return handled;
+    }
+
+    private void closeInlineEntry() {
+        if (inlineInput != null) {
+            getSystemService(InputMethodManager.class).hideSoftInputFromWindow(inlineInput.getWindowToken(), 0);
+            list.removeView(inlineRow);
+        }
+        clearInlineEntry();
     }
 
     private void clearInlineEntry() {
         inlineCategory = null;
         inlineTitle = "";
         inlineInput = null;
+        inlineRow = null;
     }
 
     private void addInlineEntry(Planner.Category category) {
@@ -578,17 +656,14 @@ public final class MainActivity extends Activity {
         entry.addView(save);
         Button cancel = button("×", false);
         cancel.setContentDescription("입력 닫기");
-        cancel.setOnClickListener(view -> {
-            getSystemService(InputMethodManager.class).hideSoftInputFromWindow(field.getWindowToken(), 0);
-            clearInlineEntry();
-            render();
-        });
+        cancel.setOnClickListener(view -> closeInlineEntry());
         entry.addView(cancel, new LinearLayout.LayoutParams(dp(48), -2));
         field.setOnEditorActionListener((view, action, event) -> {
             if (action != EditorInfo.IME_ACTION_DONE) return false;
             saveInlineEntry(category, field);
             return true;
         });
+        inlineRow = entry;
         list.addView(entry);
     }
 
@@ -821,8 +896,12 @@ public final class MainActivity extends Activity {
     }
 
     private void mutate(String operation, String action, JSONObject payload, AlertDialog editor, Runnable onSaved) {
+        mutate(() -> { cloud.change(operation, action, payload); return null; }, editor, onSaved);
+    }
+
+    private void mutate(Operation<Void> change, AlertDialog editor, Runnable onSaved) {
         work(() -> {
-            cloud.change(operation, action, payload);
+            change.run();
             try { return fetch(cloud.snapshot()); }
             catch (CloudClient.Expired error) { throw error; }
             catch (Exception ignored) { return null; }
