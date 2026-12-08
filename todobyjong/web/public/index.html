@@ -105,13 +105,23 @@
   <dialog id="list-actions" aria-labelledby="list-actions-title">
     <form class="dialog-content" id="list-actions-form">
       <h2 id="list-actions-title">목록 메뉴</h2>
+      <fieldset id="list-menu-choices" class="list-menu-choices" aria-label="목록 작업">
+        <label><span aria-hidden="true">→</span><span>미완료 할 일 내일 하기</span><input type="radio" name="action" value="tomorrow"></label>
+        <label><span aria-hidden="true">↪</span><span>미완료 할 일 다른 날 하기</span><input type="radio" name="action" value="move"></label>
+        <label><span aria-hidden="true">☷</span><span>할 일 선택</span><input type="radio" name="action" value="select"></label>
+        <label><span aria-hidden="true">▣</span><span>모든 할 일 복사</span><input type="radio" name="action" value="copy"></label>
+        <label class="danger"><span aria-hidden="true">×</span><span>모든 할 일 삭제</span><input type="radio" name="action" value="delete"></label>
+      </fieldset>
+      <div id="task-selection" hidden></div>
+      <p id="bulk-status" class="error" role="status" hidden></p>
+      <div id="selection-actions" class="button-group" hidden>
+        <button type="button" id="select-all-list-tasks">전체 선택</button>
+        <button type="button" data-selection-action="move">옮기기</button>
+        <button type="button" data-selection-action="copy">복사</button>
+        <button type="button" data-selection-action="delete">삭제</button>
+      </div>
       <button class="quiet" type="button" id="overdue-open">밀린 할 일</button>
-      <label id="bulk-day-label">선택한 날짜의 일반 할 일 전체 옮기기
-        <input type="date" name="day" required>
-      </label>
-      <label id="bulk-completed-label" class="bulk-checkbox"><input type="checkbox" name="include_completed"> 완료한 할 일도 옮기기</label>
-      <p id="bulk-status" class="error" role="alert" hidden></p>
-      <div class="dialog-actions"><span></span><button type="button" class="quiet" data-close>닫기</button><button type="submit" class="primary" id="bulk-submit">전체 옮기기</button></div>
+      <div class="dialog-actions"><span></span><button type="button" class="quiet" data-close>닫기</button><button type="submit" class="primary" id="bulk-submit" disabled>확인</button></div>
     </form>
   </dialog>
   <dialog id="overdue-dialog" aria-labelledby="overdue-heading">
@@ -159,10 +169,6 @@
         <button type="button" id="task-order-down" hidden>아래로 옮기기</button>
         <button type="button" id="task-actions-delete" class="danger">삭제</button>
       </div>
-      <form id="task-move-form" hidden>
-        <label>옮길 날짜 <input name="day" type="date" required></label>
-        <div class="dialog-actions"><button type="button" class="quiet" id="task-cancel-move">취소</button><button class="primary" type="submit">옮기기</button></div>
-      </form>
       <p id="task-actions-error" class="error" role="alert" hidden></p>
       <div class="dialog-actions"><span></span><button class="quiet" type="button" data-close>닫기</button></div>
     </div>
@@ -185,13 +191,31 @@
     </form>
   </dialog>
 
+  <dialog id="move-calendar" aria-labelledby="move-calendar-title">
+    <div class="dialog-content">
+      <h2 id="move-calendar-title">옮길 날짜</h2>
+      <div class="month-heading"><strong id="move-calendar-month"></strong><div class="button-group">
+        <button type="button" class="icon-button" data-move-month="-1" aria-label="이전 달">‹</button>
+        <button type="button" class="icon-button" data-move-month="1" aria-label="다음 달">›</button>
+      </div></div>
+      <div class="destination-weekdays" aria-hidden="true"></div>
+      <div class="destination-days" id="move-calendar-days" aria-label="날짜 선택"></div>
+      <p id="move-calendar-status" class="error" role="alert" hidden></p>
+      <div class="dialog-actions"><span></span><button type="button" data-close>취소</button><button type="button" class="primary" id="move-calendar-confirm">확인</button></div>
+    </div>
+  </dialog>
+
   <dialog id="category-editor" aria-labelledby="category-editor-title">
     <form id="category-form" class="dialog-content">
       <h2 id="category-editor-title">카테고리</h2>
       <label>이름 <input name="title" maxlength="80" required></label>
-      <label>색상 <select name="color">
-        <option value="pine">솔잎</option><option value="clay">벽돌</option><option value="ink">남색</option><option value="gold">황토</option><option value="plum">자두</option>
-      </select></label>
+      <fieldset class="category-swatches"><legend>색상 선택</legend>
+        <label><input type="radio" name="color" value="pine" aria-label="솔잎" checked><span class="dot" data-color="pine"></span></label>
+        <label><input type="radio" name="color" value="clay" aria-label="벽돌"><span class="dot" data-color="clay"></span></label>
+        <label><input type="radio" name="color" value="ink" aria-label="남색"><span class="dot" data-color="ink"></span></label>
+        <label><input type="radio" name="color" value="gold" aria-label="황토"><span class="dot" data-color="gold"></span></label>
+        <label><input type="radio" name="color" value="plum" aria-label="자두"><span class="dot" data-color="plum"></span></label>
+      </fieldset>
       <div id="category-position" class="button-group" aria-label="카테고리 순서" hidden>
         <button type="button" class="quiet" data-category-offset="-1">위로</button>
         <button type="button" class="quiet" data-category-offset="1">아래로</button>

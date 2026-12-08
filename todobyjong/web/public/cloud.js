@@ -168,6 +168,7 @@ class Cloud {
     }
   }
   plannerChange(kind, payload) { return this.rpc('todo_planner_change', { kind, payload }); }
+  listAction(kind, payload) { return this.rpc('todo_list_action', { kind, payload }); }
   layoutChange(kind, payload) { return this.rpc('todo_task_layout_change', { kind, payload }); }
   change(kind, payload = {}) { return this.rpc('todo_change', { kind, payload }); }
 }

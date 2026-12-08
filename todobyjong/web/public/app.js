@@ -7,7 +7,7 @@ const account = element('account');
 const workspace = element('workspace');
 const taskDialog = element('task-editor');
 const taskActions = element('task-actions');
-const moveForm = element('task-move-form');
+const destination = element('move-calendar');
 const listActions = element('list-actions');
 const overdueDialog = element('overdue-dialog');
 const categoryDialog = element('category-editor');
@@ -557,7 +557,27 @@ function section(tasks, context, title, routines = []) {
       });
       add.dataset.focus = `add-${category.id}`;
       add.setAttribute('aria-label', `${category.title}에 할 일 추가`);
-      heading.append(toggle, add);
+      heading.append(toggle);
+      if (grouped.length > 1 && snapshot.task_layout_version) {
+        const sort = node('select', 'category-sort');
+        sort.setAttribute('aria-label', `${category.title} 정렬`);
+        for (const [value, title] of [['', '정렬'], ['name', '이름순'], ['pending', '미완료 우선']]) {
+          const option = node('option', '', title);
+          option.value = value;
+          sort.append(option);
+        }
+        sort.addEventListener('change', async () => {
+          if (!sort.value) return;
+          const rows = grouped.toSorted(sort.value === 'name'
+            ? (a, b) => a.title.localeCompare(b.title, 'ko')
+            : (a, b) => Number(a.is_complete) - Number(b.is_complete));
+          await write('sort', { source_day: dateKey(selected), category_id: category.id, ids: rows.map(({ id }) => id) },
+            element('workspace-status'), sort, 'list');
+          sort.value = '';
+        });
+        heading.append(sort);
+      }
+      heading.append(add);
       if (Array.isArray(snapshot.routines) && !categoryFilter && snapshot.categories.length > 1) {
         enableDrag(heading, toggle, category.title, category.color, (hit, y) => {
           const other = hit?.closest('[data-task-category]');
@@ -732,6 +752,7 @@ async function write(kind, payload, status, button, planner = false) {
       const warning = await cloud.moveTaskCategory(payload.task, payload.category, payload.anchor, payload.placement);
       if (warning) message(status, warning);
     } else if (kind === 'add_routine' || kind === 'edit_routine') await cloud.saveRoutine(kind, payload);
+    else if (planner === 'list') await cloud.listAction(kind, payload);
     else if (planner === 'layout') await cloud.layoutChange(kind, payload);
     else if (planner) await cloud.plannerChange(kind, payload);
     else await cloud.change(kind, payload);
@@ -809,13 +830,6 @@ function renderHistory(view) {
   if (!results.childElementCount) results.append(node('p', 'empty', '검색 결과가 없어요.'));
 }
 
-function showMoveForm(visible) {
-  taskActions.querySelector('.task-actions-list').hidden = visible;
-  moveForm.hidden = !visible;
-  message(element('task-actions-error'), '');
-  if (visible) moveForm.elements.day.focus();
-}
-
 function openTaskActions(task) {
   actionTask = task;
   element('task-actions-title').textContent = task.title;
@@ -827,8 +841,7 @@ function openTaskActions(task) {
   for (const [id, direction] of [['task-order-up', -1], ['task-order-down', 1]]) {
     element(id).hidden = !taskOrderNeighbor(task, direction);
   }
-  moveForm.elements.day.value = task.due_date ?? dateKey(selected);
-  showMoveForm(false);
+  message(element('task-actions-error'), '');
   taskActions.showModal();
 }
 
@@ -957,60 +970,136 @@ loginForm.addEventListener('submit', async (event) => {
 taskForm.elements.due_date.addEventListener('input', () => { taskForm.elements.repeat_rule.disabled = !taskForm.elements.due_date.value; });
 element('task-to-today').addEventListener('click', (event) => void moveTaskFromActions(dateKey(new Date()), event.currentTarget));
 element('task-to-tomorrow').addEventListener('click', (event) => void moveTaskFromActions(dateKey(offsetDate(new Date(), 1)), event.currentTarget));
-element('task-choose-date').addEventListener('click', () => showMoveForm(true));
-element('task-cancel-move').addEventListener('click', () => {
-  showMoveForm(false);
-  element('task-choose-date').focus();
+let destinationState;
+const confirmDate = element('move-calendar-confirm');
+const moveStatus = element('move-calendar-status');
+
+function renderDestination() {
+  const { month, day, source } = destinationState;
+  element('move-calendar-month').textContent = longMonth.format(month);
+  const grid = element('move-calendar-days');
+  const dates = calendarDays(month, true).map((date) => {
+    if (date.getMonth() !== month.getMonth()) return node('span');
+    const key = dateKey(date);
+    const button = control('', date.getDate(), () => {
+      destinationState.day = key;
+      renderDestination();
+      grid.querySelector('[aria-pressed="true"]')?.focus();
+    });
+    button.disabled = key === source;
+    button.setAttribute('aria-label', fullDate.format(date));
+    button.setAttribute('aria-pressed', String(day === key));
+    if (key === dateKey(new Date())) button.setAttribute('aria-current', 'date');
+    return button;
+  });
+  grid.replaceChildren(...dates);
+  confirmDate.disabled = !day;
+}
+
+function openDestination(title, date, source, action) {
+  destinationState = { month: date, day: dateKey(date) === source ? '' : dateKey(date), source, action };
+  element('move-calendar-title').textContent = title;
+  message(moveStatus, '');
+  renderDestination();
+  destination.showModal();
+}
+destination.querySelector('.destination-weekdays').append(...mondayFirst.map((day) => node('span', '', day)));
+for (const button of destination.querySelectorAll('[data-move-month]')) {
+  button.addEventListener('click', () => {
+    destinationState.month = offsetMonth(destinationState.month, Number(button.dataset.moveMonth));
+    destinationState.day = '';
+    renderDestination();
+  });
+}
+confirmDate.addEventListener('click', async () => {
+  const state = destinationState;
+  if (state?.day && await state.action(state.day)) destination.close();
 });
+element('task-choose-date').addEventListener('click', () => {
+  const task = actionTask;
+  taskActions.close();
+  openDestination('다른 날짜로 옮기기', selected, task.due_date,
+    (day) => write('move_task', { id: task.id, due_date: day }, moveStatus, confirmDate));
+});
+
 const listActionsForm = element('list-actions-form');
-function updateMoveCount() {
-  const tasks = snapshot.tasks.filter((task) => task.due_date === dateKey(selected));
-  const count = listActionsForm.elements.include_completed.checked ? tasks.length : tasks.filter((task) => !task.is_complete).length;
-  const hidden = !snapshot.task_layout_version || tasks.length === 0;
-  element('bulk-day-label').hidden = hidden;
-  element('bulk-completed-label').hidden = hidden;
-  const submit = element('bulk-submit');
-  submit.hidden = hidden;
-  submit.disabled = count === 0;
-  submit.textContent = `${count}개 옮기기`;
-  return count;
+let listSource;
+let listTasks = [];
+function listWrite(kind, tasks, day, status, button) {
+  return write(kind, { source_day: listSource, target_day: day, ids: tasks.map(({ id }) => id) }, status, button, 'list');
+}
+function showTaskSelection() {
+  const selection = element('task-selection');
+  selection.replaceChildren(...listTasks.map((task) => {
+    const label = node('label', 'bulk-checkbox');
+    const check = node('input');
+    check.type = 'checkbox';
+    check.value = task.id;
+    label.append(check, node('span', '', task.title));
+    return label;
+  }));
+  selection.hidden = false;
+  element('list-menu-choices').hidden = true;
+  element('selection-actions').hidden = false;
+  element('bulk-submit').hidden = true;
+  selection.querySelector('input')?.focus();
 }
 element('list-actions-open').addEventListener('click', () => {
-  const form = listActionsForm;
-  form.elements.include_completed.checked = false;
-  updateMoveCount();
-  form.elements.day.value = dateKey(offsetDate(selected, 1));
+  listSource = dateKey(selected);
+  listTasks = snapshot.tasks.filter((task) => task.due_date === listSource);
+  listActionsForm.reset();
+  for (const radio of listActionsForm.querySelectorAll('[name="action"]')) {
+    radio.disabled = !listTasks.length || (['tomorrow', 'move'].includes(radio.value) && listTasks.every((task) => task.is_complete));
+  }
+  element('list-menu-choices').hidden = false;
+  element('task-selection').hidden = true;
+  element('selection-actions').hidden = true;
+  element('bulk-submit').hidden = false;
+  element('bulk-submit').disabled = true;
   message(element('bulk-status'), '');
   listActions.showModal();
 });
-listActionsForm.elements.include_completed.addEventListener('change', updateMoveCount);
+element('list-menu-choices').addEventListener('change', () => { element('bulk-submit').disabled = false; });
+element('select-all-list-tasks').addEventListener('click', () => {
+  for (const checkbox of element('task-selection').querySelectorAll('input')) checkbox.checked = true;
+});
 element('overdue-open').addEventListener('click', () => {
   listActions.close();
   message(element('overdue-status'), '');
   renderOverdue();
   overdueDialog.showModal();
 });
-element('list-actions-form').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const source = dateKey(selected);
-  const target = event.currentTarget.elements.day.value;
-  if (!snapshot.task_layout_version || !target || !updateMoveCount()) return;
-  if (source === target) {
-    message(element('bulk-status'), '다른 날짜를 선택해 주세요.');
+function runListAction(kind, tasks, button) {
+  const status = element('bulk-status');
+  if (!tasks.length) return message(status, '할 일을 선택해 주세요.');
+  if (kind === 'delete') {
+    if (!window.confirm(`선택한 날짜의 할 일 ${tasks.length}개를 삭제할까요?`)) return;
+    void listWrite(kind, tasks, null, status, button).then((saved) => { if (saved) listActions.close(); });
     return;
   }
-  const includeCompleted = listActionsForm.elements.include_completed.checked;
-  if (await write('move_day', { source_day: source, target_day: target, include_completed: includeCompleted },
-    element('bulk-status'), event.submitter, 'layout')) listActions.close();
-});
-moveForm.addEventListener('submit', (event) => {
+  listActions.close();
+  openDestination(kind === 'copy' ? '복사할 날짜' : '옮길 날짜', offsetDate(selected, 1), listSource,
+    (day) => listWrite(kind, tasks, day, moveStatus, confirmDate));
+}
+listActionsForm.addEventListener('submit', async (event) => {
   event.preventDefault();
-  if (moveForm.elements.day.value === actionTask?.due_date) {
-    taskActions.close();
-    return;
+  const kind = listActionsForm.elements.action.value;
+  const incomplete = listTasks.filter((task) => !task.is_complete);
+  if (kind === 'select') showTaskSelection();
+  if (kind === 'tomorrow') {
+    const tomorrow = dateKey(offsetDate(new Date(), 1));
+    if (tomorrow === listSource) return runListAction('move', incomplete, event.submitter);
+    if (await listWrite('move', incomplete, tomorrow, element('bulk-status'), event.submitter)) listActions.close();
   }
-  void moveTaskFromActions(moveForm.elements.day.value, event.submitter);
+  if (kind === 'move') runListAction(kind, incomplete, event.submitter);
+  if (kind === 'copy' || kind === 'delete') runListAction(kind, listTasks, event.submitter);
 });
+for (const button of document.querySelectorAll('[data-selection-action]')) {
+  button.addEventListener('click', () => {
+    const ids = new Set([...element('task-selection').querySelectorAll(':checked')].map((input) => input.value));
+    runListAction(button.dataset.selectionAction, listTasks.filter((task) => ids.has(task.id)), button);
+  });
+}
 for (const [id, field] of [['task-open-editor', 'title'], ['task-open-notes', 'notes']]) {
   element(id).addEventListener('click', () => {
     taskActions.close();
