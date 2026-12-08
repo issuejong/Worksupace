@@ -70,6 +70,9 @@ public final class MainActivity extends Activity {
     private Planner planner;
     private String account = "";
     private String lastSnapshot = "";
+    private String inlineCategory;
+    private String inlineTitle = "";
+    private EditText inlineInput;
     private LocalDate selected = LocalDate.now();
 
     @Override protected void attachBaseContext(Context context) {
@@ -306,6 +309,7 @@ public final class MainActivity extends Activity {
     }
 
     private void chooseDate(LocalDate date) {
+        if (!selected.equals(date)) clearInlineEntry();
         selected = date;
         render();
         scroll.scrollTo(0, 0);
@@ -339,58 +343,50 @@ public final class MainActivity extends Activity {
                 : Math.round(100f * selectedProgress.done / selectedProgress.total);
         completion.setProgress(percent);
         completionPercent.setText(percent + "%");
+        boolean restoreInputFocus = inlineInput != null && inlineInput.hasFocus();
+        if (inlineInput != null) inlineTitle = inlineInput.getText().toString();
+        inlineInput = null;
         list.removeAllViews();
         List<Planner.Task> items = planner.tasksFor(selected, 0);
-        if (items.isEmpty()) add(list, label("이날에 등록된 할 일이 없어요.", 15, R.color.secondary, false), 16);
-        else taskSection("할 일", items, planner.taskLayoutAvailable);
+        if (planner.categories.isEmpty()) add(list, label("카테고리를 만들면 할 일을 추가할 수 있어요.", 15, R.color.secondary, false), 16);
+        else taskSection("할 일", items, true);
         routineSection();
         if (selected.equals(LocalDate.now())) {
             taskSection("날짜 미정", planner.tasksFor(selected, 2), false);
         }
         newTask.setEnabled(!planner.categories.isEmpty());
+        if (restoreInputFocus && inlineInput != null) {
+            inlineInput.requestFocus();
+            inlineInput.setSelection(inlineInput.length());
+        }
     }
 
-    private void taskSection(String heading, List<Planner.Task> items, boolean reorderable) {
-        if (items.isEmpty()) return;
+    private void taskSection(String heading, List<Planner.Task> items, boolean dayList) {
+        if (items.isEmpty() && !dayList) return;
         addHeading(list, heading);
         for (Planner.Category category : planner.categories) {
             List<Planner.Task> rows = new ArrayList<>();
             for (Planner.Task task : items) if (task.category.equals(category.id)) rows.add(task);
-            if (!rows.isEmpty()) addCategoryLabel(category);
+            if (!rows.isEmpty() || dayList) addCategoryLabel(category, dayList);
+            boolean reorderable = dayList && planner.taskLayoutAvailable && rows.size() > 1;
             for (Planner.Task task : rows) {
                 String detail = task.notes;
                 if (task.date != null && !task.date.equals(selected)) {
                     detail = DATE.format(task.date) + (detail.isEmpty() ? "" : " · " + detail);
                 }
                 LinearLayout row = itemRow(task.title, detail, task.done, checked -> mutate("todo_change", "complete_task",
-                    CloudClient.data("id", task.id, "is_complete", checked), null), () -> taskActions(task));
-                if (reorderable && rows.size() > 1) enableReorder(row, task, rows);
+                    CloudClient.data("id", task.id, "is_complete", checked), null),
+                    () -> taskActions(task, reorderable ? rows : java.util.Collections.emptyList()));
+                if (reorderable) enableReorder(row, task, rows);
             }
+            if (dayList && category.id.equals(inlineCategory)) addInlineEntry(category);
         }
     }
 
     private void enableReorder(LinearLayout row, Planner.Task task, List<Planner.Task> peers) {
-        Button handle = button("≡", false);
-        handle.setContentDescription(task.title + " 순서 옮기기");
-        handle.setOnLongClickListener(view -> !busy && view.startDragAndDrop(
-                null, new View.DragShadowBuilder(view), task, 0));
-        handle.setOnClickListener(view -> {
-            int position = peers.indexOf(task);
-            List<String> labels = new ArrayList<>();
-            List<Runnable> actions = new ArrayList<>();
-            if (position > 0) {
-                labels.add("위로 옮기기");
-                actions.add(() -> reorderTask(task, peers.get(position - 1), true));
-            }
-            if (position + 1 < peers.size()) {
-                labels.add("아래로 옮기기");
-                actions.add(() -> reorderTask(task, peers.get(position + 1), false));
-            }
-            new AlertDialog.Builder(this).setTitle(task.title)
-                    .setItems(labels.toArray(new String[0]), (dialog, item) -> actions.get(item).run())
-                    .setNegativeButton("닫기", null).show();
-        });
-        row.addView(handle, new LinearLayout.LayoutParams(dp(48), -2));
+        View title = row.getChildAt(1);
+        title.setOnLongClickListener(view -> !busy && view.startDragAndDrop(
+                null, new View.DragShadowBuilder(row), task, 0));
         row.setOnDragListener((view, event) -> {
             if (!(event.getLocalState() instanceof Planner.Task)) return false;
             Planner.Task source = (Planner.Task) event.getLocalState();
@@ -533,16 +529,80 @@ public final class MainActivity extends Activity {
         return row;
     }
 
-    private void addCategoryLabel(Planner.Category category) {
+    private void addCategoryLabel(Planner.Category category, boolean canAdd) {
         LinearLayout heading = row();
         View dot = new View(this);
         dot.setBackground(shape(categoryColor(category.color), dp(10)));
         heading.addView(dot, new LinearLayout.LayoutParams(dp(8), dp(8)));
         TextView text = label(category.title, 14, R.color.secondary, true);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1);
         params.leftMargin = dp(8);
         heading.addView(text, params);
+        if (canAdd) {
+            Button plus = button("+", false);
+            plus.setContentDescription(category.title + "에 할 일 추가");
+            plus.setOnClickListener(view -> {
+                if (!category.id.equals(inlineCategory)) {
+                    clearInlineEntry();
+                    inlineCategory = category.id;
+                    render();
+                }
+                if (inlineInput != null) {
+                    inlineInput.requestFocus();
+                    inlineInput.setSelection(inlineInput.length());
+                    getSystemService(InputMethodManager.class).showSoftInput(inlineInput, InputMethodManager.SHOW_IMPLICIT);
+                }
+            });
+            heading.addView(plus, new LinearLayout.LayoutParams(dp(48), -2));
+        }
         add(list, heading, 12);
+    }
+
+    private void clearInlineEntry() {
+        inlineCategory = null;
+        inlineTitle = "";
+        inlineInput = null;
+    }
+
+    private void addInlineEntry(Planner.Category category) {
+        LinearLayout entry = row();
+        EditText field = field("할 일 입력", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        field.setSingleLine(true);
+        field.setText(inlineTitle);
+        field.setContentDescription(category.title + " 할 일 입력");
+        field.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        inlineInput = field;
+        entry.addView(field, new LinearLayout.LayoutParams(0, -2, 1));
+        Button save = button("추가", true);
+        save.setOnClickListener(view -> saveInlineEntry(category, field));
+        entry.addView(save);
+        Button cancel = button("×", false);
+        cancel.setContentDescription("입력 닫기");
+        cancel.setOnClickListener(view -> {
+            getSystemService(InputMethodManager.class).hideSoftInputFromWindow(field.getWindowToken(), 0);
+            clearInlineEntry();
+            render();
+        });
+        entry.addView(cancel, new LinearLayout.LayoutParams(dp(48), -2));
+        field.setOnEditorActionListener((view, action, event) -> {
+            if (action != EditorInfo.IME_ACTION_DONE) return false;
+            saveInlineEntry(category, field);
+            return true;
+        });
+        list.addView(entry);
+    }
+
+    private void saveInlineEntry(Planner.Category category, EditText field) {
+        String title = field.getText().toString().trim();
+        if (busy || title.isEmpty()) return;
+        LocalDate day = selected;
+        mutate("todo_change", "add_task", CloudClient.data("id", UUID.randomUUID().toString(),
+                "title", title, "category_id", category.id, "due_date", day.toString()), null, () -> {
+            if (day.equals(selected) && category.id.equals(inlineCategory)
+                    && inlineInput != null && title.equals(inlineInput.getText().toString().trim())) {
+                inlineInput.setText("");
+            }
+        });
     }
 
     private int categoryColor(String category) {
@@ -553,6 +613,10 @@ public final class MainActivity extends Activity {
     }
 
     private void taskActions(Planner.Task task) {
+        taskActions(task, java.util.Collections.emptyList());
+    }
+
+    private void taskActions(Planner.Task task, List<Planner.Task> peers) {
         LocalDate today = LocalDate.now();
         LocalDate tomorrow = today.plusDays(1);
         List<String> labels = new ArrayList<>();
@@ -567,6 +631,15 @@ public final class MainActivity extends Activity {
         }
         labels.add("다른 날짜로 옮기기");
         actions.add(() -> pickDate(task.date == null ? selected : task.date, date -> moveTask(task, date)));
+        int position = peers.indexOf(task);
+        if (position > 0) {
+            labels.add("위로 옮기기");
+            actions.add(() -> reorderTask(task, peers.get(position - 1), true));
+        }
+        if (position >= 0 && position + 1 < peers.size()) {
+            labels.add("아래로 옮기기");
+            actions.add(() -> reorderTask(task, peers.get(position + 1), false));
+        }
         labels.add("할 일 수정");
         actions.add(() -> editTask(task));
         labels.add("삭제");
@@ -655,6 +728,7 @@ public final class MainActivity extends Activity {
                 else if (item == 2) load(false);
                 else work(() -> { cloud.signOut(); return null; }, ignored -> {
                     planner = null;
+                    clearInlineEntry();
                     lastSnapshot = "";
                     selected = LocalDate.now();
                     loginScreen("");
@@ -743,6 +817,10 @@ public final class MainActivity extends Activity {
     }
 
     private void mutate(String operation, String action, JSONObject payload, AlertDialog editor) {
+        mutate(operation, action, payload, editor, () -> {});
+    }
+
+    private void mutate(String operation, String action, JSONObject payload, AlertDialog editor, Runnable onSaved) {
         work(() -> {
             cloud.change(operation, action, payload);
             try { return fetch(cloud.snapshot()); }
@@ -750,6 +828,7 @@ public final class MainActivity extends Activity {
             catch (Exception ignored) { return null; }
         }, snapshot -> {
             if (editor != null) editor.dismiss();
+            onSaved.run();
             if (snapshot == null) showStatus("저장했어요. 목록은 새로고침 후 확인해 주세요.", false);
             else apply(snapshot, false);
         }, error -> {
