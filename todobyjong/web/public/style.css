@@ -180,10 +180,17 @@ button[aria-pressed="true"] .day-markers .dot { background: currentColor; }
 .bulk-checkbox { display: flex; align-items: center; gap: .5rem; }
 .bulk-checkbox input { min-height: 0; accent-color: var(--leaf); }
 .task-draggable { cursor: grab; user-select: none; -webkit-touch-callout: none; }
-.task-row[data-dragging] { background: var(--surface); border-radius: .55rem; box-shadow: 0 4px 14px var(--backdrop); position: relative; z-index: 1; }
-.task-row[data-dragging] .task-draggable { cursor: grabbing; }
-.task-row[data-drop="before"] { box-shadow: inset 0 2px var(--leaf); }
-.task-row[data-drop="after"] { box-shadow: inset 0 -2px var(--leaf); }
+[data-dragging] { opacity: .4; }
+.drag-preview {
+  position: fixed; z-index: 10; inset: 0 auto auto 0; pointer-events: none;
+  display: flex; align-items: center; gap: .75rem; min-height: 3.35rem; padding: .65rem .95rem;
+  border-radius: .75rem; background: var(--surface); color: var(--ink);
+  box-shadow: 0 6px 18px var(--backdrop); overflow-wrap: anywhere;
+}
+.drag-preview .dot { flex: none; }
+[data-drop="before"] { box-shadow: inset 0 2px var(--leaf); }
+[data-drop="after"] { box-shadow: inset 0 -2px var(--leaf); }
+[data-drop="category"] { background: var(--rail); outline: 1px solid var(--leaf); border-radius: .45rem; }
 .day-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem .85rem; margin-top: 1.65rem; }
 .day-summary strong { font-size: 1rem; }
 .day-progress { display: flex; align-items: center; gap: .85rem; margin: .5rem 0 1.75rem; font-variant-numeric: tabular-nums; }
@@ -228,9 +235,6 @@ button[aria-pressed="true"] .day-count { color: inherit; }
 .week button { display: grid; place-items: center; gap: .1rem; min-width: 0; min-height: 3.85rem; padding: .25rem 0; line-height: 1.2; border-color: transparent; }
 .week button small { font-size: .8rem; }
 .week button strong { font-size: 1.12rem; font-variant-numeric: tabular-nums; }
-.quick-add { display: grid; grid-template-columns: minmax(0, 1fr) minmax(6rem, 10rem) auto; gap: .55rem; margin: 0 0 .85rem; }
-.quick-add input, .quick-add select, .quick-add button { min-height: 3rem; }
-.quick-add input, .quick-add select { width: 100%; border-color: var(--field-line); background-color: var(--paper); }
 .task-section { margin-top: 1.5rem; }
 .task-section > h2 { font-size: 1rem; margin-bottom: .45rem; }
 .task-group { margin-top: 1rem; }
@@ -328,8 +332,6 @@ dialog::backdrop { background: var(--backdrop); }
 @media (width < 26rem) {
   .day-top { align-items: start; }
   .day-controls { margin-inline-start: -.5rem; }
-  .quick-add { gap: .4rem; grid-template-columns: minmax(0, 1fr) minmax(0, 6rem) auto; }
-  .quick-add button { padding-inline: .65rem; }
   .dialog-content, .history-panel { padding: 1rem; }
   .form-row { grid-template-columns: 1fr; }
   .month-grid button { gap: .05rem; }

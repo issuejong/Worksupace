@@ -5,7 +5,6 @@ import { setupSocial } from './social.js';
 const element = (id) => document.getElementById(id);
 const account = element('account');
 const workspace = element('workspace');
-const quick = element('quick-add');
 const taskDialog = element('task-editor');
 const taskActions = element('task-actions');
 const moveForm = element('task-move-form');
@@ -36,6 +35,7 @@ let calendarView = savedCalendarView === 'week' ? 'week' : 'month';
 let showAllTasks = false;
 let categoryFilter = '';
 let inlineDraft;
+let cancelActiveDrag;
 const collapsedCategories = new Set();
 let editingTask;
 let actionTask;
@@ -187,55 +187,86 @@ function renderCategories() {
     return row;
   });
   element('categories').replaceChildren(...rows);
-  const select = element('quick-category');
-  options(select, categoryFilter || select.value);
 }
 
-function enableRowReorder(row, label, task, peers) {
+function dropPosition(element, y) {
+  const rect = element.getBoundingClientRect();
+  return y < rect.top + rect.height / 2 ? 'before' : 'after';
+}
+
+function enableRowReorder(row, label, task, peers, color) {
   row.dataset.taskId = task.id;
-  label.classList.add('task-draggable');
-  label.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown');
+  const status = element('workspace-status');
   const reorder = (anchor, placement) => write('reorder_task', {
     id: task.id, anchor_id: anchor, placement, source_day: task.due_date,
-  }, element('workspace-status'), label, 'layout');
-  label.addEventListener('keydown', (event) => {
-    if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
-    event.preventDefault();
-    const direction = event.key === 'ArrowUp' ? -1 : 1;
-    const anchor = peers[peers.findIndex(({ id }) => id === task.id) + direction];
-    if (anchor) void reorder(anchor.id, direction < 0 ? 'before' : 'after');
-  });
+  }, status, label, 'layout');
+  if (snapshot.task_layout_version && peers.length > 1) {
+    label.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown');
+    label.addEventListener('keydown', (event) => {
+      if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+      event.preventDefault();
+      const direction = event.key === 'ArrowUp' ? -1 : 1;
+      const anchor = peers[peers.findIndex(({ id }) => id === task.id) + direction];
+      if (anchor) void reorder(anchor.id, direction < 0 ? 'before' : 'after');
+    });
+  }
+  enableDrag(row, label, task.title, color, (hit, y) => {
+    const group = hit?.closest('[data-task-category]');
+    if (!group) return undefined;
+    if (group.dataset.taskCategory !== task.category_id) {
+      return { element: group.querySelector('h3'), category: group.dataset.taskCategory, placement: 'category' };
+    }
+    const anchor = hit.closest('[data-task-id]');
+    if (snapshot.task_layout_version && anchor && anchor !== row) {
+      return { element: anchor, placement: dropPosition(anchor, y) };
+    }
+  }, ({ element: anchor, category, placement }) => category
+    ? write('move_task_category', { task, category }, status, label)
+    : reorder(anchor.dataset.taskId, placement));
+}
 
+function enableDrag(source, label, title, color, findTarget, commit) {
+  label.classList.add('task-draggable');
   let origin;
   let target;
-  let dragging = false;
+  let previewCard;
+  let offset;
   let suppressClick = false;
   let hold;
   function preview(x, y) {
-    if (target) delete target.dataset.drop;
-    const hit = document.elementFromPoint(x, y)?.closest('[data-task-id]');
-    target = hit && hit !== row && hit.parentElement === row.parentElement ? hit : undefined;
-    if (target) {
-      const rect = target.getBoundingClientRect();
-      target.dataset.drop = y < rect.top + rect.height / 2 ? 'before' : 'after';
-    }
+    previewCard.style.transform = `translate(${x - offset.x}px, ${y - offset.y}px)`;
+    if (target) delete target.element.dataset.drop;
+    target = findTarget(document.elementFromPoint(x, y), y);
+    if (target) target.element.dataset.drop = target.placement;
   }
   function startDrag() {
-    if (pendingWrite) return;
-    dragging = true;
+    if (pendingWrite || !origin || !source.isConnected) return;
+    const rect = source.getBoundingClientRect();
+    offset = { x: origin.x - rect.left, y: origin.y - rect.top };
+    previewCard = node('div', 'drag-preview');
+    previewCard.setAttribute('aria-hidden', 'true');
+    previewCard.style.width = `${rect.width}px`;
+    previewCard.append(dot(color), node('span', '', title));
+    document.body.append(previewCard);
     suppressClick = true;
-    row.dataset.dragging = '';
+    source.dataset.dragging = '';
+    cancelActiveDrag = () => finish(false);
+    preview(origin.x, origin.y);
   }
   function finish(drop) {
     clearTimeout(hold);
     if (target) {
-      if (drop) void reorder(target.dataset.taskId, target.dataset.drop);
-      delete target.dataset.drop;
+      delete target.element.dataset.drop;
+      if (drop) { closeInlineEntry(); void commit(target); }
     }
-    delete row.dataset.dragging;
+    if (previewCard) {
+      delete source.dataset.dragging;
+      previewCard.remove();
+      previewCard = undefined;
+      cancelActiveDrag = undefined;
+    }
     target = undefined;
     origin = undefined;
-    dragging = false;
   }
 
   label.addEventListener('click', (event) => {
@@ -245,13 +276,13 @@ function enableRowReorder(row, label, task, peers) {
   label.addEventListener('pointerdown', (event) => {
     if (event.pointerType === 'touch' || event.button !== 0 || pendingWrite) return;
     suppressClick = false;
-    origin = event.clientY;
+    origin = { x: event.clientX, y: event.clientY };
     label.setPointerCapture(event.pointerId);
   });
   label.addEventListener('pointermove', (event) => {
     if (!label.hasPointerCapture(event.pointerId) || origin === undefined) return;
-    if (!dragging && Math.abs(event.clientY - origin) >= 5) startDrag();
-    if (dragging) preview(event.clientX, event.clientY);
+    if (!previewCard && Math.abs(event.clientY - origin.y) >= 5) startDrag();
+    if (previewCard) preview(event.clientX, event.clientY);
   });
   label.addEventListener('pointerup', (event) => { if (event.pointerType !== 'touch') finish(true); });
   label.addEventListener('lostpointercapture', (event) => { if (event.pointerType !== 'touch') finish(false); });
@@ -266,21 +297,21 @@ function enableRowReorder(row, label, task, peers) {
   label.addEventListener('touchmove', (event) => {
     if (!origin || event.touches.length !== 1) return finish(false);
     const { clientX, clientY } = event.touches[0];
-    if (!dragging && Math.hypot(clientX - origin.x, clientY - origin.y) > 8) return finish(false);
-    if (dragging) {
+    if (!previewCard && Math.hypot(clientX - origin.x, clientY - origin.y) > 8) return finish(false);
+    if (previewCard) {
       if (event.cancelable) event.preventDefault();
       preview(clientX, clientY);
     }
   }, { passive: false });
   label.addEventListener('touchend', (event) => {
-    if (dragging && event.cancelable) event.preventDefault();
+    if (previewCard && event.cancelable) event.preventDefault();
     finish(true);
   }, { passive: false });
   label.addEventListener('touchcancel', () => finish(false));
-  label.addEventListener('contextmenu', (event) => { if (dragging) event.preventDefault(); });
+  label.addEventListener('contextmenu', (event) => { if (previewCard) event.preventDefault(); });
 }
 
-function taskRow(task, context, peers) {
+function taskRow(task, context, peers, category) {
   const row = node('li', 'task-row');
   row.dataset.done = task.is_complete;
   const check = node('label', 'check');
@@ -306,9 +337,10 @@ function taskRow(task, context, peers) {
     const move = control('move', '오늘로', () => write('move_task', { id: task.id, due_date: dateKey(new Date()) }, element('overdue-status'), move));
     move.setAttribute('aria-label', `${task.title} 오늘로 옮기기`);
     row.append(move);
-  } else if (context === 'selected' && snapshot.task_layout_version && peers.length > 1) {
-    enableRowReorder(row, edit, task, peers);
   } else {
+    if (context === 'selected' && (snapshot.categories.length > 1 || (snapshot.task_layout_version && peers.length > 1))) {
+      enableRowReorder(row, edit, task, peers, category.color);
+    }
     const actions = control('icon-button task-more', '⋮', () => openTaskActions(task));
     actions.setAttribute('aria-label', `${task.title} 옵션`);
     actions.setAttribute('aria-haspopup', 'dialog');
@@ -398,6 +430,15 @@ function inlineEntry(category, draft) {
   return form;
 }
 
+function closeInlineEntry() {
+  inlineDraft = undefined;
+  element('lists').querySelector('.inline-task-entry')?.remove();
+}
+
+document.addEventListener('click', (event) => {
+  if (inlineDraft && !event.target.closest('.inline-task-entry, .category-quick-add')) closeInlineEntry();
+});
+
 function section(tasks, context, title) {
   const panel = node('section', context === 'selected' ? '' : 'task-section');
   if (title) panel.append(node('h2', '', title));
@@ -408,6 +449,7 @@ function section(tasks, context, title) {
     const group = node('div', 'task-group');
     const heading = node('h3');
     if (context === 'selected') {
+      group.dataset.taskCategory = category.id;
       const collapsed = collapsedCategories.has(category.id);
       const toggle = control('category-disclosure', '', () => {
         if (collapsed) collapsedCategories.delete(category.id);
@@ -429,12 +471,26 @@ function section(tasks, context, title) {
       add.dataset.focus = `add-${category.id}`;
       add.setAttribute('aria-label', `${category.title}에 할 일 추가`);
       heading.append(toggle, add);
+      if (Array.isArray(snapshot.routines) && !categoryFilter && snapshot.categories.length > 1) {
+        enableDrag(heading, toggle, category.title, category.color, (hit, y) => {
+          const other = hit?.closest('[data-task-category]');
+          if (!other || other === group) return undefined;
+          return { element: other, category: other.dataset.taskCategory, placement: dropPosition(other, y) };
+        }, ({ category: anchor, placement }) => {
+          const ids = snapshot.categories.map(({ id }) => id).filter((id) => id !== category.id);
+          const index = ids.indexOf(anchor);
+          if (index >= 0) {
+            ids.splice(index + (placement === 'after' ? 1 : 0), 0, category.id);
+            return write('reorder_categories', { ids }, element('workspace-status'), toggle, true);
+          }
+        });
+      }
     } else heading.append(dot(category.color), category.title);
     group.append(heading);
     if (context !== 'selected' || !collapsedCategories.has(category.id)) {
       if (grouped.length) {
         const list = node('ul', 'task-list');
-        list.append(...grouped.map((task) => taskRow(task, context, grouped)));
+        list.append(...grouped.map((task) => taskRow(task, context, grouped, category)));
         group.append(list);
       }
       if (context === 'selected' && inlineDraft?.category === category.id && inlineDraft.day === dateKey(selected)) {
@@ -453,6 +509,7 @@ function renderOverdue() {
 }
 
 function render() {
+  cancelActiveDrag?.();
   const focused = document.activeElement?.dataset.focus;
   const activeScope = calendarDialog.open ? calendarDialog : workspace;
   const today = dateKey(new Date());
@@ -466,7 +523,6 @@ function render() {
   element('day-controls').hidden = showAllTasks;
   element('day-progress').hidden = showAllTasks;
   element('list-actions-open').hidden = showAllTasks;
-  quick.hidden = showAllTasks;
   element('routines-open').hidden = !Array.isArray(snapshot.routines);
   if (showAllTasks) {
     element('tasks-left').textContent = `할 일 ${tasks.length}개`;
@@ -520,7 +576,6 @@ function showLogin(content = '') {
   inlineDraft = undefined;
   collapsedCategories.clear();
   element('lists').replaceChildren();
-  element('quick-title').value = '';
   message(element('login-status'), content);
 }
 
@@ -579,7 +634,8 @@ async function write(kind, payload, status, button, planner = false) {
   if (button) button.disabled = true;
   message(status, '');
   try {
-    if (planner === 'layout') await cloud.layoutChange(kind, payload);
+    if (kind === 'move_task_category') await cloud.moveTaskCategory(payload.task, payload.category);
+    else if (planner === 'layout') await cloud.layoutChange(kind, payload);
     else if (planner) await cloud.plannerChange(kind, payload);
     else await cloud.change(kind, payload);
   }
@@ -798,15 +854,6 @@ loginForm.addEventListener('submit', async (event) => {
     message(element('login-status'), errorMessage(error));
   }
   finally { button.disabled = false; }
-});
-
-quick.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const title = quick.elements.title.value.trim();
-  if (!title) return quick.elements.title.focus();
-  const added = await write('add_task', { id: crypto.randomUUID(), title, category_id: quick.elements.category_id.value, due_date: dateKey(selected) },
-    element('workspace-status'), quick.querySelector('[type="submit"]'));
-  if (added && quick.elements.title.value.trim() === title) quick.elements.title.value = '';
 });
 
 taskForm.elements.due_date.addEventListener('input', () => { taskForm.elements.repeat_rule.disabled = !taskForm.elements.due_date.value; });
