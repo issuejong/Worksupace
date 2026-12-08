@@ -216,7 +216,10 @@ function enableRowReorder(row, label, task, peers, color) {
     if (group.dataset.taskCategory !== task.category_id) {
       return { element: group.querySelector('h3'), category: group.dataset.taskCategory, placement: 'category' };
     }
-    const anchor = hit.closest('[data-task-id]');
+    const anchor = Array.from(row.parentElement.children).find((peer) => {
+      const rect = peer.getBoundingClientRect();
+      return y >= rect.top && y < rect.bottom;
+    });
     if (snapshot.task_layout_version && anchor && anchor !== row) {
       return { element: anchor, placement: dropPosition(anchor, y) };
     }
@@ -231,13 +234,57 @@ function enableDrag(source, label, title, color, findTarget, commit) {
   let target;
   let previewCard;
   let offset;
+  let slot;
+  let shifted = [];
+  let point;
+  let scrollFrame;
+  let settling = false;
   let suppressClick = false;
   let hold;
+  function clearSlot() {
+    for (const row of shifted) row.style.removeProperty('--drag-shift');
+    shifted = [];
+    delete source.dataset.dragSlot;
+    slot.hidden = true;
+  }
   function preview(x, y) {
-    previewCard.style.transform = `translate(${x - offset.x}px, ${y - offset.y}px)`;
-    if (target) delete target.element.dataset.drop;
-    target = findTarget(document.elementFromPoint(x, y), y);
-    if (target) target.element.dataset.drop = target.placement;
+    point = { x, y };
+    const left = Math.max(6, Math.min(x - offset.x, innerWidth - previewCard.offsetWidth - 6));
+    previewCard.style.transform = `translate3d(${left}px, ${y - offset.y}px, 0)`;
+    const next = findTarget(document.elementFromPoint(x, y), y);
+    if (target?.element !== next?.element || target?.placement !== next?.placement) {
+      if (target) delete target.element.dataset.drop;
+      clearSlot();
+      target = next;
+      if (target) target.element.dataset.drop = target.placement;
+    }
+    const anchor = target?.element;
+    if (!source.matches('.task-row') || !anchor || anchor.parentElement !== source.parentElement) return;
+    const rows = Array.from(source.parentElement.children);
+    const from = rows.indexOf(source);
+    const to = rows.indexOf(anchor) + (target.placement === 'after' ? 1 : 0);
+    const down = to > from;
+    const rect = source.getBoundingClientRect();
+    const boundary = anchor.getBoundingClientRect();
+    shifted = down ? rows.slice(from + 1, to) : rows.slice(to, from);
+    for (const row of shifted) row.style.setProperty('--drag-shift', `${rect.height * (down ? -1 : 1)}px`);
+    if (!shifted.length) return;
+    source.dataset.dragSlot = '';
+    slot.hidden = false;
+    const edge = target.placement === 'after' ? boundary.bottom : boundary.top;
+    slot.style.transform = `translate3d(${rect.left}px, ${down ? edge - rect.height : edge}px, 0)`;
+  }
+  function scrollNearEdge() {
+    if (!previewCard || settling) return;
+    const edge = 86;
+    const bottom = innerHeight - (innerWidth < 760 ? 60 : 0);
+    const delta = Math.max(0, point.y - bottom + edge) - Math.max(0, edge - point.y);
+    if (delta) {
+      const before = scrollY;
+      window.scrollBy(0, Math.max(-15, Math.min(15, delta / 6)));
+      if (scrollY !== before) preview(point.x, point.y);
+    }
+    scrollFrame = requestAnimationFrame(scrollNearEdge);
   }
   function startDrag() {
     if (pendingWrite || !origin || !source.isConnected) return;
@@ -245,26 +292,42 @@ function enableDrag(source, label, title, color, findTarget, commit) {
     offset = { x: origin.x - rect.left, y: origin.y - rect.top };
     previewCard = node('div', 'drag-preview');
     previewCard.setAttribute('aria-hidden', 'true');
-    previewCard.style.width = `${rect.width}px`;
+    previewCard.style.width = `${Math.min(rect.width, innerWidth - 12)}px`;
+    previewCard.style.minHeight = `${rect.height}px`;
+    slot = node('div', 'drag-slot');
+    slot.hidden = true;
+    slot.setAttribute('aria-hidden', 'true');
+    slot.style.width = `${rect.width}px`;
+    slot.style.height = `${rect.height}px`;
+    document.body.append(slot);
     previewCard.append(dot(color), node('span', '', title));
     document.body.append(previewCard);
     suppressClick = true;
     source.dataset.dragging = '';
     cancelActiveDrag = () => finish(false);
     preview(origin.x, origin.y);
+    scrollFrame = requestAnimationFrame(scrollNearEdge);
   }
   function finish(drop) {
     clearTimeout(hold);
-    if (target) {
-      delete target.element.dataset.drop;
-      if (drop) { closeInlineEntry(); void commit(target); }
+    cancelAnimationFrame(scrollFrame);
+    if (drop && target && !settling) {
+      settling = true;
+      closeInlineEntry();
+      previewCard.classList.add('is-settling');
+      void Promise.resolve(commit(target)).finally(() => { if (settling) finish(false); });
+      return;
     }
+    if (target) delete target.element.dataset.drop;
     if (previewCard) {
+      clearSlot();
       delete source.dataset.dragging;
       previewCard.remove();
+      slot.remove();
       previewCard = undefined;
       cancelActiveDrag = undefined;
     }
+    settling = false;
     target = undefined;
     origin = undefined;
   }
@@ -274,7 +337,7 @@ function enableDrag(source, label, title, color, findTarget, commit) {
     suppressClick = false;
   }, { capture: true });
   label.addEventListener('pointerdown', (event) => {
-    if (event.pointerType === 'touch' || event.button !== 0 || pendingWrite) return;
+    if (event.pointerType === 'touch' || event.button !== 0 || pendingWrite || settling) return;
     suppressClick = false;
     origin = { x: event.clientX, y: event.clientY };
     label.setPointerCapture(event.pointerId);
@@ -285,7 +348,7 @@ function enableDrag(source, label, title, color, findTarget, commit) {
     if (previewCard) preview(event.clientX, event.clientY);
   });
   label.addEventListener('pointerup', (event) => { if (event.pointerType !== 'touch') finish(true); });
-  label.addEventListener('lostpointercapture', (event) => { if (event.pointerType !== 'touch') finish(false); });
+  label.addEventListener('lostpointercapture', (event) => { if (event.pointerType !== 'touch' && !settling) finish(false); });
 
   label.addEventListener('touchstart', (event) => {
     if (event.touches.length !== 1 || pendingWrite) return;
