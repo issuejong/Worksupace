@@ -218,27 +218,43 @@ struct CategoryManager: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
     @State private var editing: CategorySelection?
+    @State private var targetID: String?
+    @State private var draggedID: String?
 
     var body: some View {
         EditorPanel(title: "카테고리 관리") {
             List(Array(store.categories.enumerated()), id: \.element.id) { index, category in
                 HStack {
-                    Button { editing = CategorySelection(category: category) } label: {
-                        HStack(spacing: 8) {
-                            Circle().fill(DeskPalette(scheme: scheme).category(category.color)).frame(width: 8, height: 8)
-                                .accessibilityHidden(true)
-                            Text(category.title)
+                    let title = categoryTitle(category)
+                    if store.plannerAvailable, store.categories.count > 1 {
+                        title.onDrag {
+                            draggedID = category.id
+                            return NSItemProvider(object: "category:\(category.id)" as NSString)
+                        } preview: {
+                            Label(category.title, systemImage: "circle.fill")
+                                .padding(12)
+                                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
                         }
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("카테고리를 편집합니다")
+                    } else { title }
 
                     if store.plannerAvailable {
                         positionButton(category, icon: "arrow.up", label: "위로", offset: -1, enabled: index > 0)
                         positionButton(category, icon: "arrow.down", label: "아래로", offset: 1, enabled: index + 1 < store.categories.count)
                     }
+                }
+                .contentShape(Rectangle())
+                .background(targetID == category.id && draggedID != category.id
+                            ? DeskPalette(scheme: scheme).field : .clear, in: RoundedRectangle(cornerRadius: 7))
+                .dropDestination(for: String.self) { items, point in
+                    defer { draggedID = nil; targetID = nil }
+                    guard store.plannerAvailable, !store.isSaving, items.count == 1,
+                          let source = store.categories.first(where: { "category:\($0.id)" == items.first }),
+                          source.id != category.id else { return false }
+                    Task { await store.moveCategory(source, relativeTo: category, before: point.y < 22) }
+                    return true
+                } isTargeted: { targeted in
+                    if targeted { targetID = category.id }
+                    else if targetID == category.id { targetID = nil }
                 }
             }
         } actions: {
@@ -248,6 +264,20 @@ struct CategoryManager: View {
                 .buttonStyle(.borderedProminent)
         }
         .sheet(item: $editing) { CategoryEditor(store: store, category: $0.category) }
+    }
+
+    private func categoryTitle(_ category: DaymarkCategory) -> some View {
+        Button { editing = CategorySelection(category: category) } label: {
+            HStack(spacing: 8) {
+                Circle().fill(DeskPalette(scheme: scheme).category(category.color)).frame(width: 8, height: 8)
+                    .accessibilityHidden(true)
+                Text(category.title)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("카테고리를 편집합니다")
     }
 
     private func positionButton(_ category: DaymarkCategory, icon: String, label: String, offset: Int, enabled: Bool) -> some View {
