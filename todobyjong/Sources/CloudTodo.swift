@@ -244,6 +244,17 @@ final class CloudTodoClient {
         let _: Empty = try await rpc("todo_task_layout_change", body: Change(kind: kind, payload: payload))
     }
 
+    func moveTaskCategory(_ task: DaymarkTask, on day: Date, to category: DaymarkCategory) async throws {
+        let body = try JSONEncoder().encode(["category_id": category.id])
+        let filters = ["select": "id", "id": "eq.\(task.id)", "due_date": "eq.\(CloudDate.key(day))",
+                       "category_id": "eq.\(task.categoryID)"]
+        let data = try await rest(path: "todo_tasks", method: "PATCH", filters: filters, body: body,
+                                  prefer: "return=representation")
+        guard try JSONDecoder().decode([[String: String]].self, from: data).count == 1 else {
+            throw CloudError.requestFailed
+        }
+    }
+
     func importTasks(_ payload: CloudImport, source: String) async throws -> CloudImportResult {
         try await rpc("todo_import", body: ImportRequest(payload: payload, source: source))
     }
@@ -283,7 +294,8 @@ final class CloudTodoClient {
         }
     }
 
-    private func rest(path: String, method: String, filters: [String: String] = [:], body: Data? = nil) async throws -> Data {
+    private func rest(path: String, method: String, filters: [String: String] = [:], body: Data? = nil,
+                      prefer: String? = nil) async throws -> Data {
         guard let current = session else { throw CloudError.expired }
         if current.expires_at < Date().timeIntervalSince1970 + 45 { try await refresh() }
         let endpoint = configuration.url.appending(path: "rest/v1/\(path)")
@@ -292,6 +304,7 @@ final class CloudTodoClient {
         func send() async throws -> Data {
             var authenticated = request(url, token: session?.access_token, body: body)
             authenticated.httpMethod = method
+            if let prefer { authenticated.setValue(prefer, forHTTPHeaderField: "Prefer") }
             return try await Self.responseData(authenticated)
         }
         do {
