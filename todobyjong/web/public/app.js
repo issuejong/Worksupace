@@ -35,6 +35,7 @@ const savedCalendarView = localStorage.getItem('todobyjong-calendar-view');
 let calendarView = savedCalendarView === 'week' ? 'week' : 'month';
 let showAllTasks = false;
 let categoryFilter = '';
+let inlineDraft;
 const collapsedCategories = new Set();
 let editingTask;
 let actionTask;
@@ -67,6 +68,7 @@ function dot(color) {
 }
 
 function selectDay(date) {
+  if (dateKey(date) !== dateKey(selected)) inlineDraft = undefined;
   selected = date;
   showAllTasks = false;
   render();
@@ -189,52 +191,93 @@ function renderCategories() {
   options(select, categoryFilter || select.value);
 }
 
-function reorderControl(row, task, peers) {
+function enableRowReorder(row, label, task, peers) {
   row.dataset.taskId = task.id;
-  let suppressClick = false;
-  const handle = control('icon-button drag-handle', '⠿', (event) => {
-    if (!suppressClick || event.detail === 0) openTaskActions(task);
-  });
-  handle.dataset.focus = `drag-${task.id}`;
-  handle.setAttribute('aria-label', `${task.title} 순서 이동`);
-  handle.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown');
+  label.classList.add('task-draggable');
+  label.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown');
   const reorder = (anchor, placement) => write('reorder_task', {
     id: task.id, anchor_id: anchor, placement, source_day: task.due_date,
-  }, element('workspace-status'), handle, 'layout');
-  handle.addEventListener('keydown', (event) => {
+  }, element('workspace-status'), label, 'layout');
+  label.addEventListener('keydown', (event) => {
     if (!['ArrowUp', 'ArrowDown'].includes(event.key)) return;
     event.preventDefault();
     const direction = event.key === 'ArrowUp' ? -1 : 1;
     const anchor = peers[peers.findIndex(({ id }) => id === task.id) + direction];
     if (anchor) void reorder(anchor.id, direction < 0 ? 'before' : 'after');
   });
+
+  let origin;
   let target;
-  let start;
-  handle.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0 || pendingWrite) return;
-    suppressClick = false;
-    start = event.clientY;
-    handle.setPointerCapture(event.pointerId);
-  });
-  handle.addEventListener('pointermove', (event) => {
-    if (!handle.hasPointerCapture(event.pointerId)) return;
-    if (Math.abs(event.clientY - start) >= 5) suppressClick = true;
+  let dragging = false;
+  let suppressClick = false;
+  let hold;
+  function preview(x, y) {
     if (target) delete target.dataset.drop;
-    const hit = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-task-id]');
-    target = Math.abs(event.clientY - start) >= 5 && hit !== row && hit?.parentElement === row.parentElement ? hit : undefined;
+    const hit = document.elementFromPoint(x, y)?.closest('[data-task-id]');
+    target = hit && hit !== row && hit.parentElement === row.parentElement ? hit : undefined;
     if (target) {
       const rect = target.getBoundingClientRect();
-      target.dataset.drop = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+      target.dataset.drop = y < rect.top + rect.height / 2 ? 'before' : 'after';
     }
-  });
-  handle.addEventListener('pointerup', () => {
-    if (target) void reorder(target.dataset.taskId, target.dataset.drop);
-  });
-  handle.addEventListener('lostpointercapture', () => {
-    if (target) delete target.dataset.drop;
+  }
+  function startDrag() {
+    if (pendingWrite) return;
+    dragging = true;
+    suppressClick = true;
+    row.dataset.dragging = '';
+  }
+  function finish(drop) {
+    clearTimeout(hold);
+    if (target) {
+      if (drop) void reorder(target.dataset.taskId, target.dataset.drop);
+      delete target.dataset.drop;
+    }
+    delete row.dataset.dragging;
     target = undefined;
+    origin = undefined;
+    dragging = false;
+  }
+
+  label.addEventListener('click', (event) => {
+    if (suppressClick && event.detail !== 0) event.stopImmediatePropagation();
+    suppressClick = false;
+  }, { capture: true });
+  label.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'touch' || event.button !== 0 || pendingWrite) return;
+    suppressClick = false;
+    origin = event.clientY;
+    label.setPointerCapture(event.pointerId);
   });
-  return handle;
+  label.addEventListener('pointermove', (event) => {
+    if (!label.hasPointerCapture(event.pointerId) || origin === undefined) return;
+    if (!dragging && Math.abs(event.clientY - origin) >= 5) startDrag();
+    if (dragging) preview(event.clientX, event.clientY);
+  });
+  label.addEventListener('pointerup', (event) => { if (event.pointerType !== 'touch') finish(true); });
+  label.addEventListener('lostpointercapture', (event) => { if (event.pointerType !== 'touch') finish(false); });
+
+  label.addEventListener('touchstart', (event) => {
+    if (event.touches.length !== 1 || pendingWrite) return;
+    suppressClick = false;
+    const { clientX, clientY } = event.touches[0];
+    origin = { x: clientX, y: clientY };
+    hold = setTimeout(startDrag, 300);
+  }, { passive: true });
+  label.addEventListener('touchmove', (event) => {
+    if (!origin || event.touches.length !== 1) return finish(false);
+    const { clientX, clientY } = event.touches[0];
+    if (!dragging && Math.hypot(clientX - origin.x, clientY - origin.y) > 8) return finish(false);
+    if (dragging) {
+      if (event.cancelable) event.preventDefault();
+      preview(clientX, clientY);
+    }
+  }, { passive: false });
+  label.addEventListener('touchend', (event) => {
+    if (dragging && event.cancelable) event.preventDefault();
+    finish(true);
+  }, { passive: false });
+  label.addEventListener('touchcancel', () => finish(false));
+  label.addEventListener('contextmenu', (event) => { if (dragging) event.preventDefault(); });
 }
 
 function taskRow(task, context, peers) {
@@ -264,7 +307,7 @@ function taskRow(task, context, peers) {
     move.setAttribute('aria-label', `${task.title} 오늘로 옮기기`);
     row.append(move);
   } else if (context === 'selected' && snapshot.task_layout_version && peers.length > 1) {
-    row.append(reorderControl(row, task, peers));
+    enableRowReorder(row, edit, task, peers);
   } else {
     const actions = control('icon-button task-more', '⋮', () => openTaskActions(task));
     actions.setAttribute('aria-label', `${task.title} 옵션`);
@@ -316,13 +359,52 @@ function routineSection(entries) {
   return section;
 }
 
+function inlineEntry(category, draft) {
+  const form = node('form', 'inline-task-entry');
+  const input = node('input');
+  input.name = 'title';
+  input.required = true;
+  input.placeholder = '할 일 입력';
+  input.value = draft.title;
+  input.dataset.focus = `inline-${category.id}`;
+  input.setAttribute('aria-label', `${category.title} 할 일 입력`);
+  input.addEventListener('input', () => { draft.title = input.value; });
+  const cancel = control('icon-button', '×', () => {
+    inlineDraft = undefined;
+    render();
+    element('lists').querySelector(`[data-focus="add-${CSS.escape(category.id)}"]`)?.focus();
+  });
+  cancel.setAttribute('aria-label', '입력 닫기');
+  const submit = node('button', 'primary', '추가');
+  submit.type = 'submit';
+  const status = node('p', 'error');
+  status.setAttribute('role', 'alert');
+  status.hidden = true;
+  form.append(input, submit, cancel, status);
+  form.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !pendingWrite) { event.preventDefault(); cancel.click(); }
+  });
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const title = draft.title.trim();
+    if (!title || pendingWrite) return;
+    if (await write('add_task', { id: crypto.randomUUID(), title, category_id: category.id, due_date: draft.day },
+      status, submit) && inlineDraft === draft && draft.title.trim() === title) {
+      draft.title = '';
+      const current = element('lists').querySelector(`[data-focus="inline-${CSS.escape(category.id)}"]`);
+      if (current) { current.value = ''; current.focus(); }
+    }
+  });
+  return form;
+}
+
 function section(tasks, context, title) {
   const panel = node('section', context === 'selected' ? '' : 'task-section');
   if (title) panel.append(node('h2', '', title));
   const byCategory = Map.groupBy(tasks, (task) => task.category_id);
   for (const category of snapshot.categories) {
-    const grouped = byCategory.get(category.id);
-    if (!grouped?.length) continue;
+    const grouped = byCategory.get(category.id) ?? [];
+    if (context === 'selected' ? !visibleCategory(category.id) : !grouped.length) continue;
     const group = node('div', 'task-group');
     const heading = node('h3');
     if (context === 'selected') {
@@ -336,17 +418,28 @@ function section(tasks, context, title) {
       toggle.setAttribute('aria-expanded', String(!collapsed));
       toggle.append(dot(category.color), node('span', '', category.title), node('small', 'muted', grouped.length));
       const add = control('icon-button category-quick-add', '+', () => {
-        element('quick-category').value = category.id;
-        element('quick-title').focus();
+        const day = dateKey(selected);
+        if (inlineDraft?.category !== category.id || inlineDraft.day !== day) {
+          inlineDraft = { category: category.id, day, title: '' };
+        }
+        collapsedCategories.delete(category.id);
+        render();
+        element('lists').querySelector(`[data-focus="inline-${CSS.escape(category.id)}"]`)?.focus();
       });
+      add.dataset.focus = `add-${category.id}`;
       add.setAttribute('aria-label', `${category.title}에 할 일 추가`);
       heading.append(toggle, add);
     } else heading.append(dot(category.color), category.title);
     group.append(heading);
     if (context !== 'selected' || !collapsedCategories.has(category.id)) {
-      const list = node('ul', 'task-list');
-      list.append(...grouped.map((task) => taskRow(task, context, grouped)));
-      group.append(list);
+      if (grouped.length) {
+        const list = node('ul', 'task-list');
+        list.append(...grouped.map((task) => taskRow(task, context, grouped)));
+        group.append(list);
+      }
+      if (context === 'selected' && inlineDraft?.category === category.id && inlineDraft.day === dateKey(selected)) {
+        group.append(inlineEntry(category, inlineDraft));
+      }
     }
     panel.append(group);
   }
@@ -396,7 +489,7 @@ function render() {
   element('completion-percent').textContent = `${percent}%`;
   const groups = [];
   if (routines.length) groups.push(routineSection(routines));
-  if (scheduled.length) groups.push(section(scheduled, 'selected'));
+  if (snapshot.categories.length) groups.push(section(scheduled, 'selected'));
   if (!groups.length) groups.push(node('p', 'empty', '이날에 등록된 할 일이 없어요.'));
   if (day === today && unscheduled.length) groups.push(section(unscheduled, 'unscheduled', '날짜 미정'));
   element('lists').replaceChildren(...groups);
@@ -424,6 +517,7 @@ function showLogin(content = '') {
   snapshot = { categories: [], tasks: [] };
   categoryFilter = '';
   showAllTasks = false;
+  inlineDraft = undefined;
   collapsedCategories.clear();
   element('lists').replaceChildren();
   element('quick-title').value = '';
@@ -934,6 +1028,7 @@ element('logout').addEventListener('click', async () => {
 for (const button of document.querySelectorAll('[data-close]')) button.addEventListener('click', () => button.closest('dialog').close());
 for (const button of document.querySelectorAll('[data-period]')) button.addEventListener('click', () => {
   const direction = Number(button.dataset.period);
+  inlineDraft = undefined;
   selected = calendarView === 'month' ? offsetMonth(selected, direction) : offsetDate(selected, direction * 7);
   render();
 });
