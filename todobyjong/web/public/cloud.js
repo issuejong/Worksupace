@@ -130,11 +130,36 @@ class Cloud {
   }
 
   snapshot() { return this.rpc('todo_snapshot'); }
-  async moveTaskCategory(task, category) {
+  async moveTaskCategory(task, category, anchor, placement) {
+    if (anchor) {
+      try {
+        return await this.rpc('todo_drop_task_category', { payload: {
+          id: task.id, source_category: task.category_id, target_category: category,
+          source_day: task.due_date, anchor_id: anchor, placement,
+        } });
+      } catch (error) {
+        if (error.code !== 'PGRST202') throw error;
+      }
+    }
     const changed = await this.table('todo_tasks', {
       select: 'id', id: `eq.${task.id}`, due_date: `eq.${task.due_date}`, category_id: `eq.${task.category_id}`,
     }, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: { category_id: category } });
     if (changed?.length !== 1) throw new Error('할 일의 위치가 바뀌었어요. 새로고침한 뒤 다시 옮겨 주세요.');
+    if (anchor) {
+      try { await this.layoutChange('reorder_task', { id: task.id, source_day: task.due_date, anchor_id: anchor, placement }); }
+      catch (error) {
+        if (error instanceof SessionExpired) throw error;
+        return '카테고리는 옮겼지만 지정한 순서를 저장하지 못했어요.';
+      }
+    }
+  }
+  async saveRoutine(kind, payload) {
+    try { return await this.rpc('todo_save_routine', { kind, payload }); }
+    catch (error) {
+      if (error.code !== 'PGRST202') throw error;
+      if (payload.manual_add) throw new Error('직접 추가를 사용하려면 동기화 서버 업데이트가 필요해요.');
+      return this.plannerChange(kind, payload);
+    }
   }
   plannerChange(kind, payload) { return this.rpc('todo_planner_change', { kind, payload }); }
   layoutChange(kind, payload) { return this.rpc('todo_task_layout_change', { kind, payload }); }

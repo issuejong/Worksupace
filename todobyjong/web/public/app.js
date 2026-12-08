@@ -97,11 +97,11 @@ function applyTheme(preference) {
 
 function visibleCategory(id) { return !categoryFilter || id === categoryFilter; }
 
-function routinesFor(day, filter = visibleCategory) {
+function routinesFor(day, filter = visibleCategory, includeSuggestions = false) {
   const statuses = new Map((snapshot.routine_days ?? []).filter((entry) => entry.scheduled_on === day)
     .map((entry) => [entry.routine_id, entry.status]));
   return (snapshot.routines ?? []).filter((routine) => filter(routine.category_id)
-    && (statuses.has(routine.id) || routineOccurs(routine, day)))
+    && (statuses.has(routine.id) || ((includeSuggestions || !routine.manual_add) && routineOccurs(routine, day))))
     .map((routine) => ({ routine, day, status: statuses.get(routine.id) }))
     .sort((a, b) => (a.routine.time_of_day ?? '24:00').localeCompare(b.routine.time_of_day ?? '24:00'));
 }
@@ -213,18 +213,23 @@ function enableRowReorder(row, label, task, peers, color) {
   enableDrag(row, label, task.title, color, (hit, y) => {
     const group = hit?.closest('[data-task-category]');
     if (!group) return undefined;
-    if (group.dataset.taskCategory !== task.category_id) {
-      return { element: group.querySelector('h3'), category: group.dataset.taskCategory, placement: 'category' };
-    }
-    const anchor = Array.from(row.parentElement.children).find((peer) => {
+    const crossCategory = group.dataset.taskCategory !== task.category_id;
+    const list = group.querySelector('.scheduled-tasks');
+    const rows = [...(list?.children ?? [])];
+    const anchor = rows.find((peer) => {
       const rect = peer.getBoundingClientRect();
       return y >= rect.top && y < rect.bottom;
     });
+    if (crossCategory) {
+      const next = anchor ?? (rows.length && y < list.getBoundingClientRect().top ? rows[0] : rows.at(-1));
+      const placement = next ? dropPosition(next, y) : 'category';
+      return { element: next ?? group.querySelector('h3'), category: group.dataset.taskCategory, list, placement };
+    }
     if (snapshot.task_layout_version && anchor && anchor !== row) {
       return { element: anchor, placement: dropPosition(anchor, y) };
     }
   }, ({ element: anchor, category, placement }) => category
-    ? write('move_task_category', { task, category }, status, label)
+    ? write('move_task_category', { task, category, anchor: anchor.dataset.taskId, placement }, status, label)
     : reorder(anchor.dataset.taskId, placement));
 }
 
@@ -244,6 +249,7 @@ function enableDrag(source, label, title, color, findTarget, commit) {
   function clearSlot() {
     for (const row of shifted) row.style.removeProperty('--drag-shift');
     shifted = [];
+    target?.list?.style.removeProperty('--drag-room');
     delete source.dataset.dragSlot;
     slot.hidden = true;
   }
@@ -259,7 +265,22 @@ function enableDrag(source, label, title, color, findTarget, commit) {
       if (target) target.element.dataset.drop = target.placement;
     }
     const anchor = target?.element;
-    if (!source.matches('.task-row') || !anchor || anchor.parentElement !== source.parentElement) return;
+    if (!source.matches('.task-row') || !anchor) return;
+    if (target.category) {
+      const rect = source.getBoundingClientRect();
+      const boundary = anchor.getBoundingClientRect();
+      const list = target.list;
+      const rows = [...(list?.children ?? [])];
+      const insertion = rows.indexOf(anchor) + (target.placement === 'after' ? 1 : 0);
+      if (list) list.style.setProperty('--drag-room', `${rect.height}px`);
+      shifted = insertion < 0 ? [] : rows.slice(insertion);
+      for (const row of shifted) row.style.setProperty('--drag-shift', `${rect.height}px`);
+      const edge = target.placement === 'before' ? boundary.top : boundary.bottom;
+      slot.hidden = false;
+      slot.style.transform = `translate3d(${boundary.left}px, ${edge}px, 0)`;
+      return;
+    }
+    if (anchor.parentElement !== source.parentElement) return;
     const rows = Array.from(source.parentElement.children);
     const from = rows.indexOf(source);
     const to = rows.indexOf(anchor) + (target.placement === 'after' ? 1 : 0);
@@ -415,8 +436,19 @@ function taskRow(task, context, peers, category) {
 function routineRow(entry) {
   const { routine, day, status } = entry;
   const row = node('li', 'task-row');
-  const category = snapshot.categories.find((item) => item.id === routine.category_id);
   row.dataset.done = status === 'completed' || status === 'skipped';
+  if (routine.manual_add && !status) {
+    row.classList.add('routine-suggestion');
+    const marker = node('span', 'routine-suggestion-marker');
+    marker.setAttribute('aria-hidden', 'true');
+    const edit = control('task-label', [routine.title, routine.time_of_day?.slice(0, 5)].filter(Boolean).join(' '), () => openRoutine(routine));
+    const add = control('icon-button', '+', () => write('set_routine_day',
+      { id: routine.id, scheduled_on: day, status: 'added' }, element('workspace-status'), add, true));
+    add.setAttribute('aria-label', `${routine.title} 추가`);
+    add.dataset.focus = `routine-check-${routine.id}`;
+    row.append(marker, edit, add);
+    return row;
+  }
   const check = node('label', 'check');
   const input = node('input');
   input.type = 'checkbox';
@@ -425,33 +457,25 @@ function routineRow(entry) {
   input.dataset.focus = `routine-check-${routine.id}`;
   input.setAttribute('aria-label', `${routine.title} 완료`);
   input.addEventListener('change', async () => {
-    const changed = await write('set_routine_day', { id: routine.id, scheduled_on: day, status: input.checked ? 'completed' : null },
+    const changed = await write('set_routine_day', { id: routine.id, scheduled_on: day, status: input.checked ? 'completed' : routine.manual_add ? 'added' : null },
       element('workspace-status'), input, true);
     if (!changed) input.checked = status === 'completed';
   });
   check.append(input);
   const edit = control('task-label', '', () => openRoutine(routine));
   edit.dataset.focus = `routine-edit-${routine.id}`;
-  const details = [routine.time_of_day?.slice(0, 5), category?.title, status === 'skipped' ? '건너뜀' : ''].filter(Boolean);
+  const details = [routine.time_of_day?.slice(0, 5), status === 'skipped' ? '건너뜀' : ''].filter(Boolean);
   edit.append(node('span', 'task-title', routine.title));
   if (details.length) edit.append(node('span', 'task-notes muted', details.join(' · ')));
   row.append(check, edit);
   if (status === 'skipped' || routineOccurs(routine, day)) {
-    const skip = control('move', status === 'skipped' ? '다시 표시' : '건너뛰기', () => write('set_routine_day',
-      { id: routine.id, scheduled_on: day, status: status === 'skipped' ? null : 'skipped' }, element('workspace-status'), skip, true));
+    const skip = control('move', status === 'skipped' ? '다시 표시' : routine.manual_add ? '추가 취소' : '건너뛰기', () => write('set_routine_day',
+      { id: routine.id, scheduled_on: day, status: status === 'skipped' || routine.manual_add ? null : 'skipped' }, element('workspace-status'), skip, true));
     skip.dataset.focus = `routine-skip-${routine.id}`;
     skip.setAttribute('aria-label', `${routine.title} ${skip.textContent}`);
     row.append(skip);
   }
   return row;
-}
-
-function routineSection(entries) {
-  const section = node('section', 'task-section routine-section');
-  const list = node('ul', 'task-list');
-  list.append(...entries.map(routineRow));
-  section.append(node('h2', '', '고정 일정'), list);
-  return section;
 }
 
 function inlineEntry(category, draft) {
@@ -502,7 +526,7 @@ document.addEventListener('click', (event) => {
   if (inlineDraft && !event.target.closest('.inline-task-entry, .category-quick-add')) closeInlineEntry();
 });
 
-function section(tasks, context, title) {
+function section(tasks, context, title, routines = []) {
   const panel = node('section', context === 'selected' ? '' : 'task-section');
   if (title) panel.append(node('h2', '', title));
   const byCategory = Map.groupBy(tasks, (task) => task.category_id);
@@ -551,13 +575,21 @@ function section(tasks, context, title) {
     } else heading.append(dot(category.color), category.title);
     group.append(heading);
     if (context !== 'selected' || !collapsedCategories.has(category.id)) {
-      if (grouped.length) {
-        const list = node('ul', 'task-list');
+      if (grouped.length || context === 'selected') {
+        const list = node('ul', context === 'selected' ? 'task-list scheduled-tasks' : 'task-list');
         list.append(...grouped.map((task) => taskRow(task, context, grouped, category)));
         group.append(list);
       }
       if (context === 'selected' && inlineDraft?.category === category.id && inlineDraft.day === dateKey(selected)) {
         group.append(inlineEntry(category, inlineDraft));
+      }
+    }
+    if (context === 'selected' && !collapsedCategories.has(category.id)) {
+      const entries = routines.filter(({ routine }) => routine.category_id === category.id);
+      if (entries.length) {
+        const routineList = node('ul', 'task-list category-routines');
+        routineList.append(...entries.map(routineRow));
+        group.append(routineList);
       }
     }
     panel.append(group);
@@ -607,8 +639,7 @@ function render() {
   element('completion-meter').value = percent;
   element('completion-percent').textContent = `${percent}%`;
   const groups = [];
-  if (routines.length) groups.push(routineSection(routines));
-  if (snapshot.categories.length) groups.push(section(scheduled, 'selected'));
+  if (snapshot.categories.length) groups.push(section(scheduled, 'selected', undefined, routinesFor(day, visibleCategory, true)));
   if (!groups.length) groups.push(node('p', 'empty', '이날에 등록된 할 일이 없어요.'));
   if (day === today && unscheduled.length) groups.push(section(unscheduled, 'unscheduled', '날짜 미정'));
   element('lists').replaceChildren(...groups);
@@ -697,7 +728,10 @@ async function write(kind, payload, status, button, planner = false) {
   if (button) button.disabled = true;
   message(status, '');
   try {
-    if (kind === 'move_task_category') await cloud.moveTaskCategory(payload.task, payload.category);
+    if (kind === 'move_task_category') {
+      const warning = await cloud.moveTaskCategory(payload.task, payload.category, payload.anchor, payload.placement);
+      if (warning) message(status, warning);
+    } else if (kind === 'add_routine' || kind === 'edit_routine') await cloud.saveRoutine(kind, payload);
     else if (planner === 'layout') await cloud.layoutChange(kind, payload);
     else if (planner) await cloud.plannerChange(kind, payload);
     else await cloud.change(kind, payload);
@@ -880,6 +914,7 @@ function openRoutine(routine) {
   fields.title.value = routine?.title ?? '';
   fields.notes.value = routine?.notes ?? '';
   fields.frequency.value = routine?.frequency ?? 'weekly';
+  fields.manual_add.value = String(routine?.manual_add === true);
   fields.every.value = routine?.every ?? 1;
   fields.start_on.value = routine?.start_on ?? dateKey(selected);
   fields.end_on.value = routine?.end_on ?? '';
@@ -1058,6 +1093,7 @@ routineForm.addEventListener('submit', async (event) => {
     notes: values.get('notes'), start_on: values.get('start_on'), end_on: values.get('end_on') || null,
     time_of_day: values.get('time_of_day') || null, frequency, every: Number(values.get('every')), weekdays,
     month_day: frequency === 'monthly' ? Number(values.get('month_day')) : null,
+    manual_add: values.get('manual_add') === 'true',
   };
   if (await write(editingRoutine ? 'edit_routine' : 'add_routine', payload, status, event.submitter, true)) routineDialog.close();
 });
