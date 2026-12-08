@@ -351,3 +351,13 @@ dialog::backdrop { background: var(--backdrop); }
   .task-row > * { transition: translate 150ms cubic-bezier(.2, .75, .3, 1); }
   .drag-preview { transition: opacity 120ms ease-out; }
 }
+
+.scheduled-tasks { padding-bottom: var(--drag-room, 0px); }
+.scheduled-tasks:empty { border: 0; }
+.category-routines { border-top: 0; }
+.routine-suggestion { color: var(--muted); }
+.routine-suggestion .task-label, .routine-suggestion .icon-button { color: inherit; }
+.routine-suggestion-marker {
+  width: 1.08rem; height: 1.08rem; margin-inline: .835rem;
+  border-radius: .35rem; background: var(--line);
+}
