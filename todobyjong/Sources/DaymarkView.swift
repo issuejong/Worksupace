@@ -48,6 +48,9 @@ struct DaymarkView: View {
     @State private var inlineFrame: CGRect = .null
     @State private var taskOptionsID: String?
     @State private var dropTargetID: String?
+    @State private var draggedTaskID: String?
+    @State private var taskRowHeights: [String: CGFloat] = [:]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var inlineFocused: Bool
     @State private var categoryFilter: String?
     @State private var collapsedCategories: Set<String> = []
@@ -660,7 +663,8 @@ struct DaymarkView: View {
                         if dayList, store.categories.count > 1 {
                             categoryHeading(category, count: rows.count, canAdd: true)
                                 .dropDestination(for: String.self) { items, point in
-                                    drop(items, category: category, before: point.y < 22)
+                                    draggedTaskID = nil
+                                    return drop(items, category: category, before: point.y < 22)
                                 } isTargeted: { highlight(category.id, $0) }
                                 .background(dropTargetID == category.id ? palette.field : .clear,
                                             in: RoundedRectangle(cornerRadius: 7))
@@ -706,7 +710,10 @@ struct DaymarkView: View {
             .accessibilityValue(collapsed ? "접힘" : "펼침")
         return HStack(spacing: 0) {
             if canAdd, store.plannerAvailable, categoryFilter == nil, store.categories.count > 1 {
-                heading.draggable("category:\(category.id)") { dragPreview(category.title, color: category.color) }
+                heading.onDrag {
+                    draggedTaskID = nil
+                    return NSItemProvider(object: "category:\(category.id)" as NSString)
+                } preview: { dragPreview(category.title, color: category.color) }
             } else { heading }
             if canAdd {
                 Button {
@@ -812,21 +819,50 @@ struct DaymarkView: View {
             Circle().fill(palette.category(color)).frame(width: 8, height: 8)
             Text(title).lineLimit(2)
         }
+        .frame(minWidth: 210, maxWidth: 380, minHeight: 28, alignment: .leading)
         .padding(.horizontal, 16)
-        .padding(.vertical, 12)
+        .padding(.vertical, 10)
         .foregroundStyle(palette.ink)
         .background(palette.indexPage, in: RoundedRectangle(cornerRadius: 12))
+        .shadow(color: .black.opacity(0.2), radius: 8, y: 4)
     }
 
     private func reorderableTaskRow(_ task: DaymarkTask, category: DaymarkCategory, rows: [DaymarkTask]) -> some View {
         let index = rows.firstIndex { $0.id == task.id } ?? 0
-        return taskRow(task, category: category, peers: store.taskLayoutAvailable ? rows : [], draggable: true)
-            .dropDestination(for: String.self) { items, point in
-                let movedUp = items.first.flatMap { payload in rows.firstIndex { "task:\($0.id)" == payload } }
-                    .map { $0 > index }
-                return drop(items, category: category, anchor: task, before: movedUp ?? (point.y < 22))
-            } isTargeted: { highlight(task.id, $0) }
-            .background(dropTargetID == task.id ? palette.field : .clear, in: RoundedRectangle(cornerRadius: 7))
+        let source = rows.firstIndex { $0.id == draggedTaskID }
+        let destination = rows.firstIndex { $0.id == dropTargetID }
+        var shift: CGFloat = 0
+        if store.taskLayoutAvailable, let source, let destination, let draggedTaskID {
+            let step = (taskRowHeights[draggedTaskID] ?? 44) + 1
+            if source < index, index <= destination { shift = -step }
+            if destination <= index, index < source { shift = step }
+        }
+        let leavesSlot = source == index && destination != nil && destination != source
+        return ZStack(alignment: .topLeading) {
+            taskRow(task, category: category, peers: store.taskLayoutAvailable ? rows : [], draggable: true)
+                .offset(y: shift)
+                .opacity(leavesSlot ? 0 : 1)
+            if dropTargetID == task.id && !leavesSlot {
+                if shift != 0 {
+                    RoundedRectangle(cornerRadius: 7)
+                        .strokeBorder(palette.tint, style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                        .allowsHitTesting(false)
+                } else {
+                    RoundedRectangle(cornerRadius: 7)
+                        .fill(palette.tint.opacity(0.14))
+                        .allowsHitTesting(false)
+                }
+            }
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: shift)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { taskRowHeights[task.id] = $0 }
+        .contentShape(Rectangle())
+        .dropDestination(for: String.self) { items, point in
+            draggedTaskID = nil
+            let movedUp = items.first.flatMap { payload in rows.firstIndex { "task:\($0.id)" == payload } }
+                .map { $0 > index }
+            return drop(items, category: category, anchor: task, before: movedUp ?? (point.y < 22))
+        } isTargeted: { highlight(task.id, $0) }
     }
 
     private func taskRow(_ task: DaymarkTask, category: DaymarkCategory, peers: [DaymarkTask] = [], draggable: Bool = false) -> some View {
@@ -846,7 +882,10 @@ struct DaymarkView: View {
 
             let title = taskTitleButton(task, peers: peers)
             if draggable {
-                title.draggable("task:\(task.id)") { dragPreview(task.title, color: category.color) }
+                title.onDrag {
+                    draggedTaskID = task.id
+                    return NSItemProvider(object: "task:\(task.id)" as NSString)
+                } preview: { dragPreview(task.title, color: category.color) }
             } else { title }
 
         }
