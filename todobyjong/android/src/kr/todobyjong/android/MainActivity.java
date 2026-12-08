@@ -679,7 +679,10 @@ public final class MainActivity extends Activity {
         heading.addView(text, params);
         if (canAdd) {
             if (tasks.size() > 1 && planner.taskLayoutAvailable) {
-                Button sort = button("정렬", false);
+                android.widget.ImageButton sort = new android.widget.ImageButton(this);
+                sort.setImageResource(R.drawable.ic_sort_arrows);
+                sort.setImageTintList(ColorStateList.valueOf(color(R.color.ink)));
+                sort.setBackground(selectable());
                 sort.setContentDescription(category.title + " 정렬");
                 sort.setOnClickListener(view -> new AlertDialog.Builder(this).setTitle("카테고리 정렬")
                     .setItems(new String[]{"이름순", "미완료 우선"}, (dialog, choice) -> {
@@ -690,7 +693,7 @@ public final class MainActivity extends Activity {
                         } else ordered.sort((a, b) -> Boolean.compare(a.done, b.done));
                         applyListAction("sort", selected, null, ordered, category);
                     }).show());
-                heading.addView(sort);
+                heading.addView(sort, new LinearLayout.LayoutParams(dp(44), dp(44)));
             }
             Button plus = button("+", false);
             plus.setContentDescription(category.title + "에 할 일 추가");
