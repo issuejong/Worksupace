@@ -115,11 +115,11 @@ class Cloud {
     return this.rest(`${name}?${new URLSearchParams(query)}`, options);
   }
 
-  async rest(path, { method = 'GET', body } = {}) {
+  async rest(path, { method = 'GET', body, headers = {} } = {}) {
     if (!this.signedIn) throw new SessionExpired();
     if (this.session.expires_at <= Date.now() / 1000 + 45) await this.refresh();
     const call = () => jsonRequest(`${this.url}/rest/v1/${path}`, {
-      method, headers: { ...this.headers, Authorization: `Bearer ${this.session.access_token}` }, body,
+      method, headers: { ...headers, ...this.headers, Authorization: `Bearer ${this.session.access_token}` }, body,
     });
     try { return await call(); }
     catch (error) {
@@ -130,6 +130,12 @@ class Cloud {
   }
 
   snapshot() { return this.rpc('todo_snapshot'); }
+  async moveTaskCategory(task, category) {
+    const changed = await this.table('todo_tasks', {
+      select: 'id', id: `eq.${task.id}`, due_date: `eq.${task.due_date}`, category_id: `eq.${task.category_id}`,
+    }, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: { category_id: category } });
+    if (changed?.length !== 1) throw new Error('할 일의 위치가 바뀌었어요. 새로고침한 뒤 다시 옮겨 주세요.');
+  }
   plannerChange(kind, payload) { return this.rpc('todo_planner_change', { kind, payload }); }
   layoutChange(kind, payload) { return this.rpc('todo_task_layout_change', { kind, payload }); }
   change(kind, payload = {}) { return this.rpc('todo_change', { kind, payload }); }
