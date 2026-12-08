@@ -43,6 +43,11 @@ struct DaymarkView: View {
     @State private var today = DaymarkDate.day(.now)
     @State private var selected = DaymarkDate.day(.now)
     @State private var showingAll = false
+    @State private var inlineCategoryID: String?
+    @State private var inlineTitle = ""
+    @State private var taskOptionsID: String?
+    @State private var dropTargetID: String?
+    @FocusState private var inlineFocused: Bool
     @State private var quickTitle = ""
     @State private var quickCategoryID: String?
     @State private var categoryFilter: String?
@@ -88,6 +93,9 @@ struct DaymarkView: View {
         .foregroundStyle(palette.ink)
         .tint(palette.tint)
         .onAppear { updateToday(); store.reload() }
+        .onChange(of: selected) { _, _ in clearInlineEntry() }
+        .onChange(of: showingAll) { _, _ in clearInlineEntry() }
+        .onChange(of: categoryFilter) { _, _ in clearInlineEntry() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { updateToday(); store.reload() }
         }
@@ -95,11 +103,13 @@ struct DaymarkView: View {
             quickTitle = ""
             quickCategoryID = nil
             categoryFilter = nil
+            clearInlineEntry()
         }
         .onChange(of: store.cloudSite) { _, _ in
             quickTitle = ""
             quickCategoryID = nil
             categoryFilter = nil
+            clearInlineEntry()
         }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
@@ -319,11 +329,11 @@ struct DaymarkView: View {
                     if store.isLoading && store.tasks.isEmpty && !store.categories.isEmpty {
                         ProgressView().frame(maxWidth: .infinity).padding(.vertical, 18)
                             .accessibilityLabel("할 일 불러오는 중")
-                    } else if dateTasks.isEmpty && dateRoutines.isEmpty {
+                    } else if store.categories.isEmpty {
                         emptyTasks
                     } else {
                         if !dateRoutines.isEmpty { routineRows }
-                        taskGroups(dateTasks, allowsReorder: store.taskLayoutAvailable)
+                        taskGroups(dateTasks, dayList: true)
                     }
                     if !unscheduledTasks.isEmpty { extraSection("날짜 미정", tasks: unscheduledTasks) }
                 }
@@ -648,13 +658,14 @@ struct DaymarkView: View {
         .background(palette.field, in: RoundedRectangle(cornerRadius: 9))
     }
 
-    private func taskGroups(_ tasks: [DaymarkTask], allowsReorder: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 15) {
+    private func taskGroups(_ tasks: [DaymarkTask], dayList: Bool = false) -> some View {
+        let allowsReorder = dayList && store.taskLayoutAvailable
+        return VStack(alignment: .leading, spacing: 15) {
             ForEach(store.categories) { category in
                 let rows = tasks.filter { $0.categoryID == category.id }
-                if !rows.isEmpty {
+                if dayList ? showsCategory(category.id) : !rows.isEmpty {
                     VStack(alignment: .leading, spacing: 1) {
-                        categoryHeading(category, count: rows.count, canAdd: tasks.allSatisfy { $0.date == selected })
+                        categoryHeading(category, count: rows.count, canAdd: dayList)
                         .padding(.bottom, 3)
                         if !collapsedCategories.contains(category.id) {
                             ForEach(allowsReorder ? rows : rows.filter { !$0.isComplete } + rows.filter(\.isComplete)) { task in
@@ -664,6 +675,7 @@ struct DaymarkView: View {
                                     taskRow(task, category: category)
                                 }
                             }
+                            if dayList && inlineCategoryID == category.id { inlineEntry(category) }
                         }
                     }
                 }
@@ -693,8 +705,13 @@ struct DaymarkView: View {
             .accessibilityValue(collapsed ? "접힘" : "펼침")
             if canAdd {
                 Button {
-                    quickCategoryID = category.id
-                    activeSheet = .task(nil)
+                    if inlineCategoryID != category.id { inlineTitle = "" }
+                    collapsedCategories.remove(category.id)
+                    inlineCategoryID = category.id
+                    Task { @MainActor in
+                        await Task.yield()
+                        inlineFocused = true
+                    }
                 } label: {
                     Image(systemName: "plus").frame(width: 44, height: 44).contentShape(Rectangle())
                 }
@@ -714,6 +731,49 @@ struct DaymarkView: View {
         .padding(.top, 8)
     }
 
+    private func clearInlineEntry() {
+        inlineFocused = false
+        inlineCategoryID = nil
+        inlineTitle = ""
+    }
+
+    private func inlineEntry(_ category: DaymarkCategory) -> some View {
+        HStack(spacing: 7) {
+            TextField("할 일 입력", text: $inlineTitle)
+                .textFieldStyle(.plain)
+                .focused($inlineFocused)
+                .submitLabel(.done)
+                .frame(minHeight: 44)
+                .overlay(alignment: .bottom) { Rectangle().fill(palette.category(category.color)).frame(height: 1) }
+                .onSubmit { saveInlineEntry(category) }
+                .accessibilityLabel("\(category.title) 할 일 입력")
+            Button("추가") { saveInlineEntry(category) }
+                .disabled(store.isSaving || inlineTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .buttonStyle(.bordered)
+            Button(action: clearInlineEntry) {
+                Image(systemName: "xmark").frame(width: 40, height: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("입력 닫기")
+        }
+        .padding(.leading, 34)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func saveInlineEntry(_ category: DaymarkCategory) {
+        let title = inlineTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty, !store.isSaving else { return }
+        let day = selected
+        let draft = TaskDraft(title: title, date: day, categoryID: category.id)
+        Task {
+            if await store.save(draft), selected == day, inlineCategoryID == category.id,
+               inlineTitle.trimmingCharacters(in: .whitespacesAndNewlines) == title {
+                inlineTitle = ""
+                inlineFocused = true
+            }
+        }
+    }
+
     private func reorderableTaskRow(_ task: DaymarkTask, category: DaymarkCategory, rows: [DaymarkTask]) -> some View {
         let index = rows.firstIndex { $0.id == task.id } ?? 0
         return taskRow(task, category: category, peers: rows)
@@ -722,7 +782,11 @@ struct DaymarkView: View {
                       let source = rows.firstIndex(where: { $0.id == id }), source != index else { return false }
                 Task { await store.reorderTask(rows[source], relativeTo: task, before: source > index) }
                 return true
-            } isTargeted: { _ in }
+            } isTargeted: { targeted in
+                if targeted { dropTargetID = task.id }
+                else if dropTargetID == task.id { dropTargetID = nil }
+            }
+            .background(dropTargetID == task.id ? palette.field : .clear, in: RoundedRectangle(cornerRadius: 7))
     }
 
     private func taskRow(_ task: DaymarkTask, category: DaymarkCategory, peers: [DaymarkTask] = []) -> some View {
@@ -740,67 +804,9 @@ struct DaymarkView: View {
             .disabled(store.isSaving)
             .accessibilityLabel(task.isComplete ? "\(task.title) 완료 취소" : "\(task.title) 완료")
 
-            Menu {
-                if task.date != today {
-                    Button("오늘로 옮기기") { Task { await store.move(task, to: today) } }
-                }
-                let tomorrow = DaymarkDate.offset(today, by: 1)
-                if task.date != tomorrow {
-                    Button("내일로 옮기기") { Task { await store.move(task, to: tomorrow) } }
-                }
-                Button("다른 날짜로 옮기기") { activeSheet = .reschedule(task) }
-                if let index = peers.firstIndex(where: { $0.id == task.id }) {
-                    if index > 0 {
-                        Button("위로 옮기기") { Task { await store.reorderTask(task, relativeTo: peers[index - 1], before: true) } }
-                    }
-                    if index + 1 < peers.count {
-                        Button("아래로 옮기기") { Task { await store.reorderTask(task, relativeTo: peers[index + 1], before: false) } }
-                    }
-                }
-                Button("할 일 수정") { activeSheet = .task(task) }
-                Button("삭제", role: .destructive) { taskToDelete = task }
-            } label: {
-                HStack(spacing: 7) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(task.title)
-                            .strikethrough(task.isComplete)
-                            .foregroundStyle(task.isComplete ? palette.soft : palette.ink)
-                            .multilineTextAlignment(.leading)
-                    if let date = task.date, showingAll || date != selected {
-                            Text(DaymarkDate.label(date, format: "M월 d일"))
-                                .font(.caption2)
-                                .foregroundStyle(palette.soft)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                    if task.repeats != .never || task.hasOtherRepeat {
-                        Image(systemName: "repeat").font(.caption)
-                            .accessibilityLabel(task.hasOtherRepeat ? "사용자 설정 반복" : task.repeats.title)
-                    }
-                    Image(systemName: "ellipsis").font(.caption.weight(.semibold))
-                        .frame(width: 34)
-                        .accessibilityHidden(true)
-                }
-                .foregroundStyle(palette.soft)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .menuStyle(.borderlessButton)
-            #if os(macOS)
-            .menuIndicator(.hidden)
-            #endif
-            .disabled(store.isSaving)
-            .accessibilityLabel("\(task.title) 옵션")
-            if !peers.isEmpty {
-                Image(systemName: "line.3.horizontal")
-                    .font(.caption)
-                    .foregroundStyle(palette.soft)
-                    .frame(width: 38, height: 44)
-                    .contentShape(Rectangle())
-                    .draggable(task.id)
-                    .accessibilityLabel("끌어서 순서 변경")
-                    .accessibilityAddTraits(.isImage)
-            }
+            let title = taskTitleButton(task, peers: peers)
+            if peers.isEmpty { title } else { title.draggable(task.id) }
+
         }
         .font(.body)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -809,6 +815,64 @@ struct DaymarkView: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(palette.rule).frame(height: 1).padding(.leading, 11).padding(.trailing, 10)
         }
+    }
+
+    private func taskTitleButton(_ task: DaymarkTask, peers: [DaymarkTask]) -> some View {
+        Button {
+            taskOptionsID = task.id
+        } label: {
+            HStack(spacing: 7) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(task.title)
+                        .strikethrough(task.isComplete)
+                        .foregroundStyle(task.isComplete ? palette.soft : palette.ink)
+                        .multilineTextAlignment(.leading)
+                    if let date = task.date, showingAll || date != selected {
+                        Text(DaymarkDate.label(date, format: "M월 d일"))
+                            .font(.caption2)
+                            .foregroundStyle(palette.soft)
+                    }
+                }
+                Spacer(minLength: 0)
+                if task.repeats != .never || task.hasOtherRepeat {
+                    Image(systemName: "repeat").font(.caption)
+                        .foregroundStyle(palette.soft)
+                        .accessibilityLabel(task.hasOtherRepeat ? "사용자 설정 반복" : task.repeats.title)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(store.isSaving)
+        .accessibilityHint(peers.isEmpty ? "할 일 메뉴 열기" : "누르면 메뉴가 열리고, 끌면 순서를 바꿉니다")
+        .confirmationDialog(task.title, isPresented: Binding(
+            get: { taskOptionsID == task.id },
+            set: { if !$0 && taskOptionsID == task.id { taskOptionsID = nil } }
+        ), titleVisibility: .visible) {
+            taskActions(task, peers: peers)
+        }
+    }
+
+    @ViewBuilder private func taskActions(_ task: DaymarkTask, peers: [DaymarkTask]) -> some View {
+        if task.date != today {
+            Button("오늘로 옮기기") { Task { await store.move(task, to: today) } }
+        }
+        let tomorrow = DaymarkDate.offset(today, by: 1)
+        if task.date != tomorrow {
+            Button("내일로 옮기기") { Task { await store.move(task, to: tomorrow) } }
+        }
+        Button("다른 날짜로 옮기기") { activeSheet = .reschedule(task) }
+        if let index = peers.firstIndex(where: { $0.id == task.id }) {
+            if index > 0 {
+                Button("위로 옮기기") { Task { await store.reorderTask(task, relativeTo: peers[index - 1], before: true) } }
+            }
+            if index + 1 < peers.count {
+                Button("아래로 옮기기") { Task { await store.reorderTask(task, relativeTo: peers[index + 1], before: false) } }
+            }
+        }
+        Button("할 일 수정") { activeSheet = .task(task) }
+        Button("삭제", role: .destructive) { taskToDelete = task }
     }
 
     private var quickEntry: some View {
