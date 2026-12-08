@@ -150,7 +150,7 @@ struct DaymarkView: View {
             case .overdue:
                 OverdueTasks(store: store, today: today)
             case let .moveDay(day):
-                MoveDayTasks(store: store, source: day)
+                DayListActions(store: store, source: day, today: today)
             case .social:
                 if let client = store.socialClient { SocialView(client: client) }
             case let .routine(routine):
@@ -557,25 +557,13 @@ struct DaymarkView: View {
     }
 
     private var taskListMenu: some View {
-            Menu {
-                Button("오늘") { selected = today }
-                Button("전날") { selected = DaymarkDate.offset(selected, by: -1) }
-                Button("다음 날") { selected = DaymarkDate.offset(selected, by: 1) }
-                Divider()
-                Button("밀린 할 일") { activeSheet = .overdue }
-                if store.taskLayoutAvailable && store.tasks.contains(where: { $0.date == selected }) {
-                    Button("할 일 전체 옮기기") { activeSheet = .moveDay(selected) }
-                }
-            } label: {
-                Image(systemName: "list.bullet")
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-            .menuStyle(.borderlessButton)
-            #if os(macOS)
-            .menuIndicator(.hidden).fixedSize()
-            #endif
-            .accessibilityLabel("목록 메뉴")
+        Button { activeSheet = .moveDay(selected) } label: {
+            Image(systemName: "list.bullet")
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("목록 메뉴")
     }
 
     private func routineRow(_ occurrence: RoutineOccurrence) -> some View {
@@ -733,6 +721,19 @@ struct DaymarkView: View {
                     return NSItemProvider(object: "category:\(category.id)" as NSString)
                 } preview: { dragPreview(category.title, color: category.color) }
             } else { heading }
+            if canAdd, store.taskLayoutAvailable, count > 1 {
+                Menu {
+                    Button("이름순") { sortTasks(in: category, byName: true) }
+                    Button("미완료 우선") { sortTasks(in: category, byName: false) }
+                } label: {
+                    Image(systemName: "arrow.up.arrow.down").frame(width: 38, height: 44)
+                }
+                .menuStyle(.borderlessButton)
+                #if os(macOS)
+                .menuIndicator(.hidden)
+                #endif
+                .accessibilityLabel("\(category.title) 정렬")
+            }
             if canAdd {
                 Button {
                     inlineFocused = false
@@ -750,6 +751,14 @@ struct DaymarkView: View {
                 .accessibilityLabel("\(category.title)에 할 일 추가")
             }
         }
+    }
+
+    private func sortTasks(in category: DaymarkCategory, byName: Bool) {
+        let rows = dateTasks.filter { $0.categoryID == category.id }
+        let ordered = byName ? rows.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+            : rows.filter { !$0.isComplete } + rows.filter(\.isComplete)
+        let day = selected
+        Task { _ = await store.listAction("sort", tasks: ordered, source: day, category: category) }
     }
 
     private func extraSection(_ title: String, tasks: [DaymarkTask]) -> some View {

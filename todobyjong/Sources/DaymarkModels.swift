@@ -247,3 +247,11 @@ struct RoutineOccurrence: Identifiable {
 
     var id: String { routine.id }
 }
+
+
+struct TaskListPayload: Encodable {
+    let source_day: String
+    let target_day: String?
+    let category_id: String?
+    let ids: [String]
+}
