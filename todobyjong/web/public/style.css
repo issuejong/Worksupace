@@ -404,3 +404,16 @@ dialog::backdrop { background: var(--backdrop); }
   .calendar-open { width: 2.75rem; padding-inline: 0; }
   .calendar-open span { display: none; }
 }
+
+
+.task-more:focus-visible, .category-edit:focus-visible, .workspace-actions button:focus-visible {
+  outline: 1.5px solid var(--leaf);
+  outline-offset: -2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .task-row .task-more, .category-row .category-edit { opacity: 0; }
+  .task-row:hover .task-more, .task-row:focus-within .task-more,
+  .category-row:hover .category-edit, .category-row:focus-within .category-edit { opacity: 1; }
+  .task-row:hover:not([data-dragging]) { background: var(--rail); }
+  .list-menu-choices label:hover:not(:has(:disabled)) { background: var(--tint); border-radius: .65rem; }
+}
