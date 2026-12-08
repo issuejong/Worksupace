@@ -2,6 +2,7 @@ package kr.todobyjong.android;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.util.Base64;
@@ -70,6 +71,16 @@ final class CloudClient {
         rpc(operation, data("kind", kind, "payload", payload));
     }
 
+    void moveTaskCategory(Planner.Task task, Planner.Category category) throws Exception {
+        String path = Uri.parse("todo_tasks").buildUpon()
+                .appendQueryParameter("select", "id")
+                .appendQueryParameter("id", "eq." + task.id)
+                .appendQueryParameter("due_date", "eq." + task.date)
+                .appendQueryParameter("category_id", "eq." + task.category)
+                .toString();
+        authenticated(path, "PATCH", data("category_id", category.id));
+    }
+
     void signOut() {
         try {
             if (session != null && project != null) {
@@ -95,17 +106,21 @@ final class CloudClient {
     }
 
     private JSONObject rpc(String name, JSONObject body) throws Exception {
+        return authenticated("rpc/" + name, "POST", body);
+    }
+
+    private JSONObject authenticated(String path, String method, JSONObject body) throws Exception {
         configure();
         if (session == null) readSession();
         if (session == null) throw new Expired();
         if (session.optLong("expires_at") <= System.currentTimeMillis() / 1000 + 45) refresh();
-        String target = project + "/rest/v1/rpc/" + name;
+        String target = project + "/rest/v1/" + path;
         try {
-            return request(target, body, apiKey, session.getString("access_token"));
+            return request(target, body, apiKey, session.getString("access_token"), method);
         } catch (ServerError error) {
             if (error.status != 401) throw error;
             refresh();
-            return request(target, body, apiKey, session.getString("access_token"));
+            return request(target, body, apiKey, session.getString("access_token"), method);
         }
     }
 
@@ -127,6 +142,10 @@ final class CloudClient {
     }
 
     private static JSONObject request(String address, JSONObject body, String key, String bearer) throws Exception {
+        return request(address, body, key, bearer, body == null ? "GET" : "POST");
+    }
+
+    private static JSONObject request(String address, JSONObject body, String key, String bearer, String method) throws Exception {
         HttpsURLConnection connection = (HttpsURLConnection) new URL(address).openConnection();
         try {
             connection.setConnectTimeout(12000);
@@ -135,8 +154,12 @@ final class CloudClient {
             connection.setInstanceFollowRedirects(false);
             if (key != null) connection.setRequestProperty("apikey", key);
             if (bearer != null) connection.setRequestProperty("Authorization", "Bearer " + bearer);
+            connection.setRequestMethod(method);
+            if ("PATCH".equals(method)) {
+                connection.setRequestProperty("Prefer", "return=representation");
+                connection.setRequestProperty("Accept", "application/vnd.pgrst.object+json");
+            }
             if (body != null) {
-                connection.setRequestMethod("POST");
                 connection.setRequestProperty("Content-Type", "application/json");
                 connection.setDoOutput(true);
                 try (var stream = connection.getOutputStream()) {
