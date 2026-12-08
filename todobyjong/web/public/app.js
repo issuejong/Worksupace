@@ -1279,16 +1279,40 @@ for (const button of historyDialog.querySelectorAll('[data-history-view]')) {
 }
 element('settings-open').addEventListener('click', () => settingsDialog.showModal());
 const themePicker = element('theme-picker');
+const themeToggle = element('theme-toggle');
+const smallThemeLayout = matchMedia('(width < 47.5rem)');
+function placeThemeToggle() {
+  const target = document.querySelector(smallThemeLayout.matches ? '.header-tools' : '.day-tools');
+  if (themeToggle.parentElement === target) return;
+  const focused = document.activeElement === themeToggle;
+  target.append(themeToggle);
+  if (focused) themeToggle.focus({ preventScroll: true });
+}
+smallThemeLayout.addEventListener('change', placeThemeToggle);
+placeThemeToggle();
 const savedTheme = localStorage.getItem('todobyjong-theme');
 const themePreference = () => themePicker.querySelector(':checked').value;
+function updateTheme() {
+  applyTheme(themePreference());
+  const dark = document.documentElement.dataset.theme === 'dark';
+  const label = dark ? '라이트 모드로 전환' : '다크 모드로 전환';
+  themeToggle.setAttribute('aria-label', label);
+  themeToggle.title = label;
+  themeToggle.querySelector('[data-theme-icon="sun"]').toggleAttribute('hidden', !dark);
+  themeToggle.querySelector('[data-theme-icon="moon"]').toggleAttribute('hidden', dark);
+}
 if (['light', 'system'].includes(savedTheme)) themePicker.querySelector(`input[value="${savedTheme}"]`).checked = true;
-applyTheme(themePreference());
 themePicker.addEventListener('change', () => {
-  const preference = themePreference();
-  localStorage.setItem('todobyjong-theme', preference);
-  applyTheme(preference);
+  localStorage.setItem('todobyjong-theme', themePreference());
+  updateTheme();
 });
-lightPreference.addEventListener('change', () => applyTheme(themePreference()));
+themeToggle.addEventListener('click', () => {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  themePicker.querySelector(`input[value="${next}"]`).checked = true;
+  themePicker.dispatchEvent(new Event('change'));
+});
+lightPreference.addEventListener('change', updateTheme);
+updateTheme();
 element('refresh').addEventListener('click', () => { settingsDialog.close(); void refresh(true); });
 element('retry-connection').addEventListener('click', connect);
 element('logout').addEventListener('click', async () => {
