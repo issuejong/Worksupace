@@ -355,7 +355,6 @@ dialog::backdrop { background: var(--backdrop); }
 
 .scheduled-tasks { padding-bottom: var(--drag-room, 0px); }
 .scheduled-tasks:empty { border: 0; }
-.category-routines { border-top: 0; }
 .routine-suggestion { color: var(--muted); }
 .routine-suggestion .task-label, .routine-suggestion .icon-button { color: inherit; }
 .routine-suggestion-marker {
