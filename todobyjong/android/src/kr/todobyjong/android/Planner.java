@@ -42,7 +42,7 @@ final class Planner {
         }
         for (Routine routine : routines) {
             String status = routineStatus(routine.id, date);
-            if ("skipped".equals(status) || (!routine.matches(date) && status.isEmpty())) continue;
+            if ("skipped".equals(status) || (status.isEmpty() && (routine.manualAdd || !routine.matches(date)))) continue;
             total++;
             if ("completed".equals(status)) done++;
         }
@@ -113,12 +113,14 @@ final class Planner {
         final String id, category, title, notes, frequency, time;
         final LocalDate start, end;
         final int every, weekdays, monthDay;
+        final boolean manualAdd;
         Routine(JSONObject entry) {
             id = entry.optString("id");
             category = entry.optString("category_id");
             title = entry.optString("title");
             notes = entry.optString("notes", "");
             frequency = entry.optString("frequency");
+            manualAdd = entry.optBoolean("manual_add");
             time = entry.isNull("time_of_day") ? "" : entry.optString("time_of_day");
             start = date(entry, "start_on");
             end = date(entry, "end_on");

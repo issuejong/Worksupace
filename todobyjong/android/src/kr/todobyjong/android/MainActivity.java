@@ -354,7 +354,6 @@ public final class MainActivity extends Activity {
         List<Planner.Task> items = planner.tasksFor(selected, 0);
         if (planner.categories.isEmpty()) add(list, label("카테고리를 만들면 할 일을 추가할 수 있어요.", 15, R.color.secondary, false), 16);
         else taskSection("할 일", items, true);
-        routineSection();
         if (selected.equals(LocalDate.now())) {
             taskSection("날짜 미정", planner.tasksFor(selected, 2), false);
         }
@@ -372,6 +371,8 @@ public final class MainActivity extends Activity {
             for (Planner.Task task : items) if (task.category.equals(category.id)) rows.add(task);
             if (!rows.isEmpty() || dayList) addCategoryLabel(category, dayList);
             boolean reorderable = dayList && planner.taskLayoutAvailable && rows.size() > 1;
+            List<LinearLayout> rowViews = new ArrayList<>();
+            View dropRoom = new View(this);
             for (Planner.Task task : rows) {
                 String detail = task.notes;
                 if (task.date != null && !task.date.equals(selected)) {
@@ -381,11 +382,16 @@ public final class MainActivity extends Activity {
                     CloudClient.data("id", task.id, "is_complete", checked), null),
                     () -> taskActions(task, reorderable ? rows : java.util.Collections.emptyList()));
                 if (dayList && (reorderable || planner.categories.size() > 1)) {
+                    rowViews.add(row);
                     enableDrag(row.getChildAt(1), row, task);
-                    enableDrop(row, category, task);
+                    enableDrop(row, category, task, rowViews, dropRoom);
                 }
             }
-            if (dayList && category.id.equals(inlineCategory)) addInlineEntry(category);
+            if (dayList) {
+                list.addView(dropRoom, new LinearLayout.LayoutParams(-1, 0));
+                if (category.id.equals(inlineCategory)) addInlineEntry(category);
+                routineSection(category);
+            }
         }
     }
 
@@ -400,17 +406,26 @@ public final class MainActivity extends Activity {
                     super.onDrawShadow(canvas);
                 }
             };
-            return view.startDragAndDrop(null, preview, item, 0);
+            Object payload = item instanceof Planner.Task ? new TaskDrag((Planner.Task) item, row.getHeight()) : item;
+            return view.startDragAndDrop(null, preview, payload, 0);
         });
     }
 
-    private void enableDrop(View target, Planner.Category category, Planner.Task anchor) {
+    private static final class TaskDrag {
+        final Planner.Task task;
+        final int height;
+        TaskDrag(Planner.Task task, int height) { this.task = task; this.height = height; }
+    }
+
+    private void enableDrop(View target, Planner.Category category, Planner.Task anchor,
+                            List<LinearLayout> rows, View dropRoom) {
         target.setOnDragListener((view, event) -> {
             Object item = event.getLocalState();
-            if (item instanceof Planner.Task) {
-                Planner.Task source = (Planner.Task) item;
-                if (!selected.equals(source.date) || source == anchor) return false;
-                if (source.category.equals(category.id) && (anchor == null || !planner.taskLayoutAvailable)) return false;
+            TaskDrag drag = item instanceof TaskDrag ? (TaskDrag) item : null;
+            boolean crossCategory = drag != null && !drag.task.category.equals(category.id);
+            if (drag != null) {
+                if (!selected.equals(drag.task.date) || drag.task == anchor) return false;
+                if (!crossCategory && (anchor == null || !planner.taskLayoutAvailable)) return false;
             } else if (!(item instanceof Planner.Category) || item == category) return false;
 
             switch (event.getAction()) {
@@ -418,27 +433,46 @@ public final class MainActivity extends Activity {
                     return !busy;
                 case DragEvent.ACTION_DRAG_ENTERED:
                     view.setBackground(shape(color(R.color.line), dp(8)));
+                    if (crossCategory && dropRoom != null) {
+                        resizeDropRoom(dropRoom, drag.height);
+                        shiftRows(rows, rows.indexOf(view), drag.height);
+                    }
                     return true;
                 case DragEvent.ACTION_DRAG_EXITED:
                 case DragEvent.ACTION_DRAG_ENDED:
                     view.setBackground(null);
+                    if (crossCategory && dropRoom != null && dropRoom.getLayoutParams().height != 0) {
+                        resizeDropRoom(dropRoom, 0);
+                        shiftRows(rows, 0, 0);
+                    }
                     return true;
                 case DragEvent.ACTION_DROP:
                     if (busy) return false;
                     closeInlineEntry();
                     boolean before = event.getY() < view.getHeight() / 2f;
-                    if (item instanceof Planner.Category) {
-                        reorderCategory((Planner.Category) item, category, before);
-                    } else {
-                        Planner.Task task = (Planner.Task) item;
-                        if (task.category.equals(category.id)) reorderTask(task, anchor, before);
-                        else mutate(() -> { cloud.moveTaskCategory(task, category); return null; }, null, () -> {});
-                    }
+                    if (item instanceof Planner.Category) reorderCategory((Planner.Category) item, category, before);
+                    else if (!crossCategory) reorderTask(drag.task, anchor, before);
+                    else mutate(() -> { cloud.moveTaskCategory(drag.task, category, anchor, true); return null; }, null, () -> {});
                     return true;
                 default:
                     return true;
             }
         });
+    }
+
+    private void resizeDropRoom(View room, int height) {
+        var params = room.getLayoutParams();
+        params.height = height;
+        room.setLayoutParams(params);
+    }
+
+    private void shiftRows(List<LinearLayout> rows, int start, int height) {
+        for (int i = Math.max(start, 0); i < rows.size(); i++) {
+            LinearLayout row = rows.get(i);
+            for (int child = 0; child < row.getChildCount(); child++) {
+                row.getChildAt(child).animate().translationY(height).setDuration(150).start();
+            }
+        }
     }
 
     private void reorderCategory(Planner.Category category, Planner.Category anchor, boolean before) {
@@ -510,27 +544,56 @@ public final class MainActivity extends Activity {
         dialog.show();
     }
 
-    private void routineSection() {
+    private void routineSection(Planner.Category category) {
         List<Planner.Routine> selectedRoutines = new ArrayList<>();
         for (Planner.Routine routine : planner.routines) {
-            if (routine.matches(selected) || !planner.routineStatus(routine.id, selected).isEmpty()) {
+            if (routine.category.equals(category.id) && (routine.matches(selected) || !planner.routineStatus(routine.id, selected).isEmpty())) {
                 selectedRoutines.add(routine);
             }
         }
         if (selectedRoutines.isEmpty()) return;
-        addHeading(list, "고정 일정");
         for (Planner.Routine routine : selectedRoutines) {
             LocalDate date = selected;
             String state = planner.routineStatus(routine.id, date);
             String detail = routine.time.isEmpty() ? routine.notes : routine.time.substring(0, 5) +
                     (routine.notes.isEmpty() ? "" : " · " + routine.notes);
+            if (routine.manualAdd && state.isEmpty()) {
+                LinearLayout suggestion = row();
+                View marker = new View(this);
+                marker.setBackground(shape(color(R.color.line), dp(5)));
+                LinearLayout.LayoutParams markerSize = new LinearLayout.LayoutParams(dp(18), dp(18));
+                markerSize.setMargins(dp(15), 0, dp(15), 0);
+                suggestion.addView(marker, markerSize);
+                String title = routine.time.isEmpty() ? routine.title : routine.title + " " + routine.time.substring(0, 5);
+                TextView name = label(title, 16, R.color.secondary, false);
+                name.setOnClickListener(view -> routineMode(routine));
+                suggestion.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+                Button add = button("+", false);
+                add.setContentDescription(routine.title + " 추가");
+                add.setOnClickListener(view -> routineStatus(routine, date, "added"));
+                suggestion.addView(add, new LinearLayout.LayoutParams(dp(48), -2));
+                list.addView(suggestion);
+                continue;
+            }
             if (state.equals("skipped")) detail = detail.isEmpty() ? "건너뜀" : detail + " · 건너뜀";
             itemRow(routine.title, detail, state.equals("completed"), checked ->
-                routineStatus(routine, date, checked ? "completed" : null), () ->
+                routineStatus(routine, date, checked ? "completed" : routine.manualAdd ? "added" : null), () ->
                 new AlertDialog.Builder(this).setTitle(routine.title).setItems(
-                    new String[] {"완료", "건너뛰기", "상태 초기화"}, (dialog, choice) ->
-                    routineStatus(routine, date, new String[] {"completed", "skipped", null}[choice])).show());
+                    new String[] {"완료", routine.manualAdd ? "추가 취소" : "건너뛰기", "상태 초기화", "추가 방식"}, (dialog, choice) -> {
+                    if (choice == 3) routineMode(routine);
+                    else routineStatus(routine, date, new String[] {"completed", routine.manualAdd ? null : "skipped", null}[choice]);
+                }).show());
         }
+    }
+
+    private void routineMode(Planner.Routine routine) {
+        new AlertDialog.Builder(this).setTitle("목록에 추가")
+                .setSingleChoiceItems(new String[] {"자동 추가", "직접 추가 (+)"}, routine.manualAdd ? 1 : 0, (dialog, choice) -> {
+                    dialog.dismiss();
+                    if ((choice == 1) != routine.manualAdd) {
+                        mutate(() -> { cloud.setRoutineMode(routine.id, choice == 1); return null; }, null, () -> {});
+                    }
+                }).setNegativeButton("닫기", null).show();
     }
 
     private void routineStatus(Planner.Routine routine, LocalDate date, String state) {
@@ -599,7 +662,7 @@ public final class MainActivity extends Activity {
             heading.addView(plus, new LinearLayout.LayoutParams(dp(48), -2));
             if (planner.categories.size() > 1) {
                 if (planner.taskLayoutAvailable) enableDrag(text, heading, category);
-                enableDrop(heading, category, null);
+                enableDrop(heading, category, null, java.util.Collections.emptyList(), null);
             }
         }
         add(list, heading, 12);

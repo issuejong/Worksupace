@@ -71,7 +71,23 @@ final class CloudClient {
         rpc(operation, data("kind", kind, "payload", payload));
     }
 
-    void moveTaskCategory(Planner.Task task, Planner.Category category) throws Exception {
+    void setRoutineMode(String id, boolean manual) throws Exception {
+        String path = Uri.parse("todo_routines").buildUpon().appendQueryParameter("select", "id")
+                .appendQueryParameter("id", "eq." + id).toString();
+        authenticated(path, "PATCH", data("manual_add", manual));
+    }
+
+    void moveTaskCategory(Planner.Task task, Planner.Category category, Planner.Task anchor, boolean before) throws Exception {
+        if (anchor != null) {
+            JSONObject payload = data("id", task.id, "source_day", task.date.toString(), "source_category", task.category,
+                    "target_category", category.id, "anchor_id", anchor.id, "placement", before ? "before" : "after");
+            try {
+                rpc("todo_drop_task_category", data("payload", payload));
+                return;
+            } catch (ServerError error) {
+                if (!"PGRST202".equals(error.code)) throw error;
+            }
+        }
         String path = Uri.parse("todo_tasks").buildUpon()
                 .appendQueryParameter("select", "id")
                 .appendQueryParameter("id", "eq." + task.id)
@@ -79,6 +95,9 @@ final class CloudClient {
                 .appendQueryParameter("category_id", "eq." + task.category)
                 .toString();
         authenticated(path, "PATCH", data("category_id", category.id));
+        if (anchor != null) change("todo_task_layout_change", "reorder_task", data(
+                "id", task.id, "source_day", task.date.toString(), "anchor_id", anchor.id,
+                "placement", before ? "before" : "after"));
     }
 
     void signOut() {
