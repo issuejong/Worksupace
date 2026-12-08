@@ -208,6 +208,15 @@ public final class MainActivity extends Activity {
         LinearLayout header = row();
         TextView title = label("todobyjong", 19, R.color.ink, true);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+        android.widget.ImageButton theme = new android.widget.ImageButton(this);
+        theme.setImageResource(dark ? R.drawable.ic_theme_sun : R.drawable.ic_theme_moon);
+        theme.setImageTintList(ColorStateList.valueOf(color(R.color.ink)));
+        theme.setContentDescription(dark ? "라이트 모드로 전환" : "다크 모드로 전환");
+        theme.setBackground(selectable());
+        theme.setOnClickListener(view -> setThemePreference(dark ? "light" : "dark"));
+        header.addView(theme, new LinearLayout.LayoutParams(dp(44), dp(44)));
         Button settings = button("설정", false);
         settings.setOnClickListener(view -> settings());
         header.addView(settings);
@@ -600,6 +609,7 @@ public final class MainActivity extends Activity {
                 suggestion.addView(marker, markerSize);
                 String title = routine.time.isEmpty() ? routine.title : routine.title + " " + routine.time.substring(0, 5);
                 TextView name = label(title, 16, R.color.secondary, false);
+                name.setPadding(dp(4), 0, dp(6), 0);
                 name.setOnClickListener(view -> routineMode(routine));
                 suggestion.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
                 Button add = button("+", false);
@@ -641,6 +651,8 @@ public final class MainActivity extends Activity {
         box.setMinWidth(dp(48));
         box.setMinimumHeight(dp(48));
         box.setButtonTintList(ColorStateList.valueOf(color(R.color.accent)));
+        int markWidth = box.getButtonDrawable().getIntrinsicWidth();
+        box.setPaddingRelative(Math.max(0, (dp(48) - markWidth) / 2), 0, 0, 0);
         box.setContentDescription(title + " 완료");
         box.setChecked(completed);
         box.setOnClickListener(view -> {
@@ -764,6 +776,9 @@ public final class MainActivity extends Activity {
         field.setContentDescription(category.title + " 할 일 입력");
         field.setImeOptions(EditorInfo.IME_ACTION_DONE);
         inlineInput = field;
+        View markerSpace = new View(this);
+        entry.addView(markerSpace, new LinearLayout.LayoutParams(dp(48), 1));
+        field.setPaddingRelative(dp(4), field.getPaddingTop(), field.getPaddingEnd(), field.getPaddingBottom());
         entry.addView(field, new LinearLayout.LayoutParams(0, -2, 1));
         Button save = button("추가", true);
         save.setOnClickListener(view -> saveInlineEntry(category, field));
@@ -934,10 +949,14 @@ public final class MainActivity extends Activity {
                 .setSingleChoiceItems(labels, current, (dialog, choice) -> {
                     dialog.dismiss();
                     if (choice != current) {
-                        preferences.edit().putString("theme", keys[choice]).apply();
-                        recreate();
+                        setThemePreference(keys[choice]);
                     }
                 }).setNegativeButton("닫기", null).show();
+    }
+
+    private void setThemePreference(String theme) {
+        getSharedPreferences("appearance", MODE_PRIVATE).edit().putString("theme", theme).apply();
+        recreate();
     }
 
     private void chooseCategory() {
