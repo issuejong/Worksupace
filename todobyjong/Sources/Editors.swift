@@ -1226,9 +1226,12 @@ struct DayListActions: View {
                                 if !selectedIDs.insert(task.id).inserted { selectedIDs.remove(task.id) }
                             } label: {
                                 Label(task.title, systemImage: selectedIDs.contains(task.id) ? "checkmark.circle.fill" : "circle")
-                                    .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
+                                    .padding(.horizontal, 8)
+                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            .modifier(DeskActionFeedback(selected: selectedIDs.contains(task.id)))
                             .accessibilityAddTraits(selectedIDs.contains(task.id) ? .isSelected : [])
                         }
                     } else {
@@ -1240,11 +1243,13 @@ struct DayListActions: View {
                                     Spacer()
                                     Image(systemName: option == action ? "largecircle.fill.circle" : "circle")
                                 }
+                                .padding(.horizontal, 8)
                                 .frame(minHeight: 44)
                                 .contentShape(Rectangle())
                                 .foregroundStyle(action == .delete ? Color.red : Color.primary)
                             }
                             .buttonStyle(.plain)
+                            .modifier(DeskActionFeedback(selected: option == action))
                             .disabled(!store.taskLayoutAvailable || tasks.isEmpty ||
                                       ((action == .tomorrow || action == .move) && remaining.isEmpty))
                             .accessibilityAddTraits(option == action ? .isSelected : [])

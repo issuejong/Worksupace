@@ -31,6 +31,24 @@ struct DeskPalette {
     }
 }
 
+struct DeskActionFeedback: ViewModifier {
+    let selected: Bool
+    @Environment(\.colorScheme) private var scheme
+    @FocusState private var focused: Bool
+    @State private var hovered = false
+
+    func body(content: Content) -> some View {
+        let palette = DeskPalette(scheme: scheme)
+        let shape = RoundedRectangle(cornerRadius: 8)
+        content
+            .background(selected ? palette.field : hovered ? palette.field.opacity(0.65) : .clear, in: shape)
+            .overlay { shape.strokeBorder(focused ? palette.tint : .clear, lineWidth: 1.5).allowsHitTesting(false) }
+            .focusEffectDisabled()
+            .focused($focused)
+            .onHover { hovered = $0 }
+    }
+}
+
 struct DaymarkView: View {
     let store: ReminderStore
     var compact = false
@@ -47,6 +65,8 @@ struct DaymarkView: View {
     @State private var inlineTitle = ""
     @State private var inlineFrame: CGRect = .null
     @State private var taskOptionsID: String?
+    @State private var hoveredTaskID: String?
+    @FocusState private var focusedTaskActionID: String?
     @State private var dropTargetID: String?
     @State private var draggedTaskID: String?
     @State private var taskRowHeights: [String: CGFloat] = [:]
@@ -254,10 +274,10 @@ struct DaymarkView: View {
             Label(title, systemImage: icon)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .padding(.horizontal, 10)
-                .background(selected ? palette.field : .clear, in: RoundedRectangle(cornerRadius: 8))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .modifier(DeskActionFeedback(selected: selected))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
@@ -939,7 +959,7 @@ struct DaymarkView: View {
             .disabled(store.isSaving)
             .accessibilityLabel(task.isComplete ? "\(task.title) 완료 취소" : "\(task.title) 완료")
 
-            let title = taskTitleButton(task, peers: peers)
+            let title = taskTitleButton(task, draggable: draggable)
             if draggable {
                 title.onDrag {
                     draggedTaskID = task.id
@@ -947,13 +967,45 @@ struct DaymarkView: View {
                 } preview: { dragPreview(task.title, color: category.color) }
             } else { title }
 
+            Button { taskOptionsID = task.id } label: {
+                Image(systemName: "ellipsis")
+                    .frame(width: rowControlSize, height: rowControlSize)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(store.isSaving)
+            .focusEffectDisabled()
+            .focused($focusedTaskActionID, equals: task.id)
+            .overlay {
+                RoundedRectangle(cornerRadius: 8)
+                    .strokeBorder(focusedTaskActionID == task.id ? palette.tint : .clear, lineWidth: 1.5)
+                    .allowsHitTesting(false)
+            }
+            .accessibilityLabel("\(task.title) 더보기")
+            .help("더보기")
+            #if os(macOS)
+            .opacity(hoveredTaskID == task.id || focusedTaskActionID == task.id || taskOptionsID == task.id ? 1 : 0)
+            #endif
+            .confirmationDialog(task.title, isPresented: Binding(
+                get: { taskOptionsID == task.id },
+                set: { if !$0 && taskOptionsID == task.id { taskOptionsID = nil } }
+            ), titleVisibility: .visible) {
+                taskActions(task, peers: peers)
+            }
         }
         .font(.body)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background(hoveredTaskID == task.id ? palette.field.opacity(0.4) : .clear,
+                    in: RoundedRectangle(cornerRadius: 7))
+        .contentShape(Rectangle())
+        .onHover { hovered in
+            if hovered { hoveredTaskID = task.id }
+            else if hoveredTaskID == task.id { hoveredTaskID = nil }
+        }
         .overlay(alignment: .bottom) { rowDivider }
     }
 
-    private func taskTitleButton(_ task: DaymarkTask, peers: [DaymarkTask]) -> some View {
+    private func taskTitleButton(_ task: DaymarkTask, draggable: Bool) -> some View {
         Button {
             taskOptionsID = task.id
         } label: {
@@ -981,13 +1033,7 @@ struct DaymarkView: View {
         }
         .buttonStyle(.plain)
         .disabled(store.isSaving)
-        .accessibilityHint(peers.isEmpty ? "할 일 메뉴 열기" : "누르면 메뉴가 열리고, 끌면 순서를 바꿉니다")
-        .confirmationDialog(task.title, isPresented: Binding(
-            get: { taskOptionsID == task.id },
-            set: { if !$0 && taskOptionsID == task.id { taskOptionsID = nil } }
-        ), titleVisibility: .visible) {
-            taskActions(task, peers: peers)
-        }
+        .accessibilityHint(draggable ? "누르면 메뉴가 열리고, 끌면 순서를 바꿉니다" : "할 일 메뉴 열기")
     }
 
     @ViewBuilder private func taskActions(_ task: DaymarkTask, peers: [DaymarkTask]) -> some View {
