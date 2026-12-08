@@ -337,3 +337,17 @@ dialog::backdrop { background: var(--backdrop); }
   .month-grid button { gap: .05rem; }
   .month-grid .day-markers .dot:nth-child(n + 2) { display: none; }
 }
+
+.drag-preview { will-change: transform; }
+.drag-preview.is-settling { opacity: .88; }
+.drag-slot {
+  position: fixed; inset: 0 auto auto 0; pointer-events: none; z-index: 9;
+  border: 1px dashed var(--leaf); border-radius: .55rem;
+  background: color-mix(in srgb, var(--leaf) 9%, var(--paper));
+}
+.task-row > * { translate: 0 var(--drag-shift, 0px); }
+.task-row[data-drag-slot] > * { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .task-row > * { transition: translate 150ms cubic-bezier(.2, .75, .3, 1); }
+  .drag-preview { transition: opacity 120ms ease-out; }
+}
