@@ -250,6 +250,10 @@ final class CloudTodoClient {
         let _: Empty = try await rpc(planner ? "todo_planner_change" : "todo_change", body: Change(kind: kind, payload: payload))
     }
 
+    func listAction(_ kind: String, payload: TaskListPayload) async throws {
+        let _: Empty = try await rpc("todo_list_action", body: Change(kind: kind, payload: payload))
+    }
+
     func changeTaskLayout(_ kind: String, _ payload: [String: String]) async throws {
         let _: Empty = try await rpc("todo_task_layout_change", body: Change(kind: kind, payload: payload))
     }

@@ -127,6 +127,7 @@ struct TaskReschedule: View {
             Form {
                 Text(task.title)
                 DatePicker("옮길 날짜", selection: $date, displayedComponents: .date)
+                    .datePickerStyle(.graphical)
                     .environment(\.locale, Locale(identifier: "ko_KR"))
                 if let error = store.errorMessage {
                     Text(error).foregroundStyle(.secondary)
@@ -170,11 +171,21 @@ struct CategoryEditor: View {
         EditorPanel(title: category == nil ? "새 카테고리" : "카테고리 편집") {
             Form {
                 TextField("이름", text: $title)
-                Picker("색상", selection: $color) {
-                    ForEach(CategoryColor.allCases) { color in
-                        Label(color.title, systemImage: "circle.fill")
-                            .foregroundStyle(DeskPalette(scheme: scheme).category(color))
-                            .tag(color)
+                Section("색상 선택") {
+                    HStack(spacing: 3) {
+                        ForEach(CategoryColor.allCases) { choice in
+                            Button { color = choice } label: {
+                                Circle().fill(DeskPalette(scheme: scheme).category(choice))
+                                    .frame(width: 28, height: 28)
+                                    .padding(4)
+                                    .overlay { Circle().strokeBorder(color == choice ? Color.primary : .clear, lineWidth: 2) }
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(choice.title)
+                            .accessibilityAddTraits(color == choice ? .isSelected : [])
+                        }
                     }
                 }
             }
@@ -1130,47 +1141,139 @@ struct OverdueTasks: View {
     }
 }
 
-struct MoveDayTasks: View {
+struct DayListActions: View {
     let store: ReminderStore
     let source: Date
+    let today: Date
     @Environment(\.dismiss) private var dismiss
-    @State private var target: Date
-    @State private var moving = false
-    @State private var includeCompleted = false
+    @State private var option: Action?
+    @State private var selectedIDs: Set<String> = []
+    @State private var selecting = false
+    @State private var destinationAction: Action?
+    @State private var target: Date = .now
+    @State private var confirmingDeletion = false
+    @State private var showingOverdue = false
 
-    init(store: ReminderStore, source: Date) {
-        self.store = store
-        self.source = source
-        _target = State(initialValue: DaymarkDate.offset(source, by: 1))
+    private enum Action: String, CaseIterable, Identifiable {
+        case tomorrow, move, select, copy, delete
+        var id: Self { self }
+        var title: String {
+            switch self {
+            case .tomorrow: "미완료 할 일 내일 하기"
+            case .move: "미완료 할 일 다른 날 하기"
+            case .select: "할 일 선택"
+            case .copy: "모든 할 일 복사"
+            case .delete: "모든 할 일 삭제"
+            }
+        }
+        var icon: String {
+            switch self {
+            case .tomorrow: "arrow.right"
+            case .move: "calendar"
+            case .select: "checklist"
+            case .copy: "plus.square.on.square"
+            case .delete: "trash"
+            }
+        }
     }
 
+    private var tasks: [DaymarkTask] { store.tasks.filter { $0.date == source } }
+    private var remaining: [DaymarkTask] { tasks.filter { !$0.isComplete } }
+    private var chosen: [DaymarkTask] { selecting ? tasks.filter { selectedIDs.contains($0.id) } : tasks }
+
     var body: some View {
-        let count = store.tasks.filter { $0.date == source && (includeCompleted || !$0.isComplete) }.count
-        EditorPanel(title: "할 일 전체 옮기기") {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("\(DaymarkDate.label(source, format: "M월 d일")) 일반 할 일 \(count)개")
-                DatePicker("옮길 날짜", selection: $target, displayedComponents: .date)
-                    .environment(\.locale, Locale(identifier: "ko_KR"))
-                Toggle("완료한 할 일도 옮기기", isOn: $includeCompleted)
-                if let error = store.errorMessage { Text(error).foregroundStyle(.secondary) }
-                Spacer(minLength: 0)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(18)
-            .disabled(moving)
-        } actions: {
-            Button("취소", role: .cancel) { dismiss() }.disabled(moving)
-            Button("\(count)개 옮기기") {
-                moving = true
-                Task {
-                    let moved = await store.moveAllTasks(from: source, to: DaymarkDate.day(target), includeCompleted: includeCompleted)
-                    moving = false
-                    if moved { dismiss() }
+        EditorPanel(title: destinationAction == .copy ? "복사할 날짜" : destinationAction == .move ? "옮길 날짜" : "목록 메뉴") {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    if destinationAction != nil {
+                        DatePicker("날짜 선택", selection: $target, displayedComponents: .date)
+                            .datePickerStyle(.graphical)
+                            .environment(\.locale, Locale(identifier: "ko_KR"))
+                    } else if selecting {
+                        Button("전체 선택") { selectedIDs = Set(tasks.map(\.id)) }
+                        ForEach(tasks) { task in
+                            Button {
+                                if !selectedIDs.insert(task.id).inserted { selectedIDs.remove(task.id) }
+                            } label: {
+                                Label(task.title, systemImage: selectedIDs.contains(task.id) ? "checkmark.circle.fill" : "circle")
+                                    .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(selectedIDs.contains(task.id) ? .isSelected : [])
+                        }
+                    } else {
+                        ForEach(Action.allCases) { action in
+                            Button { option = action } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: action.icon).frame(width: 30)
+                                    Text(action.title)
+                                    Spacer()
+                                    Image(systemName: option == action ? "largecircle.fill.circle" : "circle")
+                                }
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
+                                .foregroundStyle(action == .delete ? Color.red : Color.primary)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(!store.taskLayoutAvailable || tasks.isEmpty ||
+                                      ((action == .tomorrow || action == .move) && remaining.isEmpty))
+                            .accessibilityAddTraits(option == action ? .isSelected : [])
+                        }
+                        Button("밀린 할 일") { showingOverdue = true }
+                            .padding(.top, 6)
+                    }
+                    if let error = store.errorMessage { Text(error).foregroundStyle(.secondary) }
                 }
+                .padding(14)
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(moving || count == 0 || DaymarkDate.day(target) == source)
+            .disabled(store.isSaving)
+        } actions: {
+            Button("취소", role: .cancel) { dismiss() }.disabled(store.isSaving)
+            if let action = destinationAction {
+                Button("확인") {
+                    let rows = action == .move && !selecting ? remaining : chosen
+                    submit(action == .copy ? "copy" : "move", tasks: rows, date: DaymarkDate.day(target))
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(store.isSaving || source == DaymarkDate.day(target))
+            } else if selecting {
+                Button("옮기기") { chooseDate(.move) }.disabled(chosen.isEmpty)
+                Button("복사") { chooseDate(.copy) }.disabled(chosen.isEmpty)
+                Button("삭제", role: .destructive) { confirmingDeletion = true }.disabled(chosen.isEmpty)
+            } else {
+                Button("확인") { runOption() }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(option == nil || store.isSaving)
+            }
         }
-        .interactiveDismissDisabled(moving)
+        .interactiveDismissDisabled(store.isSaving)
+        .sheet(isPresented: $showingOverdue) { OverdueTasks(store: store, today: today) }
+        .confirmationDialog("할 일 \(chosen.count)개를 삭제할까요?", isPresented: $confirmingDeletion, titleVisibility: .visible) {
+            Button("삭제", role: .destructive) { submit("delete", tasks: chosen) }
+            Button("취소", role: .cancel) {}
+        }
+    }
+
+    private func chooseDate(_ action: Action) {
+        target = DaymarkDate.offset(source, by: 1)
+        destinationAction = action
+    }
+
+    private func runOption() {
+        switch option {
+        case .tomorrow:
+            let tomorrow = DaymarkDate.offset(DaymarkDate.day(.now), by: 1)
+            if tomorrow == source { chooseDate(.move) }
+            else { submit("move", tasks: remaining, date: tomorrow) }
+        case .move: chooseDate(.move)
+        case .select: selecting = true
+        case .copy: chooseDate(.copy)
+        case .delete: confirmingDeletion = true
+        case nil: break
+        }
+    }
+
+    private func submit(_ kind: String, tasks: [DaymarkTask], date: Date? = nil) {
+        Task { if await store.listAction(kind, tasks: tasks, source: source, target: date) { dismiss() } }
     }
 }

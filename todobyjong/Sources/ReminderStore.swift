@@ -322,6 +322,14 @@ final class ReminderStore {
         } catch { errorMessage = error.localizedDescription }
     }
 
+    func listAction(_ kind: String, tasks: [DaymarkTask], source: Date, target: Date? = nil,
+                    category: DaymarkCategory? = nil) async -> Bool {
+        guard !tasks.isEmpty else { return false }
+        let payload = TaskListPayload(source_day: CloudDate.key(source), target_day: target.map(CloudDate.key),
+                                      category_id: category?.id, ids: tasks.map(\.id))
+        return await updateCloud { try await $0.listAction(kind, payload: payload) }
+    }
+
     func moveAllTasks(from source: Date, to target: Date, includeCompleted: Bool) async -> Bool {
         guard taskLayoutAvailable, source != target else { return false }
         return await updateCloud { try await $0.changeTaskLayout("move_day", [
