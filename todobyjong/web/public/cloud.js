@@ -129,7 +129,13 @@ class Cloud {
     }
   }
 
-  snapshot() { return this.rpc('todo_snapshot'); }
+  async snapshot() {
+    try { return await this.rpc('todo_snapshot_v2'); }
+    catch (error) {
+      if (error.code !== 'PGRST202') throw error;
+      return this.rpc('todo_snapshot');
+    }
+  }
   async moveTaskCategory(task, category, anchor, placement) {
     if (anchor) {
       try {
