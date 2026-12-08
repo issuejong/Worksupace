@@ -205,6 +205,16 @@
     </div>
   </dialog>
 
+  <dialog id="category-sort-dialog" aria-labelledby="category-sort-title">
+    <div class="dialog-content">
+      <h2 id="category-sort-title">카테고리 정렬</h2>
+      <button type="button" data-sort="name">이름순</button>
+      <button type="button" data-sort="pending">미완료 우선</button>
+      <p id="category-sort-status" class="error" role="alert" hidden></p>
+      <div class="dialog-actions"><span></span><button type="button" class="quiet" data-close>닫기</button></div>
+    </div>
+  </dialog>
+
   <dialog id="category-editor" aria-labelledby="category-editor-title">
     <form id="category-form" class="dialog-content">
       <h2 id="category-editor-title">카테고리</h2>
