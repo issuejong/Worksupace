@@ -303,10 +303,10 @@ final class ReminderStore {
         ]) }
     }
 
-    func moveTaskCategory(_ task: DaymarkTask, to category: DaymarkCategory) async {
+    func moveTaskCategory(_ task: DaymarkTask, to category: DaymarkCategory, anchor: DaymarkTask? = nil, before: Bool = false) async {
         guard !isSaving, let day = task.date, task.categoryID != category.id else { return }
         if cloudSite != nil {
-            _ = await updateCloud { try await $0.moveTaskCategory(task, on: day, to: category) }
+            _ = await updateCloud { try await $0.moveTaskCategory(task, on: day, to: category, anchor: anchor, before: before) }
             return
         }
         do {
@@ -330,11 +330,11 @@ final class ReminderStore {
         ]) }
     }
 
-    func routineOccurrences(on date: Date) -> [RoutineOccurrence] {
+    func routineOccurrences(on date: Date, includingSuggestions: Bool = false) -> [RoutineOccurrence] {
         let states = routineDays[CloudDate.key(date)] ?? [:]
         return routines.compactMap { routine in
             let status = states[routine.id]
-            guard status != nil || routine.occurs(on: date) else { return nil }
+            guard status != nil || ((includingSuggestions || !routine.draft.manualAdd) && routine.occurs(on: date)) else { return nil }
             return RoutineOccurrence(routine: routine, date: date, status: status)
         }.sorted { ($0.routine.draft.time ?? "24:00") < ($1.routine.draft.time ?? "24:00") }
     }
@@ -342,7 +342,10 @@ final class ReminderStore {
     func saveRoutine(_ draft: RoutineDraft, editing routine: DaymarkRoutine?) async -> Bool {
         guard plannerAvailable, draft.isValid else { return false }
         let payload = CloudRoutine(id: routine?.id ?? UUID().uuidString, draft: draft)
-        return await changeCloud(routine == nil ? "add_routine" : "edit_routine", payload, planner: true)
+        return await updateCloud {
+            try await $0.saveRoutine(routine == nil ? "add_routine" : "edit_routine", payload: payload,
+                                     usesManualMode: draft.manualAdd || routine?.draft.manualAdd == true)
+        }
     }
 
     func deleteRoutine(_ routine: DaymarkRoutine) async -> Bool {

@@ -175,6 +175,7 @@ struct RoutineDraft {
     var start: Date
     var end: Date?
     var time: String?
+    var manualAdd = false
     var frequency: RoutineFrequency = .weekly
     var every = 1
     var weekdays: Int
@@ -236,7 +237,7 @@ struct DaymarkRoutine: Identifiable {
 }
 
 enum RoutineStatus: String, Codable {
-    case completed, skipped
+    case added, completed, skipped
 }
 
 struct RoutineOccurrence: Identifiable {

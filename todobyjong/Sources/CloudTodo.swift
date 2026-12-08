@@ -51,6 +51,7 @@ struct CloudRoutine: Codable {
     let start_on: String
     let end_on: String?
     let time_of_day: String?
+    let manual_add: Bool?
     let frequency: RoutineFrequency
     let every: Int
     let weekdays: Int
@@ -65,6 +66,7 @@ struct CloudRoutine: Codable {
         end_on = draft.end.map(CloudDate.key)
         time_of_day = draft.time
         frequency = draft.frequency
+        manual_add = draft.manualAdd
         every = draft.every
         weekdays = frequency == .weekly ? draft.weekdays : 0
         month_day = frequency == .monthly ? draft.monthDay : nil
@@ -78,6 +80,7 @@ struct CloudRoutine: Codable {
         draft.end = end_on.flatMap(CloudDate.day)
         draft.time = time_of_day.map { String($0.prefix(5)) }
         draft.frequency = frequency
+        draft.manualAdd = manual_add ?? false
         draft.every = every
         if frequency == .weekly { draft.weekdays = weekdays }
         if let month_day { draft.monthDay = month_day }
@@ -244,7 +247,26 @@ final class CloudTodoClient {
         let _: Empty = try await rpc("todo_task_layout_change", body: Change(kind: kind, payload: payload))
     }
 
-    func moveTaskCategory(_ task: DaymarkTask, on day: Date, to category: DaymarkCategory) async throws {
+    func saveRoutine(_ kind: String, payload: CloudRoutine, usesManualMode: Bool) async throws {
+        if !usesManualMode {
+            try await change(kind, payload, planner: true)
+            return
+        }
+        let _: Empty = try await rpc("todo_save_routine", body: Change(kind: kind, payload: payload))
+    }
+
+    func moveTaskCategory(_ task: DaymarkTask, on day: Date, to category: DaymarkCategory,
+                          anchor: DaymarkTask?, before: Bool) async throws {
+        if let anchor {
+            let drop = ["id": task.id, "source_day": CloudDate.key(day), "anchor_id": anchor.id,
+                        "source_category": task.categoryID, "target_category": category.id,
+                        "placement": before ? "before" : "after"]
+            do {
+                _ = try await rest(path: "rpc/todo_drop_task_category", method: "POST",
+                                   body: JSONEncoder().encode(["payload": drop]))
+                return
+            } catch let error as HTTPError where error.code == "PGRST202" { }
+        }
         let body = try JSONEncoder().encode(["category_id": category.id])
         let filters = ["select": "id", "id": "eq.\(task.id)", "due_date": "eq.\(CloudDate.key(day))",
                        "category_id": "eq.\(task.categoryID)"]
@@ -252,6 +274,10 @@ final class CloudTodoClient {
                                   prefer: "return=representation")
         guard try JSONDecoder().decode([[String: String]].self, from: data).count == 1 else {
             throw CloudError.requestFailed
+        }
+        if let anchor {
+            try await changeTaskLayout("reorder_task", ["id": task.id, "anchor_id": anchor.id,
+                "source_day": CloudDate.key(day), "placement": before ? "before" : "after"])
         }
     }
 
