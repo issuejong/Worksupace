@@ -179,7 +179,9 @@ button[aria-pressed="true"] .day-markers .dot { background: currentColor; }
 #list-actions-open { border-color: transparent; color: var(--muted); font-size: .875rem; }
 .bulk-checkbox { display: flex; align-items: center; gap: .5rem; }
 .bulk-checkbox input { min-height: 0; accent-color: var(--leaf); }
-.drag-handle { cursor: grab; touch-action: none; font-weight: 650; }
+.task-draggable { cursor: grab; user-select: none; -webkit-touch-callout: none; }
+.task-row[data-dragging] { background: var(--surface); border-radius: .55rem; box-shadow: 0 4px 14px var(--backdrop); position: relative; z-index: 1; }
+.task-row[data-dragging] .task-draggable { cursor: grabbing; }
 .task-row[data-drop="before"] { box-shadow: inset 0 2px var(--leaf); }
 .task-row[data-drop="after"] { box-shadow: inset 0 -2px var(--leaf); }
 .day-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem .85rem; margin-top: 1.65rem; }
@@ -237,6 +239,9 @@ button[aria-pressed="true"] .day-count { color: inherit; }
 .category-disclosure::after { content: ''; width: .42rem; height: .42rem; margin: -.16rem 0 0 .25rem; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); }
 .category-disclosure[aria-expanded="false"]::after { transform: rotate(-45deg); margin-top: 0; }
 .category-quick-add { margin-inline-start: auto; }
+.inline-task-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: .3rem; padding-inline-start: 2.75rem; }
+.inline-task-entry input { border: 0; border-bottom: 1px solid var(--leaf); border-radius: 0; background: transparent; }
+.inline-task-entry .error { grid-column: 1 / -1; }
 .task-list {
   padding: 0; margin: 0; list-style: none; border-top: 1px solid var(--line);
 }
