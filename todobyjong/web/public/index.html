@@ -6,14 +6,14 @@
   <meta name="color-scheme" content="dark light">
   <meta name="description" content="맥, 아이폰, 윈도우에서 같은 목록을 이어 쓰는 개인용 할 일 앱">
   <title>todobyjong</title>
-  <link rel="icon" href="/icon.png" type="image/png">
+  <link id="favicon" rel="icon" href="/icon-dark-mode.png" type="image/png">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
   <main id="account" class="account">
     <div class="login">
-      <img class="app-icon" src="/icon.png" alt="" width="54" height="54">
+      <img class="app-icon" src="/icon-dark-mode.png" alt="" width="54" height="54">
       <h1>todobyjong</h1>
       <p id="account-description">맥, 아이폰에서 이어 쓰는 내 할 일.</p>
       <form id="login-form" hidden>
@@ -28,7 +28,7 @@
 
   <div id="workspace" class="workspace" hidden>
     <header class="workspace-bar" id="workspace-sidebar">
-      <div class="brand"><img class="app-icon" src="/icon.png" alt="" width="32" height="32"><span>todobyjong</span></div>
+      <div class="brand"><img class="app-icon" src="/icon-dark-mode.png" alt="" width="32" height="32"><span>todobyjong</span></div>
       <div class="header-tools">
         <button type="button" class="calendar-open" id="calendar-open" aria-label="달력·카테고리" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 4h2m4 0h2m-8 3h2"/></svg><span>달력·카테고리</span></button>
         <button class="icon-button" id="memo-open" type="button" aria-label="고정 메모" aria-haspopup="dialog">

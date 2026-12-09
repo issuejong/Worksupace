@@ -95,9 +95,11 @@ function placeCalendar() {
 }
 
 function applyTheme(preference) {
-  document.documentElement.dataset.theme = preference === 'system'
-    ? lightPreference.matches ? 'light' : 'dark'
-    : preference === 'light' ? 'light' : 'dark';
+  const light = preference === 'system' ? lightPreference.matches : preference === 'light';
+  document.documentElement.dataset.theme = light ? 'light' : 'dark';
+  const icon = light ? '/icon.png' : '/icon-dark-mode.png';
+  element('favicon').href = icon;
+  for (const image of document.querySelectorAll('.app-icon')) image.src = icon;
 }
 
 function visibleCategory(id) { return !categoryFilter || id === categoryFilter; }
