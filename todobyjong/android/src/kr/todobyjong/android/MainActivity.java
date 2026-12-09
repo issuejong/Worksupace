@@ -60,6 +60,7 @@ public final class MainActivity extends Activity {
     private final Runnable poll = new Runnable() {
         @Override public void run() {
             if (planner != null && !busy) load(true);
+            if (pinnedMemoEditor != null && pinnedMemoEditor.input.isShown()) pinnedMemoEditor.read();
             handler.postDelayed(this, 30000);
         }
     };
@@ -135,6 +136,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStop() {
         handler.removeCallbacks(poll);
+        if (pinnedMemoEditor != null) pinnedMemoEditor.flush();
         super.onStop();
     }
 
@@ -149,6 +151,7 @@ public final class MainActivity extends Activity {
     }
 
     private void loginScreen(String message) {
+        pinnedMemoEditor = null;
         screen();
         ScrollView container = new ScrollView(this);
         container.setFillViewport(true);
@@ -217,6 +220,13 @@ public final class MainActivity extends Activity {
         theme.setBackground(selectable());
         theme.setOnClickListener(view -> setThemePreference(dark ? "light" : "dark"));
         header.addView(theme, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        android.widget.ImageButton memo = new android.widget.ImageButton(this);
+        memo.setImageResource(R.drawable.ic_pinned_memo);
+        memo.setImageTintList(ColorStateList.valueOf(color(R.color.ink)));
+        memo.setContentDescription("고정 메모");
+        memo.setBackground(selectable());
+        memo.setOnClickListener(view -> showPinnedMemo());
+        header.addView(memo, new LinearLayout.LayoutParams(dp(44), dp(44)));
         Button settings = button("설정", false);
         settings.setOnClickListener(view -> settings());
         header.addView(settings);
@@ -927,6 +937,136 @@ public final class MainActivity extends Activity {
         });
         if (task != null) dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
                 .setOnClickListener(view -> confirmTaskDelete(task, dialog));
+    }
+
+    private PinnedMemoEditor pinnedMemoEditor;
+
+    private void showPinnedMemo() {
+        if (pinnedMemoEditor == null) pinnedMemoEditor = new PinnedMemoEditor();
+        pinnedMemoEditor.show();
+    }
+
+    private class PinnedMemoEditor {
+        private final EditText input = field("메모 입력", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        private final TextView feedback = label("", 13, R.color.secondary, false);
+        private final Button retry = button("다시 저장", false);
+        private final LinearLayout content = dialogForm();
+        private final Runnable save = this::flush;
+        private long revision = -1;
+        private boolean loading, saving, dirty, conflict, loadingText;
+
+        PinnedMemoEditor() {
+            input.setMinLines(5);
+            input.setMaxLines(10);
+            input.setGravity(Gravity.TOP | Gravity.START);
+            input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(10000)});
+            input.setEnabled(false);
+            add(content, input, 0);
+            add(content, feedback, 8);
+            add(content, retry, 6);
+            retry.setVisibility(View.GONE);
+            input.addTextChangedListener(new android.text.TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
+                @Override public void onTextChanged(CharSequence text, int start, int before, int count) {
+                    if (loadingText) return;
+                    dirty = true;
+                    if (!conflict) {
+                        setFeedback("저장 예정", null);
+                        handler.removeCallbacks(save);
+                        handler.postDelayed(save, 700);
+                    }
+                }
+                @Override public void afterTextChanged(android.text.Editable text) {}
+            });
+            retry.setOnClickListener(view -> {
+                if (revision < 0) read();
+                else {
+                    conflict = false;
+                    flush();
+                }
+            });
+        }
+
+        void show() {
+            if (content.getParent() instanceof android.view.ViewGroup) {
+                ((android.view.ViewGroup) content.getParent()).removeView(content);
+            }
+            AlertDialog dialog = new AlertDialog.Builder(MainActivity.this)
+                    .setTitle("메모").setView(content)
+                    .setPositiveButton("닫기", null).create();
+            dialog.setOnDismissListener(ignored -> flush());
+            dialog.show();
+            read();
+        }
+
+        private void read() {
+            if (loading || saving || dirty) return;
+            loading = true;
+            if (revision < 0) setFeedback("불러오는 중…", null);
+            worker.execute(() -> {
+                try {
+                    JSONObject result = cloud.pinnedMemo(new JSONObject());
+                    runOnUiThread(() -> {
+                        loading = false;
+                        if (pinnedMemoEditor != this || saving || dirty) return;
+                        long next = result.optLong("revision");
+                        if (next != revision) {
+                            loadingText = true;
+                            input.setText(result.optString("body"));
+                            loadingText = false;
+                        }
+                        revision = next;
+                        input.setEnabled(true);
+                        setFeedback("", null);
+                    });
+                } catch (Exception error) {
+                    runOnUiThread(() -> {
+                        loading = false;
+                        if (pinnedMemoEditor == this && revision < 0) setFeedback("메모를 불러오지 못했어요.", "다시 불러오기");
+                    });
+                }
+            });
+        }
+
+        void flush() {
+            handler.removeCallbacks(save);
+            if (pinnedMemoEditor != this || !dirty || saving || revision < 0 || conflict || worker.isShutdown()) return;
+            String body = input.getText().toString();
+            long expected = revision;
+            saving = true;
+            setFeedback("저장 중…", null);
+            worker.execute(() -> {
+                try {
+                    JSONObject result = cloud.pinnedMemo(CloudClient.data("body", body, "revision", expected));
+                    runOnUiThread(() -> {
+                        saving = false;
+                        if (pinnedMemoEditor != this) return;
+                        revision = result.optLong("revision");
+                        if (!result.optBoolean("saved") && !body.equals(result.optString("body"))) {
+                            conflict = true;
+                            setFeedback("다른 기기에서 메모를 수정했어요.", "내 메모 저장");
+                        } else if (body.contentEquals(input.getText())) {
+                            dirty = false;
+                            setFeedback("저장됨", null);
+                        } else if (!worker.isShutdown()) {
+                            handler.postDelayed(save, 700);
+                        }
+                    });
+                } catch (Exception error) {
+                    runOnUiThread(() -> {
+                        saving = false;
+                        if (pinnedMemoEditor == this) setFeedback("메모를 저장하지 못했어요.", "다시 저장");
+                    });
+                }
+            });
+        }
+
+        private void setFeedback(String message, String retryTitle) {
+            feedback.setText(message);
+            feedback.setVisibility(message.isEmpty() ? View.GONE : View.VISIBLE);
+            retry.setVisibility(retryTitle == null ? View.GONE : View.VISIBLE);
+            if (retryTitle != null) retry.setText(retryTitle);
+        }
     }
 
     private void settings() {

@@ -76,6 +76,10 @@ final class CloudClient {
         rpc(operation, data("kind", kind, "payload", payload));
     }
 
+    JSONObject pinnedMemo(JSONObject payload) throws Exception {
+        return rpc("todo_pinned_memo", data("payload", payload));
+    }
+
     void setRoutineMode(String id, boolean manual) throws Exception {
         String path = Uri.parse("todo_routines").buildUpon().appendQueryParameter("select", "id")
                 .appendQueryParameter("id", "eq." + id).toString();
