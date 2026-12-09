@@ -2,16 +2,16 @@ import SwiftUI
 
 struct DeskPalette {
     let scheme: ColorScheme
-    var paper: Color { color(0x1c211f, 0xf5f7f2) }
-    var indexPage: Color { color(0x1b201e, 0xedf2ea) }
+    var paper: Color { color(0x000000, 0xffffff) }
+    var indexPage: Color { color(0x101010, 0xf5f5f5) }
     var cover: Color { indexPage }
     var onCover: Color { ink }
-    var ink: Color { color(0xeef1ed, 0x222e26) }
-    var soft: Color { color(0xa9b5ae, 0x4e5e53) }
-    var rule: Color { color(0x434d47, 0xc7d1c8) }
-    var tint: Color { color(0xa8caa4, 0x315b42) }
-    var onTint: Color { color(0x18251b, 0xffffff) }
-    var field: Color { color(0x36463c, 0xdce8d9) }
+    var ink: Color { color(0xf5f5f5, 0x171717) }
+    var soft: Color { color(0xb8b8b8, 0x565656) }
+    var rule: Color { color(0x383838, 0xdedede) }
+    var tint: Color { color(0xededed, 0x171717) }
+    var onTint: Color { color(0x111111, 0xffffff) }
+    var field: Color { color(0x292929, 0xe8e8e8) }
 
     private func color(_ dark: UInt32, _ light: UInt32) -> Color {
         let rgb = scheme == .dark ? dark : light

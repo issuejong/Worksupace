@@ -1,44 +1,44 @@
 /* The workspace and dialogs share the same readable contrast in both themes. */
 :root {
   color-scheme: dark;
-  --paper: #1c211f;
-  --surface: #242b27;
-  --rail: #1b201e;
-  --ink: #eef1ed;
-  --muted: #a9b5ae;
-  --line: #434d47;
-  --field-line: #737f77;
-  --leaf: #a8caa4;
-  --on-leaf: #18251b;
-  --tint: #36463c;
+  --paper: #000000;
+  --surface: #181818;
+  --rail: #101010;
+  --ink: #f5f5f5;
+  --muted: #b8b8b8;
+  --line: #383838;
+  --field-line: #808080;
+  --leaf: #ededed;
+  --on-leaf: #111111;
+  --tint: #292929;
   --danger: #ffaba0;
   --pine: #a8caa4;
   --clay: #e49a85;
   --blue: #96b8d1;
   --gold: #debb7d;
   --plum: #c7a6ca;
-  --backdrop: #101511b8;
+  --backdrop: #000000b8;
   font: 16px/1.5 system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 }
 :root[data-theme="light"] {
   color-scheme: light;
-  --paper: #f5f7f2;
+  --paper: #ffffff;
   --surface: #fff;
-  --rail: #edf2ea;
-  --ink: #222e26;
-  --muted: #4e5e53;
-  --line: #c7d1c8;
-  --field-line: #77867b;
-  --leaf: #315b42;
+  --rail: #f5f5f5;
+  --ink: #171717;
+  --muted: #565656;
+  --line: #dedede;
+  --field-line: #787878;
+  --leaf: #171717;
   --on-leaf: #fff;
-  --tint: #dce8d9;
+  --tint: #e8e8e8;
   --danger: #9d382b;
   --pine: #4b704f;
   --clay: #9c4f3a;
   --blue: #465d74;
   --gold: #845817;
   --plum: #79516d;
-  --backdrop: #1a2a21a0;
+  --backdrop: #18181880;
 }
 
 * { box-sizing: border-box; }
@@ -104,8 +104,9 @@ label :is(input, select, textarea) { font-weight: 400; font-size: 1rem; }
   min-height: 2.75rem;
   gap: .65rem;
   padding-inline: .55rem;
-  font: 700 clamp(1.2rem, 1.8vw, 1.65rem)/1.1 Georgia, serif;
+  font: 700 clamp(1.15rem, 1.55vw, 1.65rem)/1.1 Georgia, serif;
 }
+.workspace .brand img { filter: grayscale(1); }
 .workspace-actions { display: grid; align-content: start; gap: .3rem; }
 .workspace-actions button {
   display: flex;
