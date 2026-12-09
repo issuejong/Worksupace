@@ -136,7 +136,6 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStop() {
         handler.removeCallbacks(poll);
-        if (pinnedMemoEditor != null) pinnedMemoEditor.flush();
         super.onStop();
     }
 
@@ -949,20 +948,22 @@ public final class MainActivity extends Activity {
     private class PinnedMemoEditor {
         private final EditText input = field("메모 입력", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         private final TextView feedback = label("", 13, R.color.secondary, false);
-        private final Button retry = button("다시 저장", false);
+        private final Button save = button("저장", true);
+        private final Button retry = button("다시 불러오기", false);
         private final LinearLayout content = dialogForm();
-        private final Runnable save = this::flush;
         private long revision = -1;
         private boolean loading, saving, dirty, conflict, loadingText;
 
         PinnedMemoEditor() {
-            input.setMinLines(5);
-            input.setMaxLines(10);
+            int lines = Math.max(5, Math.min(20, (getResources().getConfiguration().screenHeightDp - 220) / 28));
+            input.setLines(lines);
             input.setGravity(Gravity.TOP | Gravity.START);
             input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(10000)});
             input.setEnabled(false);
             add(content, input, 0);
             add(content, feedback, 8);
+            add(content, save, 6);
+            save.setEnabled(false);
             add(content, retry, 6);
             retry.setVisibility(View.GONE);
             input.addTextChangedListener(new android.text.TextWatcher() {
@@ -970,21 +971,12 @@ public final class MainActivity extends Activity {
                 @Override public void onTextChanged(CharSequence text, int start, int before, int count) {
                     if (loadingText) return;
                     dirty = true;
-                    if (!conflict) {
-                        setFeedback("저장 예정", null);
-                        handler.removeCallbacks(save);
-                        handler.postDelayed(save, 700);
-                    }
+                    if (!conflict && !saving) setFeedback("저장하지 않음", false);
                 }
                 @Override public void afterTextChanged(android.text.Editable text) {}
             });
-            retry.setOnClickListener(view -> {
-                if (revision < 0) read();
-                else {
-                    conflict = false;
-                    flush();
-                }
-            });
+            save.setOnClickListener(view -> save());
+            retry.setOnClickListener(view -> read());
         }
 
         void show() {
@@ -992,9 +984,8 @@ public final class MainActivity extends Activity {
                 ((android.view.ViewGroup) content.getParent()).removeView(content);
             }
             AlertDialog dialog = new AlertDialog.Builder(MainActivity.this)
-                    .setTitle("메모").setView(content)
+                    .setTitle("메모").setView(scrollDialog(content))
                     .setPositiveButton("닫기", null).create();
-            dialog.setOnDismissListener(ignored -> flush());
             dialog.show();
             read();
         }
@@ -1002,7 +993,7 @@ public final class MainActivity extends Activity {
         private void read() {
             if (loading || saving || dirty) return;
             loading = true;
-            if (revision < 0) setFeedback("불러오는 중…", null);
+            if (revision < 0) setFeedback("불러오는 중…", false);
             worker.execute(() -> {
                 try {
                     JSONObject result = cloud.pinnedMemo(new JSONObject());
@@ -1015,26 +1006,26 @@ public final class MainActivity extends Activity {
                             input.setText(result.optString("body"));
                             loadingText = false;
                         }
+                        boolean firstLoad = revision < 0;
                         revision = next;
                         input.setEnabled(true);
-                        setFeedback("", null);
+                        if (firstLoad) setFeedback("", false);
                     });
                 } catch (Exception error) {
                     runOnUiThread(() -> {
                         loading = false;
-                        if (pinnedMemoEditor == this && revision < 0) setFeedback("메모를 불러오지 못했어요.", "다시 불러오기");
+                        if (pinnedMemoEditor == this && revision < 0) setFeedback("메모를 불러오지 못했어요.", true);
                     });
                 }
             });
         }
 
-        void flush() {
-            handler.removeCallbacks(save);
-            if (pinnedMemoEditor != this || !dirty || saving || revision < 0 || conflict || worker.isShutdown()) return;
+        private void save() {
+            if (pinnedMemoEditor != this || !dirty || saving || revision < 0 || worker.isShutdown()) return;
             String body = input.getText().toString();
             long expected = revision;
             saving = true;
-            setFeedback("저장 중…", null);
+            setFeedback("저장 중…", false);
             worker.execute(() -> {
                 try {
                     JSONObject result = cloud.pinnedMemo(CloudClient.data("body", body, "revision", expected));
@@ -1042,30 +1033,29 @@ public final class MainActivity extends Activity {
                         saving = false;
                         if (pinnedMemoEditor != this) return;
                         revision = result.optLong("revision");
-                        if (!result.optBoolean("saved") && !body.equals(result.optString("body"))) {
-                            conflict = true;
-                            setFeedback("다른 기기에서 메모를 수정했어요.", "내 메모 저장");
-                        } else if (body.contentEquals(input.getText())) {
-                            dirty = false;
-                            setFeedback("저장됨", null);
-                        } else if (!worker.isShutdown()) {
-                            handler.postDelayed(save, 700);
+                        conflict = !result.optBoolean("saved") && !body.equals(result.optString("body"));
+                        if (conflict) {
+                            setFeedback("다른 기기에서 메모를 수정했어요.", false);
+                        } else {
+                            dirty = !body.contentEquals(input.getText());
+                            setFeedback(dirty ? "저장하지 않음" : "저장됨", false);
                         }
                     });
                 } catch (Exception error) {
                     runOnUiThread(() -> {
                         saving = false;
-                        if (pinnedMemoEditor == this) setFeedback("메모를 저장하지 못했어요.", "다시 저장");
+                        if (pinnedMemoEditor == this) setFeedback("메모를 저장하지 못했어요.", false);
                     });
                 }
             });
         }
 
-        private void setFeedback(String message, String retryTitle) {
+        private void setFeedback(String message, boolean loadFailed) {
             feedback.setText(message);
             feedback.setVisibility(message.isEmpty() ? View.GONE : View.VISIBLE);
-            retry.setVisibility(retryTitle == null ? View.GONE : View.VISIBLE);
-            if (retryTitle != null) retry.setText(retryTitle);
+            retry.setVisibility(loadFailed ? View.VISIBLE : View.GONE);
+            save.setText(conflict ? "내 메모 저장" : "저장");
+            save.setEnabled(dirty && !saving && revision >= 0);
         }
     }
 

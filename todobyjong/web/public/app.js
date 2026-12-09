@@ -1,4 +1,5 @@
 import { setupMemo } from './memo.js';
+import { setupSidebarResize } from './sidebar-resize.js';
 import { connectCloud, SessionExpired } from './cloud.js';
 import { calendarDays, dateKey, mondayFirst, offsetDate, offsetMonth, routineLabel, routineOccurs, weekdayIndex, weekdays } from './planner.js';
 import { setupSocial } from './social.js';
@@ -7,6 +8,7 @@ const element = (id) => document.getElementById(id);
 const memo = setupMemo();
 const account = element('account');
 const workspace = element('workspace');
+setupSidebarResize(workspace, element('workspace-sidebar'), element('sidebar-resize'));
 const taskDialog = element('task-editor');
 const taskActions = element('task-actions');
 const destination = element('move-calendar');
@@ -1327,7 +1329,7 @@ element('logout').addEventListener('click', async () => {
   const button = element('logout');
   if (pendingWrite) return;
   button.disabled = true;
-  try { await memo.flush(); await cloud.logout(); } catch { /* The local session was cleared. */ }
+  try { await cloud.logout(); } catch { /* The local session was cleared. */ }
   finally { button.disabled = false; showLogin(); }
 });
 for (const button of document.querySelectorAll('[data-close]')) button.addEventListener('click', () => button.closest('dialog').close());
