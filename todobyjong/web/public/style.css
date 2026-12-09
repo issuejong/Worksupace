@@ -420,9 +420,23 @@ dialog::backdrop { background: var(--backdrop); }
 
 .pinned-memo {
   margin-top: auto; padding: .7rem; border: 1px solid var(--line);
-  border-radius: .65rem; background: var(--surface); min-width: 0;
+  border-radius: .65rem; background: var(--surface); min-width: 0; position: relative;
 }
-.memo-editor { display: grid; gap: .4rem; min-width: 0; }
+.memo-editor { display: flex; flex-direction: column; gap: .4rem; min-width: 0; }
+.pinned-memo .memo-editor { height: 100%; }
+.pinned-memo .memo-editor textarea { flex: 1; min-height: 0; max-height: none; resize: none; }
+.memo-feedback:not(:has(:not([hidden]))) { display: none; }
+#memo-resize {
+  position: absolute; inset: -5px 0 auto; z-index: 1; height: 12px;
+  cursor: row-resize; touch-action: none;
+}
+#memo-resize::after {
+  content: ""; position: absolute; top: 4px; left: 50%; transform: translateX(-50%);
+  width: 2rem; height: 3px; border-radius: 2px; background: var(--line);
+}
+#memo-resize:hover::after, #memo-resize:focus-visible::after,
+#memo-resize[data-dragging]::after { background: var(--muted); }
+.workspace:has(#memo-resize[data-dragging]) { cursor: row-resize; user-select: none; }
 .memo-editor textarea {
   width: 100%; min-height: 5rem; max-height: 30vh;
   border: 0; border-radius: .35rem; background: transparent; padding: .15rem; font-size: .9rem;
@@ -444,25 +458,26 @@ dialog::backdrop { background: var(--backdrop); }
   #sidebar-resize[data-dragging]::after { background: var(--muted); }
   .workspace:has(#sidebar-resize[data-dragging]) { cursor: col-resize; user-select: none; }
 }
-.memo-editor button { justify-self: start; }
+.memo-editor button { align-self: flex-start; }
 #memo-open { display: none; }
 #memo-open svg { width: 1.2rem; height: 1.2rem; }
-.memo-heading { display: flex; align-items: center; justify-content: space-between; }
+.memo-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+#memo-close { display: none; }
 #memo-expand { width: 2rem; min-height: 2rem; }
 #memo-expand svg { width: 1.1rem; height: 1.1rem; }
 #memo-dialog { width: min(48rem, calc(100% - 2rem)); }
-#memo-dialog .memo-editor { padding: 0 1rem 1rem; }
+#memo-dialog .memo-editor { padding: 1rem; }
+#memo-dialog #memo-close { display: inline-flex; }
 #memo-dialog .memo-heading { font-size: 1.15rem; font-weight: 600; }
 #memo-dialog #memo-expand { display: none; }
 #memo-dialog .memo-editor textarea {
   height: min(56dvh, 30rem); min-height: 7rem; max-height: 65dvh; resize: vertical;
   padding: .65rem; border: 1px solid var(--line);
 }
-.memo-dialog-actions { display: flex; justify-content: end; padding: .65rem 1rem .25rem; }
 @media (width >= 47.5rem) {
   .workspace-bar { position: sticky; top: 0; height: 100dvh; min-height: 0; }
   .workspace-actions { min-height: 0; overflow-y: auto; padding: .2rem; }
-  .pinned-memo { flex: none; }
+  .pinned-memo { flex: none; height: var(--memo-height, 10rem); }
 }
 @media (width < 47.5rem) {
   .pinned-memo { display: none; }

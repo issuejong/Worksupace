@@ -61,6 +61,10 @@ struct DaymarkView: View {
     #if os(macOS)
     @Environment(\.openSettings) private var openSettings
     #endif
+    @AppStorage("plannerMemoHeight") private var preferredMemoHeight = 166.0
+    @GestureState private var memoTranslation: CGFloat = 0
+    @State private var sidebarMenuHeight: CGFloat = 0
+    @State private var hoveringMemoDivider = false
     @AppStorage("plannerSidebarWidth") private var preferredSidebarWidth = 166.0
     @GestureState private var sidebarTranslation: CGFloat = 0
     @State private var hoveringSidebarDivider = false
@@ -174,13 +178,8 @@ struct DaymarkView: View {
             case .category:
                 CategoryEditor(store: store)
             case .memo:
-                EditorPanel(title: "메모", macSize: CGSize(width: 640, height: 520)) {
-                    memoEditor(expanded: true)
-                        .padding(16)
-                } actions: {
-                    Button("닫기") { activeSheet = nil }
-                }
-                .onDisappear { Task { await store.memo.flush() } }
+                expandedMemo
+                    .onDisappear { Task { await store.memo.flush() } }
             case .categories:
                 CategoryManager(store: store)
             case .routines:
@@ -325,9 +324,15 @@ struct DaymarkView: View {
                                         navigationActions
                                     }
                                     .padding(16)
+                                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                                        sidebarMenuHeight = $0
+                                    }
                                 }
                                 if store.cloudAccount != nil {
+                                    let maxMemoHeight = max(112, geometry.size.height - sidebarMenuHeight - 24)
                                     memoEditor(expanded: false)
+                                        .frame(height: memoHeight(maximum: maxMemoHeight, offset: -memoTranslation))
+                                        .overlay(alignment: .top) { memoResizeHandle(maximum: maxMemoHeight) }
                                         .padding(.horizontal, 10)
                                         .padding(.bottom, 12)
                                 }
@@ -390,6 +395,63 @@ struct DaymarkView: View {
             }
     }
 
+    private var expandedMemo: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("메모").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button("닫기") { activeSheet = nil }
+            }
+            .padding(18)
+            Divider()
+            memoEditor(expanded: true)
+                .padding(16)
+        }
+        #if os(macOS)
+        .frame(width: 640, height: 520)
+        #endif
+    }
+
+    private func memoHeight(maximum: CGFloat, offset: CGFloat = 0) -> CGFloat {
+        let start = min(maximum, max(112, CGFloat(preferredMemoHeight)))
+        return min(maximum, max(112, start + offset))
+    }
+
+    private func memoResizeHandle(maximum: CGFloat) -> some View {
+        Capsule()
+            .fill(hoveringMemoDivider ? palette.soft : palette.rule)
+            .frame(width: 30, height: 3)
+            .frame(maxWidth: .infinity)
+            .frame(height: 10)
+            .contentShape(Rectangle())
+            .offset(y: -5)
+            .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                .updating($memoTranslation) { value, translation, _ in
+                    translation = value.translation.height
+                }
+                .onEnded { value in
+                    preferredMemoHeight = Double(memoHeight(maximum: maximum, offset: -value.translation.height))
+                })
+            .onHover { hovering in
+                hoveringMemoDivider = hovering
+                #if os(macOS)
+                if hovering { NSCursor.resizeUpDown.set() }
+                else { NSCursor.arrow.set() }
+                #endif
+            }
+            .accessibilityLabel("메모 높이")
+            .accessibilityValue("\(Int(memoHeight(maximum: maximum)))")
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment:
+                    preferredMemoHeight = Double(memoHeight(maximum: maximum, offset: 16))
+                case .decrement:
+                    preferredMemoHeight = Double(memoHeight(maximum: maximum, offset: -16))
+                @unknown default: break
+                }
+            }
+    }
+
     private func memoEditor(expanded: Bool) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             if !expanded {
@@ -408,7 +470,7 @@ struct DaymarkView: View {
             }
             TextEditor(text: Binding(get: { store.memo.text }, set: { store.memo.edit($0) }))
                 .scrollContentBackground(.hidden)
-                .frame(minHeight: expanded ? 180 : 82, maxHeight: expanded ? .infinity : 125)
+                .frame(minHeight: expanded ? 180 : 28, maxHeight: .infinity)
                 .disabled(!store.memo.ready)
                 .accessibilityLabel("고정 메모")
                 .overlay(alignment: .topLeading) {

@@ -44,12 +44,15 @@
         <button type="button" id="settings-open"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m10 3-.7 2.5-2 .9L5 5l-2 3 1.8 1.9v2.2L3 14l2 3 2.3-.8 2 .9L10 20h4l.7-2.9 2-.9 2.3.8 2-3-1.8-1.9V10L21 8l-2-3-2.3 1.4-2-.9L14 3z"/><circle cx="12" cy="11.5" r="3"/></svg><span>설정</span></button>
       </nav>
       <section id="pinned-memo" class="pinned-memo" aria-label="고정 메모">
+        <div id="memo-resize" role="separator" tabindex="0" aria-label="메모 높이"
+             aria-orientation="horizontal" aria-controls="pinned-memo"></div>
         <div id="memo-editor" class="memo-editor">
           <div class="memo-heading">
             <label for="memo-body">메모</label>
             <button class="icon-button" id="memo-expand" type="button" aria-label="메모 크게 보기" title="메모 크게 보기" aria-haspopup="dialog">
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5m6 16h5v-5M4 4l6 6m10 10-6-6"/></svg>
             </button>
+            <button id="memo-close" type="button">닫기</button>
           </div>
           <textarea id="memo-body" rows="4" maxlength="10000" placeholder="메모 입력" disabled></textarea>
           <div class="memo-feedback">
@@ -121,9 +124,7 @@
     </main>
   </div>
 
-  <dialog id="memo-dialog" aria-label="고정 메모">
-    <div class="memo-dialog-actions"><button type="button" data-close>닫기</button></div>
-  </dialog>
+  <dialog id="memo-dialog" aria-label="고정 메모"></dialog>
   <dialog id="calendar-dialog" aria-labelledby="calendar-dialog-title">
     <div class="dialog-content">
       <div class="calendar-dialog-top">

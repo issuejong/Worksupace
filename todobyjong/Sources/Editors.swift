@@ -984,7 +984,6 @@ struct PlannerHistory: View {
 
 struct EditorPanel<Content: View, Actions: View>: View {
     let title: String
-    var macSize = CGSize(width: 374, height: 420)
     @ViewBuilder let content: Content
     @ViewBuilder let actions: Actions
 
@@ -1005,7 +1004,7 @@ struct EditorPanel<Content: View, Actions: View>: View {
             .padding(14)
         }
         #if os(macOS)
-        .frame(width: macSize.width, height: macSize.height)
+        .frame(width: 374, height: 420)
         #endif
     }
 }
