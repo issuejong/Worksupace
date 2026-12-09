@@ -218,7 +218,12 @@ struct DaymarkView: View {
         Label {
             Text(TodoIdentity.name).font(.system(.headline, design: .serif, weight: .bold))
         } icon: {
-            Image(systemName: "checkmark.square.fill").foregroundStyle(palette.tint)
+            Image(systemName: "checkmark")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 17, height: 17)
+                .background(.black, in: RoundedRectangle(cornerRadius: 4))
+                .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(palette.rule) }
         }
         .accessibilityAddTraits(.isHeader)
     }
