@@ -136,6 +136,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStop() {
         handler.removeCallbacks(poll);
+        if (pinnedMemoEditor != null) pinnedMemoEditor.save(false);
         super.onStop();
     }
 
@@ -948,11 +949,12 @@ public final class MainActivity extends Activity {
     private class PinnedMemoEditor {
         private final EditText input = field("메모 입력", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         private final TextView feedback = label("", 13, R.color.secondary, false);
-        private final Button save = button("저장", true);
+        private final Button save = button("다시 저장", true);
         private final Button retry = button("다시 불러오기", false);
         private final LinearLayout content = dialogForm();
+        private final Runnable autoSave = () -> save(false);
         private long revision = -1;
-        private boolean loading, saving, dirty, conflict, loadingText;
+        private boolean loading, saving, dirty, conflict, saveFailed, loadingText;
 
         PinnedMemoEditor() {
             int lines = Math.max(5, Math.min(20, (getResources().getConfiguration().screenHeightDp - 220) / 28));
@@ -963,7 +965,7 @@ public final class MainActivity extends Activity {
             add(content, input, 0);
             add(content, feedback, 8);
             add(content, save, 6);
-            save.setEnabled(false);
+            save.setVisibility(View.GONE);
             add(content, retry, 6);
             retry.setVisibility(View.GONE);
             input.addTextChangedListener(new android.text.TextWatcher() {
@@ -971,11 +973,15 @@ public final class MainActivity extends Activity {
                 @Override public void onTextChanged(CharSequence text, int start, int before, int count) {
                     if (loadingText) return;
                     dirty = true;
-                    if (!conflict && !saving) setFeedback("저장하지 않음", false);
+                    if (!conflict) {
+                        saveFailed = false;
+                        setFeedback("저장 중…", false);
+                        schedule();
+                    }
                 }
                 @Override public void afterTextChanged(android.text.Editable text) {}
             });
-            save.setOnClickListener(view -> save());
+            save.setOnClickListener(view -> save(true));
             retry.setOnClickListener(view -> read());
         }
 
@@ -986,6 +992,7 @@ public final class MainActivity extends Activity {
             AlertDialog dialog = new AlertDialog.Builder(MainActivity.this)
                     .setTitle("메모").setView(scrollDialog(content))
                     .setPositiveButton("닫기", null).create();
+            dialog.setOnDismissListener(ignored -> save(false));
             dialog.show();
             read();
         }
@@ -1020,8 +1027,16 @@ public final class MainActivity extends Activity {
             });
         }
 
-        private void save() {
+        private void schedule() {
+            handler.removeCallbacks(autoSave);
+            handler.postDelayed(autoSave, 700);
+        }
+
+        private void save(boolean manually) {
             if (pinnedMemoEditor != this || !dirty || saving || revision < 0 || worker.isShutdown()) return;
+            if (!manually && (conflict || saveFailed)) return;
+            handler.removeCallbacks(autoSave);
+            saveFailed = false;
             String body = input.getText().toString();
             long expected = revision;
             saving = true;
@@ -1038,13 +1053,17 @@ public final class MainActivity extends Activity {
                             setFeedback("다른 기기에서 메모를 수정했어요.", false);
                         } else {
                             dirty = !body.contentEquals(input.getText());
-                            setFeedback(dirty ? "저장하지 않음" : "저장됨", false);
+                            setFeedback(dirty ? "저장 중…" : "저장됨", false);
+                            if (dirty) schedule();
                         }
                     });
                 } catch (Exception error) {
                     runOnUiThread(() -> {
                         saving = false;
-                        if (pinnedMemoEditor == this) setFeedback("메모를 저장하지 못했어요.", false);
+                        if (pinnedMemoEditor == this) {
+                            saveFailed = true;
+                            setFeedback("메모를 저장하지 못했어요.", false);
+                        }
                     });
                 }
             });
@@ -1054,8 +1073,9 @@ public final class MainActivity extends Activity {
             feedback.setText(message);
             feedback.setVisibility(message.isEmpty() ? View.GONE : View.VISIBLE);
             retry.setVisibility(loadFailed ? View.VISIBLE : View.GONE);
-            save.setText(conflict ? "내 메모 저장" : "저장");
-            save.setEnabled(dirty && !saving && revision >= 0);
+            save.setText(conflict ? "내 메모 저장" : "다시 저장");
+            save.setVisibility(conflict || saveFailed ? View.VISIBLE : View.GONE);
+            save.setEnabled(!saving);
         }
     }
 

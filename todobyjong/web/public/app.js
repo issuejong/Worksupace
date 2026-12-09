@@ -1329,7 +1329,7 @@ element('logout').addEventListener('click', async () => {
   const button = element('logout');
   if (pendingWrite) return;
   button.disabled = true;
-  try { await cloud.logout(); } catch { /* The local session was cleared. */ }
+  try { await memo.flush(); await cloud.logout(); } catch { /* The local session was cleared. */ }
   finally { button.disabled = false; showLogin(); }
 });
 for (const button of document.querySelectorAll('[data-close]')) button.addEventListener('click', () => button.closest('dialog').close());
