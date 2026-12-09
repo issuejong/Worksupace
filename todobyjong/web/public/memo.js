@@ -1,9 +1,13 @@
+import { setupMemoResize } from './memo-resize.js';
+
 export function setupMemo() {
   const editor = document.getElementById('memo-editor');
   const panel = document.getElementById('pinned-memo');
   const dialog = document.getElementById('memo-dialog');
   const open = document.getElementById('memo-open');
   const expand = document.getElementById('memo-expand');
+  const close = document.getElementById('memo-close');
+  setupMemoResize(panel, document.getElementById('memo-resize'));
   const field = document.getElementById('memo-body');
   const status = document.getElementById('memo-status');
   const saveButton = document.getElementById('memo-save');
@@ -90,11 +94,13 @@ export function setupMemo() {
   saveButton.addEventListener('click', () => void save(current, true));
   retry.addEventListener('click', () => void refresh());
   function showMemo() {
+    dialog.append(editor);
     dialog.showModal();
-    place();
+    close.focus({ preventScroll: true });
   }
   open.addEventListener('click', showMemo);
   expand.addEventListener('click', showMemo);
+  close.addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => {
     void save(current);
     place();

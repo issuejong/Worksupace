@@ -989,9 +989,16 @@ public final class MainActivity extends Activity {
             if (content.getParent() instanceof android.view.ViewGroup) {
                 ((android.view.ViewGroup) content.getParent()).removeView(content);
             }
+            LinearLayout heading = row();
+            heading.setPadding(dp(24), dp(12), dp(16), 0);
+            TextView title = label("메모", 20, R.color.ink, true);
+            markHeading(title);
+            heading.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+            Button close = button("닫기", false);
+            heading.addView(close, new LinearLayout.LayoutParams(-2, -2));
             AlertDialog dialog = new AlertDialog.Builder(MainActivity.this)
-                    .setTitle("메모").setView(scrollDialog(content))
-                    .setPositiveButton("닫기", null).create();
+                    .setCustomTitle(heading).setView(scrollDialog(content)).create();
+            close.setOnClickListener(ignored -> dialog.dismiss());
             dialog.setOnDismissListener(ignored -> save(false));
             dialog.show();
             read();
