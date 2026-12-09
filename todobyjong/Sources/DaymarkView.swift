@@ -125,6 +125,7 @@ struct DaymarkView: View {
         .onChange(of: categoryFilter) { _, _ in clearInlineEntry() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { updateToday(); store.reload() }
+            else { Task { await store.memo.flush() } }
         }
         .onChange(of: store.activeAccount?.id) { _, _ in
             categoryFilter = nil
@@ -166,6 +167,14 @@ struct DaymarkView: View {
             #endif
             case .category:
                 CategoryEditor(store: store)
+            case .memo:
+                EditorPanel(title: "메모") {
+                    memoEditor(expanded: true)
+                        .padding(16)
+                } actions: {
+                    Button("닫기") { activeSheet = nil }
+                }
+                .onDisappear { Task { await store.memo.flush() } }
             case .categories:
                 CategoryManager(store: store)
             case .routines:
@@ -215,6 +224,14 @@ struct DaymarkView: View {
             brand
             Spacer(minLength: 0)
             if store.ready {
+                if store.cloudAccount != nil {
+                    Button { activeSheet = .memo } label: {
+                        Image(systemName: "note.text")
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("고정 메모")
+                }
                 Button { activeSheet = .calendarPanel } label: {
                     Image(systemName: "calendar")
                         .frame(width: 44, height: 44).contentShape(Rectangle())
@@ -288,12 +305,19 @@ struct DaymarkView: View {
                     if geometry.size.width < 960 { top }
                     HStack(spacing: 0) {
                         if geometry.size.width >= 960 {
-                            ScrollView {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    brand.padding(.bottom, 18)
-                                    navigationActions
+                            VStack(spacing: 12) {
+                                ScrollView {
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        brand.padding(.bottom, 18)
+                                        navigationActions
+                                    }
+                                    .padding(16)
                                 }
-                                .padding(16)
+                                if store.cloudAccount != nil {
+                                    memoEditor(expanded: false)
+                                        .padding(.horizontal, 10)
+                                        .padding(.bottom, 12)
+                                }
                             }
                             .frame(width: 166)
                             .background(palette.indexPage)
@@ -313,6 +337,34 @@ struct DaymarkView: View {
                 }
             }
         }
+    }
+
+    private func memoEditor(expanded: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if !expanded { Text("메모").font(.subheadline.weight(.semibold)) }
+            TextEditor(text: Binding(get: { store.memo.text }, set: { store.memo.edit($0) }))
+                .font(.body)
+                .scrollContentBackground(.hidden)
+                .frame(minHeight: expanded ? 180 : 82, maxHeight: expanded ? .infinity : 125)
+                .disabled(!store.memo.ready)
+                .accessibilityLabel("고정 메모")
+                .overlay(alignment: .topLeading) {
+                    if store.memo.text.isEmpty && store.memo.ready {
+                        Text("메모 입력").foregroundStyle(palette.soft)
+                            .padding(.horizontal, 6).padding(.vertical, 8)
+                            .allowsHitTesting(false)
+                    }
+                }
+            if !store.memo.status.isEmpty {
+                Text(store.memo.status).font(.caption).foregroundStyle(palette.soft)
+            }
+            if let label = store.memo.retryLabel {
+                Button(label) { Task { await store.memo.retry() } }
+            }
+        }
+        .padding(8)
+        .background(palette.paper, in: RoundedRectangle(cornerRadius: 8))
+        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(palette.rule).allowsHitTesting(false) }
     }
 
     private var calendarPanel: some View {
@@ -1175,7 +1227,7 @@ private enum DeskSheet: Identifiable {
     case moveDay(Date)
     case overdue
     case routine(DaymarkRoutine)
-    case category, categories, calendar, calendarPanel, routines, history, social
+    case category, categories, calendar, calendarPanel, routines, history, social, memo
     #if os(iOS)
     case settings
     #endif
@@ -1186,6 +1238,7 @@ private enum DeskSheet: Identifiable {
         case let .reschedule(task): "reschedule-\(task.id)"
         case let .routine(routine): "routine-\(routine.id)"
         case .category: "category"
+        case .memo: "memo"
         case .categories: "categories"
         case .calendar: "calendar"
         case .calendarPanel: "calendar-panel"

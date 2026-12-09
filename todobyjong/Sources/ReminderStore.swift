@@ -14,6 +14,8 @@ struct ReminderAccount: Identifiable, Hashable {
 final class ReminderStore {
     static let defaultCategory = "할 일"
 
+    let memo = PinnedMemoStore()
+
     private let eventStore = EKEventStore()
     private var fetchToken: Any?
     private var fetchGeneration = 0
@@ -191,6 +193,7 @@ final class ReminderStore {
         UserDefaults.standard.set(cloudSite, forKey: "todoCloudSite")
         cloudClient = client
         cloudAccount = client.accountLabel
+        memo.connect(client)
         apply(snapshot)
     }
 
@@ -201,10 +204,12 @@ final class ReminderStore {
         cloudRead?.cancel()
         cloudRead = nil
         if let client = cloudClient {
+            await memo.flush()
             await client.logout()
         } else if let client = try? await CloudTodoClient.open(site) {
             await client.logout()
         }
+        memo.disconnect()
         cloudClient = nil
         cloudAccount = nil
         cloudSite = nil
@@ -237,7 +242,9 @@ final class ReminderStore {
                 let snapshot = try await client.snapshot()
                 guard !Task.isCancelled, cloudSite == site else { return }
                 cloudAccount = client.accountLabel
+                memo.connect(client)
                 apply(snapshot)
+                await memo.refresh()
             } catch {
                 if !Task.isCancelled, cloudSite == site { reportCloud(error, silently: true) }
             }
@@ -265,6 +272,7 @@ final class ReminderStore {
 
     private func reportCloud(_ error: Error, silently: Bool = false) {
         if case CloudTodoClient.CloudError.expired = error {
+            memo.disconnect()
             cloudAccount = nil
             categories = []
             tasks = []
@@ -820,6 +828,127 @@ private enum StoreError: LocalizedError {
         case .duplicateCategory: "같은 이름의 카테고리가 이미 있어요."
         case .couldNotRead: "기존 할 일을 확인하지 못했어요. 잠시 후 다시 시도해 주세요."
         case .importInProgress: "다른 창에서 기존 할 일을 가져오고 있어요. 끝난 뒤 다시 시도해 주세요."
+        }
+    }
+}
+
+
+@MainActor
+@Observable
+final class PinnedMemoStore {
+    private(set) var text = ""
+    private(set) var status = ""
+    private(set) var retryLabel: String?
+    private var revision: Int?
+    private var draft: String?
+    private var conflict = false
+    @ObservationIgnored private var client: CloudTodoClient?
+    @ObservationIgnored private var pending: Task<Void, Never>?
+    private var saving = false
+    private var loading = false
+    var ready: Bool { revision != nil }
+
+    func connect(_ client: CloudTodoClient) {
+        guard self.client !== client else { return }
+        disconnect()
+        self.client = client
+        status = "불러오는 중…"
+        Task { await refresh() }
+    }
+
+    func disconnect() {
+        pending?.cancel()
+        pending = nil
+        client = nil
+        revision = nil
+        draft = nil
+        conflict = false
+        loading = false
+        saving = false
+        text = ""
+        status = ""
+        retryLabel = nil
+    }
+
+    func refresh() async {
+        guard let client, !loading, !saving, draft == nil else { return }
+        loading = true
+        defer { if self.client === client { loading = false } }
+        do {
+            let memo = try await client.pinnedMemo()
+            guard self.client === client, !saving, draft == nil, memo.revision >= (revision ?? 0) else { return }
+            if revision != memo.revision { text = memo.body }
+            revision = memo.revision
+            if retryLabel == "다시 불러오기" || status == "불러오는 중…" {
+                status = ""
+                retryLabel = nil
+            }
+        } catch {
+            guard self.client === client, revision == nil else { return }
+            status = "메모를 불러오지 못했어요."
+            retryLabel = "다시 불러오기"
+        }
+    }
+
+    func edit(_ text: String) {
+        guard ready, text.count <= 10000 else { return }
+        self.text = text
+        draft = text
+        if !conflict {
+            retryLabel = nil
+            status = "저장 예정"
+            schedule()
+        }
+    }
+
+    private func schedule() {
+        pending?.cancel()
+        pending = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(700)) } catch { return }
+            self?.pending = nil
+            await self?.flush()
+        }
+    }
+
+    func flush() async {
+        guard let client, let body = draft, let revision, !saving, !conflict else { return }
+        saving = true
+        status = "저장 중…"
+        var saveAgain = false
+        defer {
+            if self.client === client {
+                saving = false
+                if saveAgain { schedule() }
+            }
+        }
+        do {
+            let memo = try await client.pinnedMemo(body: body, revision: revision)
+            guard self.client === client else { return }
+            self.revision = memo.revision
+            if memo.saved == false && memo.body != body {
+                conflict = true
+                status = "다른 기기에서 메모를 수정했어요."
+                retryLabel = "내 메모 저장"
+            } else if draft == body {
+                draft = nil
+                status = "저장됨"
+                retryLabel = nil
+            } else {
+                saveAgain = true
+            }
+        } catch {
+            guard self.client === client else { return }
+            status = "메모를 저장하지 못했어요."
+            retryLabel = "다시 저장"
+        }
+    }
+
+    func retry() async {
+        if !ready { await refresh() }
+        else {
+            conflict = false
+            retryLabel = nil
+            await flush()
         }
     }
 }
