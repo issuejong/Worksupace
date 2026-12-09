@@ -31,6 +31,9 @@
       <div class="brand"><img class="app-icon" src="/icon.png" alt="" width="32" height="32"><span>todobyjong</span></div>
       <div class="header-tools">
         <button type="button" class="calendar-open" id="calendar-open" aria-label="달력·카테고리" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 4h2m4 0h2m-8 3h2"/></svg><span>달력·카테고리</span></button>
+        <button class="icon-button" id="memo-open" type="button" aria-label="고정 메모" aria-haspopup="dialog">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v12l-4 4H5zM15 20v-4h4M8 8h8m-8 4h6"/></svg>
+        </button>
       </div>
       <nav class="workspace-actions" aria-label="주 메뉴">
         <button type="button" id="nav-today" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10 12 3l9 7M5 9v11h5v-6h4v6h5V9"/></svg><span>오늘</span></button>
@@ -40,6 +43,14 @@
         <button type="button" id="social-open"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m1-15a3 3 0 0 1 0 6m5 9v-2a4 4 0 0 0-3-4"/></svg><span>친구</span></button>
         <button type="button" id="settings-open"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m10 3-.7 2.5-2 .9L5 5l-2 3 1.8 1.9v2.2L3 14l2 3 2.3-.8 2 .9L10 20h4l.7-2.9 2-.9 2.3.8 2-3-1.8-1.9V10L21 8l-2-3-2.3 1.4-2-.9L14 3z"/><circle cx="12" cy="11.5" r="3"/></svg><span>설정</span></button>
       </nav>
+      <section id="pinned-memo" class="pinned-memo" aria-label="고정 메모">
+        <div id="memo-editor" class="memo-editor">
+          <label for="memo-body">메모</label>
+          <textarea id="memo-body" rows="4" maxlength="10000" placeholder="메모 입력" disabled></textarea>
+          <p id="memo-status" role="status" hidden></p>
+          <button id="memo-retry" type="button" hidden></button>
+        </div>
+      </section>
     </header>
 
     <main class="planner" id="planner">
@@ -100,6 +111,9 @@
     </main>
   </div>
 
+  <dialog id="memo-dialog" aria-label="고정 메모">
+    <div class="memo-dialog-actions"><button type="button" data-close>닫기</button></div>
+  </dialog>
   <dialog id="calendar-dialog" aria-labelledby="calendar-dialog-title">
     <div class="dialog-content">
       <div class="calendar-dialog-top">
