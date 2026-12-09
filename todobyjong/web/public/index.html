@@ -27,7 +27,7 @@
   </main>
 
   <div id="workspace" class="workspace" hidden>
-    <header class="workspace-bar">
+    <header class="workspace-bar" id="workspace-sidebar">
       <div class="brand"><img class="app-icon" src="/icon.png" alt="" width="32" height="32"><span>todobyjong</span></div>
       <div class="header-tools">
         <button type="button" class="calendar-open" id="calendar-open" aria-label="달력·카테고리" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 4h2m4 0h2m-8 3h2"/></svg><span>달력·카테고리</span></button>
@@ -45,12 +45,22 @@
       </nav>
       <section id="pinned-memo" class="pinned-memo" aria-label="고정 메모">
         <div id="memo-editor" class="memo-editor">
-          <label for="memo-body">메모</label>
+          <div class="memo-heading">
+            <label for="memo-body">메모</label>
+            <button class="icon-button" id="memo-expand" type="button" aria-label="메모 크게 보기" title="메모 크게 보기" aria-haspopup="dialog">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5m6 16h5v-5M4 4l6 6m10 10-6-6"/></svg>
+            </button>
+          </div>
           <textarea id="memo-body" rows="4" maxlength="10000" placeholder="메모 입력" disabled></textarea>
-          <p id="memo-status" role="status" hidden></p>
-          <button id="memo-retry" type="button" hidden></button>
+          <div class="memo-feedback">
+            <p id="memo-status" role="status" hidden></p>
+            <button id="memo-save" type="button" disabled>저장</button>
+          </div>
+          <button id="memo-retry" type="button" hidden>다시 불러오기</button>
         </div>
       </section>
+      <div id="sidebar-resize" role="separator" tabindex="0" aria-label="왼쪽 패널 너비"
+           aria-orientation="vertical" aria-controls="workspace-sidebar"></div>
     </header>
 
     <main class="planner" id="planner">

@@ -3,28 +3,30 @@ export function setupMemo() {
   const panel = document.getElementById('pinned-memo');
   const dialog = document.getElementById('memo-dialog');
   const open = document.getElementById('memo-open');
+  const expand = document.getElementById('memo-expand');
   const field = document.getElementById('memo-body');
   const status = document.getElementById('memo-status');
+  const saveButton = document.getElementById('memo-save');
   const retry = document.getElementById('memo-retry');
   const narrow = matchMedia('(width < 47.5rem)');
   let current;
 
   function place() {
-    (narrow.matches ? dialog : panel).append(editor);
-    if (!narrow.matches && dialog.open) dialog.close();
+    const target = narrow.matches || dialog.open ? dialog : panel;
+    if (editor.parentElement !== target) target.append(editor);
   }
-  function feedback(text = '', retryLabel = '') {
+  function feedback(text = '', loadFailed = false) {
     status.textContent = text;
     status.hidden = !text;
-    retry.hidden = !retryLabel;
-    retry.textContent = retryLabel;
+    retry.hidden = !loadFailed;
+    updateSaveButton();
   }
-  function schedule(state) {
-    clearTimeout(state.timer);
-    state.timer = setTimeout(() => void save(state), 700);
+  function updateSaveButton() {
+    saveButton.disabled = !current || current.revision === undefined || current.saving || current.draft === undefined;
+    saveButton.textContent = current?.conflict ? '내 메모 저장' : '저장';
   }
   async function save(state) {
-    if (!state || current !== state || state.revision === undefined || state.saving || state.conflict || state.draft === undefined) return;
+    if (!state || state.revision === undefined || state.saving || state.draft === undefined) return;
     state.saving = true;
     const body = state.draft;
     feedback('저장 중…');
@@ -32,20 +34,19 @@ export function setupMemo() {
       const result = await state.cloud.pinnedMemo({ body, revision: state.revision });
       if (current !== state) return;
       state.revision = result.revision;
-      if (!result.saved && result.body !== body) {
-        state.conflict = true;
-        feedback('다른 기기에서 메모를 수정했어요.', '내 메모 저장');
-      } else if (state.draft === body) {
-        state.draft = undefined;
-        feedback('저장됨');
+      state.conflict = !result.saved && result.body !== body;
+      if (state.conflict) {
+        feedback('다른 기기에서 메모를 수정했어요.');
+      } else {
+        if (state.draft === body) state.draft = undefined;
+        feedback(state.draft === undefined ? '저장됨' : '저장하지 않음');
       }
     } catch {
-      if (current === state) feedback('메모를 저장하지 못했어요.', '다시 저장');
-      return;
+      if (current === state) feedback('메모를 저장하지 못했어요.');
     } finally {
       state.saving = false;
+      if (current === state) updateSaveButton();
     }
-    if (state.draft !== undefined && !state.conflict) schedule(state);
   }
   async function refresh() {
     const state = current;
@@ -55,11 +56,12 @@ export function setupMemo() {
       const memo = await state.cloud.pinnedMemo();
       if (current !== state || state.draft !== undefined || state.saving || memo.revision < (state.revision ?? 0)) return;
       if (memo.revision !== state.revision) field.value = memo.body;
+      const firstLoad = state.revision === undefined;
       state.revision = memo.revision;
       field.disabled = false;
-      if (retry.textContent === '다시 불러오기') feedback();
+      if (firstLoad) feedback();
     } catch {
-      if (current === state && state.revision === undefined) feedback('메모를 불러오지 못했어요.', '다시 불러오기');
+      if (current === state && state.revision === undefined) feedback('메모를 불러오지 못했어요.', true);
     } finally {
       state.loading = false;
     }
@@ -67,25 +69,20 @@ export function setupMemo() {
   field.addEventListener('input', () => {
     if (!current) return;
     current.draft = field.value;
-    if (!current.conflict) {
-      feedback('저장 예정');
-      schedule(current);
-    }
+    if (!current.conflict && !current.saving) feedback('저장하지 않음');
   });
-  field.addEventListener('blur', () => void save(current));
-  retry.addEventListener('click', () => {
-    if (!current) return;
-    if (current.revision === undefined) void refresh();
-    else {
-      current.conflict = false;
-      void save(current);
-    }
-  });
-  open.addEventListener('click', () => {
+  saveButton.addEventListener('click', () => void save(current));
+  retry.addEventListener('click', () => void refresh());
+  function showMemo() {
     dialog.showModal();
-    if (!field.disabled) field.focus();
+    place();
+  }
+  open.addEventListener('click', showMemo);
+  expand.addEventListener('click', showMemo);
+  dialog.addEventListener('close', () => {
+    place();
+    if (!narrow.matches) expand.focus();
   });
-  dialog.addEventListener('close', () => void save(current));
   narrow.addEventListener('change', place);
   place();
 
@@ -93,18 +90,15 @@ export function setupMemo() {
     connect(cloud) {
       this.disconnect();
       current = { cloud };
-      feedback('불러오는 중…', '다시 불러오기');
-      retry.hidden = true;
+      feedback('불러오는 중…');
       void refresh();
     },
     disconnect() {
-      if (current) clearTimeout(current.timer);
       current = undefined;
       field.value = '';
       field.disabled = true;
       feedback();
     },
     refresh,
-    flush() { return save(current); },
   };
 }

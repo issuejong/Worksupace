@@ -204,7 +204,6 @@ final class ReminderStore {
         cloudRead?.cancel()
         cloudRead = nil
         if let client = cloudClient {
-            await memo.flush()
             await client.logout()
         } else if let client = try? await CloudTodoClient.open(site) {
             await client.logout()
@@ -843,10 +842,11 @@ final class PinnedMemoStore {
     private var draft: String?
     private var conflict = false
     @ObservationIgnored private var client: CloudTodoClient?
-    @ObservationIgnored private var pending: Task<Void, Never>?
     private var saving = false
     private var loading = false
     var ready: Bool { revision != nil }
+    var canSave: Bool { ready && draft != nil && !saving }
+    var saveLabel: String { conflict ? "내 메모 저장" : "저장" }
 
     func connect(_ client: CloudTodoClient) {
         guard self.client !== client else { return }
@@ -857,8 +857,6 @@ final class PinnedMemoStore {
     }
 
     func disconnect() {
-        pending?.cancel()
-        pending = nil
         client = nil
         revision = nil
         draft = nil
@@ -894,61 +892,28 @@ final class PinnedMemoStore {
         guard ready, text.count <= 10000 else { return }
         self.text = text
         draft = text
-        if !conflict {
-            retryLabel = nil
-            status = "저장 예정"
-            schedule()
-        }
+        if !conflict && !saving { status = "저장하지 않음" }
     }
 
-    private func schedule() {
-        pending?.cancel()
-        pending = Task { [weak self] in
-            do { try await Task.sleep(for: .milliseconds(700)) } catch { return }
-            self?.pending = nil
-            await self?.flush()
-        }
-    }
-
-    func flush() async {
-        guard let client, let body = draft, let revision, !saving, !conflict else { return }
+    func save() async {
+        guard let client, let body = draft, let revision, !saving else { return }
         saving = true
         status = "저장 중…"
-        var saveAgain = false
-        defer {
-            if self.client === client {
-                saving = false
-                if saveAgain { schedule() }
-            }
-        }
+        defer { if self.client === client { saving = false } }
         do {
             let memo = try await client.pinnedMemo(body: body, revision: revision)
             guard self.client === client else { return }
             self.revision = memo.revision
-            if memo.saved == false && memo.body != body {
-                conflict = true
+            conflict = memo.saved == false && memo.body != body
+            if conflict {
                 status = "다른 기기에서 메모를 수정했어요."
-                retryLabel = "내 메모 저장"
-            } else if draft == body {
-                draft = nil
-                status = "저장됨"
-                retryLabel = nil
             } else {
-                saveAgain = true
+                if draft == body { draft = nil }
+                status = draft == nil ? "저장됨" : "저장하지 않음"
             }
         } catch {
             guard self.client === client else { return }
             status = "메모를 저장하지 못했어요."
-            retryLabel = "다시 저장"
-        }
-    }
-
-    func retry() async {
-        if !ready { await refresh() }
-        else {
-            conflict = false
-            retryLabel = nil
-            await flush()
         }
     }
 }

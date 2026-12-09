@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 struct DeskPalette {
     let scheme: ColorScheme
@@ -58,6 +61,9 @@ struct DaymarkView: View {
     #if os(macOS)
     @Environment(\.openSettings) private var openSettings
     #endif
+    @AppStorage("plannerSidebarWidth") private var preferredSidebarWidth = 166.0
+    @GestureState private var sidebarTranslation: CGFloat = 0
+    @State private var hoveringSidebarDivider = false
     @State private var today = DaymarkDate.day(.now)
     @State private var selected = DaymarkDate.day(.now)
     @State private var showingAll = false
@@ -125,7 +131,6 @@ struct DaymarkView: View {
         .onChange(of: categoryFilter) { _, _ in clearInlineEntry() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { updateToday(); store.reload() }
-            else { Task { await store.memo.flush() } }
         }
         .onChange(of: store.activeAccount?.id) { _, _ in
             categoryFilter = nil
@@ -168,13 +173,12 @@ struct DaymarkView: View {
             case .category:
                 CategoryEditor(store: store)
             case .memo:
-                EditorPanel(title: "메모") {
+                EditorPanel(title: "메모", macSize: CGSize(width: 640, height: 520)) {
                     memoEditor(expanded: true)
                         .padding(16)
                 } actions: {
                     Button("닫기") { activeSheet = nil }
                 }
-                .onDisappear { Task { await store.memo.flush() } }
             case .categories:
                 CategoryManager(store: store)
             case .routines:
@@ -301,6 +305,8 @@ struct DaymarkView: View {
     private var planner: some View {
         GeometryReader { geometry in
             if !compact && geometry.size.width >= 720 {
+                let calendarWidth = min(geometry.size.width * 0.34, 350)
+                let maxSidebarWidth = min(480, geometry.size.width - calendarWidth - 330)
                 VStack(spacing: 0) {
                     if geometry.size.width < 960 { top }
                     HStack(spacing: 0) {
@@ -319,14 +325,14 @@ struct DaymarkView: View {
                                         .padding(.bottom, 12)
                                 }
                             }
-                            .frame(width: 166)
+                            .frame(width: sidebarWidth(maximum: maxSidebarWidth, offset: sidebarTranslation))
                             .background(palette.indexPage)
-                            Divider().overlay(palette.rule)
+                            sidebarDivider(maximum: maxSidebarWidth)
                         }
                         taskPage
                         Divider().overlay(palette.rule)
                         ScrollView { calendarPanel }
-                            .frame(width: min(geometry.size.width * 0.34, 350))
+                            .frame(width: calendarWidth)
                             .background(palette.indexPage)
                     }
                 }
@@ -339,9 +345,60 @@ struct DaymarkView: View {
         }
     }
 
+    private func sidebarWidth(maximum: CGFloat, offset: CGFloat = 0) -> CGFloat {
+        let start = min(maximum, max(166, CGFloat(preferredSidebarWidth)))
+        return min(maximum, max(166, start + offset))
+    }
+
+    private func sidebarDivider(maximum: CGFloat) -> some View {
+        Rectangle()
+            .fill(hoveringSidebarDivider ? palette.soft : palette.rule)
+            .frame(width: 1)
+            .frame(width: 9)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
+                .updating($sidebarTranslation) { value, translation, _ in
+                    translation = value.translation.width
+                }
+                .onEnded { value in
+                    preferredSidebarWidth = Double(sidebarWidth(maximum: maximum, offset: value.translation.width))
+                })
+            .onHover { hovering in
+                hoveringSidebarDivider = hovering
+                #if os(macOS)
+                if hovering { NSCursor.resizeLeftRight.set() }
+                else { NSCursor.arrow.set() }
+                #endif
+            }
+            .accessibilityLabel("왼쪽 패널 너비")
+            .accessibilityValue("\(Int(sidebarWidth(maximum: maximum)))")
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment:
+                    preferredSidebarWidth = Double(sidebarWidth(maximum: maximum, offset: 16))
+                case .decrement:
+                    preferredSidebarWidth = Double(sidebarWidth(maximum: maximum, offset: -16))
+                @unknown default: break
+                }
+            }
+    }
+
     private func memoEditor(expanded: Bool) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            if !expanded { Text("메모").font(.subheadline.weight(.semibold)) }
+            if !expanded {
+                HStack {
+                    Text("메모").font(.subheadline.weight(.semibold))
+                    Spacer(minLength: 0)
+                    Button { activeSheet = .memo } label: {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                            .frame(width: 26, height: 24)
+                    }
+                    .buttonStyle(.plain)
+                    .modifier(DeskActionFeedback(selected: false))
+                    .help("메모 크게 보기")
+                    .accessibilityLabel("메모 크게 보기")
+                }
+            }
             TextEditor(text: Binding(get: { store.memo.text }, set: { store.memo.edit($0) }))
                 .font(.body)
                 .scrollContentBackground(.hidden)
@@ -355,11 +412,15 @@ struct DaymarkView: View {
                             .allowsHitTesting(false)
                     }
                 }
-            if !store.memo.status.isEmpty {
+            HStack {
                 Text(store.memo.status).font(.caption).foregroundStyle(palette.soft)
+                Spacer(minLength: 0)
+                Button(store.memo.saveLabel) { Task { await store.memo.save() } }
+                    .disabled(!store.memo.canSave)
+                    .controlSize(.small)
             }
             if let label = store.memo.retryLabel {
-                Button(label) { Task { await store.memo.retry() } }
+                Button(label) { Task { await store.memo.refresh() } }
             }
         }
         .padding(8)
