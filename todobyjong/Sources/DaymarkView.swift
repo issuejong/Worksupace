@@ -222,10 +222,10 @@ struct DaymarkView: View {
         } icon: {
             Image(systemName: "checkmark")
                 .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(.black)
+                .foregroundStyle(.white)
                 .frame(width: 17, height: 17)
-                .background(.white, in: RoundedRectangle(cornerRadius: 4))
-                .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(.black.opacity(0.18)) }
+                .background(.black, in: RoundedRectangle(cornerRadius: 4))
+                .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(palette.rule) }
         }
         .accessibilityAddTraits(.isHeader)
     }
