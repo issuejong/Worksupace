@@ -405,18 +405,23 @@ struct DaymarkView: View {
                 }
             }
             TextEditor(text: Binding(get: { store.memo.text }, set: { store.memo.edit($0) }))
-                .font(.body)
                 .scrollContentBackground(.hidden)
                 .frame(minHeight: expanded ? 180 : 82, maxHeight: expanded ? .infinity : 125)
                 .disabled(!store.memo.ready)
                 .accessibilityLabel("고정 메모")
                 .overlay(alignment: .topLeading) {
                     if store.memo.text.isEmpty && store.memo.ready {
-                        Text("메모 입력").foregroundStyle(palette.soft)
-                            .padding(.horizontal, 6).padding(.vertical, 8)
+                        Text("메모 입력")
+                            .foregroundStyle(palette.soft)
+                            .padding(.leading, 5)
+                            #if os(iOS)
+                            .padding(.top, 8)
+                            #endif
                             .allowsHitTesting(false)
+                            .accessibilityHidden(true)
                     }
                 }
+                .font(.body)
             HStack {
                 Text(store.memo.status).font(.caption).foregroundStyle(palette.soft)
                 Spacer(minLength: 0)
