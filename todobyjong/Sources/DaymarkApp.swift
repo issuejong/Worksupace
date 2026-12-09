@@ -1,7 +1,22 @@
 import SwiftUI
 
+#if os(macOS)
+import AppKit
+
+final class DaymarkMacDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        guard let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
+              let icon = NSImage(contentsOf: url) else { return }
+        NSApplication.shared.applicationIconImage = icon
+    }
+}
+#endif
+
 @main
 struct DaymarkApp: App {
+    #if os(macOS)
+    @NSApplicationDelegateAdaptor(DaymarkMacDelegate.self) private var macDelegate
+    #endif
     @State private var store = ReminderStore(demo: ProcessInfo.processInfo.arguments.contains("--preview"))
     @AppStorage("plannerAppearance") private var appearance = PlannerAppearance.dark
 
