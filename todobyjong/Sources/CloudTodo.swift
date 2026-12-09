@@ -122,6 +122,12 @@ enum CloudDate {
     }
 }
 
+struct PinnedMemo: Decodable {
+    let body: String
+    let revision: Int
+    let saved: Bool?
+}
+
 @MainActor
 final class CloudTodoClient {
     enum CloudError: LocalizedError {
@@ -248,6 +254,11 @@ final class CloudTodoClient {
 
     func change<Payload: Encodable>(_ kind: String, _ payload: Payload, planner: Bool = false) async throws {
         let _: Empty = try await rpc(planner ? "todo_planner_change" : "todo_change", body: Change(kind: kind, payload: payload))
+    }
+
+    func pinnedMemo(body: String? = nil, revision: Int? = nil) async throws -> PinnedMemo {
+        struct Payload: Encodable { let body: String?; let revision: Int? }
+        return try await rpc("todo_pinned_memo", body: ["payload": Payload(body: body, revision: revision)])
     }
 
     func listAction(_ kind: String, payload: TaskListPayload) async throws {
