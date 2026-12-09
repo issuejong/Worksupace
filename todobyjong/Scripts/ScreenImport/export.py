@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare a review CSV from dates visible in a signed-in Todo Mate Mac window."""
+"""Prepare a review CSV from dates visible in the selected calendar window on macOS."""
 
 import argparse
 from collections import Counter
@@ -32,7 +32,7 @@ def identify_month(lines):
             match = MONTH_LABEL.search(line["text"])
             if match:
                 return date(int(match[1]), int(match[2]), 1)
-    raise ValueError("현재 달을 확인할 수 없습니다. 투두메이트의 내 달력 화면을 열어 주세요.")
+    raise ValueError("현재 달을 확인할 수 없습니다. 가져오기 대상의 달력 화면을 열어 주세요.")
 
 
 def calendar_point(day):
@@ -136,7 +136,7 @@ class CalendarScreen:
     def grab(self):
         current_id, width, height = map(int, run([self.helper, "window"]).split())
         if (current_id, width, height) != (self.window_id, *SIZE):
-            raise ValueError("이전 도중 투두메이트 창이 바뀌었습니다.")
+            raise ValueError("이전 도중 가져오기 대상 창이 바뀌었습니다.")
         run(["/usr/sbin/screencapture", "-x", "-o", f"-l{self.window_id}", self.path])
         with Image.open(self.path) as image:
             return image.convert("RGB").resize(SIZE, Image.Resampling.LANCZOS)
@@ -219,6 +219,8 @@ def main():
     review_file = args.output.with_suffix(".review.jsonl")
 
     os.umask(0o077)
+    if not os.environ.get("TODO_IMPORT_BUNDLE_ID"):
+        parser.error("TODO_IMPORT_BUNDLE_ID에 가져오기 대상 앱의 번들 식별자를 지정해 주세요.")
     helper = args.helper.resolve()
     day = resume_day(args, review_file)
     if day < args.start:
@@ -258,7 +260,7 @@ def resume_day(args, review_file):
 def export(args, day, screen, review_file, parser):
     month = identify_month(screen.recognize(screen.grab()))
     if month != day.replace(day=1):
-        parser.error(f"투두메이트 달력을 {day:%Y년 %m월}로 열어 주세요.")
+        parser.error(f"가져오기 대상 달력을 {day:%Y년 %m월}로 열어 주세요.")
     mode = "a" if args.resume else "x"
     with args.output.open(mode, encoding="utf-8-sig", newline="") as stream, review_file.open(mode, encoding="utf-8") as review:
         writer = csv.DictWriter(stream, fieldnames=FIELDS)
