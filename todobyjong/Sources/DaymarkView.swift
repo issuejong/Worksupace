@@ -131,6 +131,7 @@ struct DaymarkView: View {
         .onChange(of: categoryFilter) { _, _ in clearInlineEntry() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { updateToday(); store.reload() }
+            else { Task { await store.memo.flush() } }
         }
         .onChange(of: store.activeAccount?.id) { _, _ in
             categoryFilter = nil
@@ -179,6 +180,7 @@ struct DaymarkView: View {
                 } actions: {
                     Button("닫기") { activeSheet = nil }
                 }
+                .onDisappear { Task { await store.memo.flush() } }
             case .categories:
                 CategoryManager(store: store)
             case .routines:
@@ -422,15 +424,12 @@ struct DaymarkView: View {
                     }
                 }
                 .font(.body)
-            HStack {
+            if !store.memo.status.isEmpty {
                 Text(store.memo.status).font(.caption).foregroundStyle(palette.soft)
-                Spacer(minLength: 0)
-                Button(store.memo.saveLabel) { Task { await store.memo.save() } }
-                    .disabled(!store.memo.canSave)
-                    .controlSize(.small)
             }
             if let label = store.memo.retryLabel {
-                Button(label) { Task { await store.memo.refresh() } }
+                Button(label) { Task { await store.memo.retry() } }
+                    .controlSize(.small)
             }
         }
         .padding(8)

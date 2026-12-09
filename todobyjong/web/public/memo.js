@@ -22,12 +22,20 @@ export function setupMemo() {
     updateSaveButton();
   }
   function updateSaveButton() {
-    saveButton.disabled = !current || current.revision === undefined || current.saving || current.draft === undefined;
-    saveButton.textContent = current?.conflict ? '내 메모 저장' : '저장';
+    saveButton.hidden = !current?.conflict && !current?.saveFailed;
+    saveButton.disabled = Boolean(current?.saving);
+    saveButton.textContent = current?.conflict ? '내 메모 저장' : '다시 저장';
   }
-  async function save(state) {
-    if (!state || state.revision === undefined || state.saving || state.draft === undefined) return;
+  function schedule(state) {
+    clearTimeout(state.timer);
+    state.timer = setTimeout(() => void save(state), 700);
+  }
+  async function save(state, manually = false) {
+    if (!state || current !== state || state.revision === undefined || state.saving || state.draft === undefined) return;
+    if (!manually && (state.conflict || state.saveFailed)) return;
+    clearTimeout(state.timer);
     state.saving = true;
+    state.saveFailed = false;
     const body = state.draft;
     feedback('저장 중…');
     try {
@@ -39,10 +47,14 @@ export function setupMemo() {
         feedback('다른 기기에서 메모를 수정했어요.');
       } else {
         if (state.draft === body) state.draft = undefined;
-        feedback(state.draft === undefined ? '저장됨' : '저장하지 않음');
+        feedback(state.draft === undefined ? '저장됨' : '저장 중…');
+        if (state.draft !== undefined) schedule(state);
       }
     } catch {
-      if (current === state) feedback('메모를 저장하지 못했어요.');
+      if (current === state) {
+        state.saveFailed = true;
+        feedback('메모를 저장하지 못했어요.');
+      }
     } finally {
       state.saving = false;
       if (current === state) updateSaveButton();
@@ -69,9 +81,13 @@ export function setupMemo() {
   field.addEventListener('input', () => {
     if (!current) return;
     current.draft = field.value;
-    if (!current.conflict && !current.saving) feedback('저장하지 않음');
+    if (!current.conflict) {
+      current.saveFailed = false;
+      feedback('저장 중…');
+      schedule(current);
+    }
   });
-  saveButton.addEventListener('click', () => void save(current));
+  saveButton.addEventListener('click', () => void save(current, true));
   retry.addEventListener('click', () => void refresh());
   function showMemo() {
     dialog.showModal();
@@ -80,6 +96,7 @@ export function setupMemo() {
   open.addEventListener('click', showMemo);
   expand.addEventListener('click', showMemo);
   dialog.addEventListener('close', () => {
+    void save(current);
     place();
     if (!narrow.matches) expand.focus();
   });
@@ -94,11 +111,13 @@ export function setupMemo() {
       void refresh();
     },
     disconnect() {
+      clearTimeout(current?.timer);
       current = undefined;
       field.value = '';
       field.disabled = true;
       feedback();
     },
     refresh,
+    flush() { return save(current); },
   };
 }
