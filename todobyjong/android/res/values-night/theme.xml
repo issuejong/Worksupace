@@ -1,11 +1,11 @@
 <resources>
-    <color name="paper">#1C211F</color>
-    <color name="surface">#242B27</color>
-    <color name="ink">#EEF1ED</color>
-    <color name="secondary">#A9B5AE</color>
-    <color name="accent">#A8CAA4</color>
-    <color name="on_accent">#18251B</color>
-    <color name="line">#434D47</color>
+    <color name="paper">#000000</color>
+    <color name="surface">#181818</color>
+    <color name="ink">#F5F5F5</color>
+    <color name="secondary">#B8B8B8</color>
+    <color name="accent">#EDEDED</color>
+    <color name="on_accent">#111111</color>
+    <color name="line">#383838</color>
     <color name="error_text">#FFABA0</color>
     <style name="TodoTheme" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:colorAccent">@color/accent</item>
