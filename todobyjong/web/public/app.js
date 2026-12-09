@@ -1,8 +1,10 @@
+import { setupMemo } from './memo.js';
 import { connectCloud, SessionExpired } from './cloud.js';
 import { calendarDays, dateKey, mondayFirst, offsetDate, offsetMonth, routineLabel, routineOccurs, weekdayIndex, weekdays } from './planner.js';
 import { setupSocial } from './social.js';
 
 const element = (id) => document.getElementById(id);
+const memo = setupMemo();
 const account = element('account');
 const workspace = element('workspace');
 const taskDialog = element('task-editor');
@@ -699,6 +701,7 @@ function errorMessage(error) {
 }
 
 function showLogin(content = '') {
+  memo.disconnect();
   ++loadVersion;
   for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
   workspace.hidden = true;
@@ -740,6 +743,7 @@ async function enterWorkspace() {
   workspace.hidden = false;
   element('account-label').textContent = cloud.accountLabel;
   render();
+  memo.connect(cloud);
 }
 
 async function connect() {
@@ -1323,7 +1327,7 @@ element('logout').addEventListener('click', async () => {
   const button = element('logout');
   if (pendingWrite) return;
   button.disabled = true;
-  try { await cloud.logout(); } catch { /* The local session was cleared. */ }
+  try { await memo.flush(); await cloud.logout(); } catch { /* The local session was cleared. */ }
   finally { button.disabled = false; showLogin(); }
 });
 for (const button of document.querySelectorAll('[data-close]')) button.addEventListener('click', () => button.closest('dialog').close());
@@ -1340,6 +1344,6 @@ for (const button of document.querySelectorAll('[data-calendar-view]')) button.a
 });
 
 document.addEventListener('visibilitychange', () => void refresh());
-window.addEventListener('focus', () => void refresh());
-window.setInterval(() => void refresh(), 30000);
+window.addEventListener('focus', () => { void refresh(); void memo.refresh(); });
+window.setInterval(() => { void refresh(); if (!document.hidden) void memo.refresh(); }, 30000);
 void connect();
