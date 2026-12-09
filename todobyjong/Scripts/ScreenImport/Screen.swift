@@ -15,19 +15,19 @@ enum ScreenError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .noWindow: "열려 있는 투두메이트 창을 찾지 못했습니다."
+        case .noWindow: "열려 있는 가져오기 대상 창을 찾지 못했습니다."
         case .permission: "화면 기록 및 손쉬운 사용 권한을 확인하세요."
-        case .notFrontmost: "투두메이트가 앞에 있는 동안에만 조작합니다."
+        case .notFrontmost: "가져오기 대상 앱이 앞에 있는 동안에만 조작합니다."
         case .badImage: "화면 이미지가 열리지 않습니다."
         case .arguments: "지원하지 않는 명령입니다."
         }
     }
 }
 
-let bundle = "com.undefined.mate.mac"
+let bundle = ProcessInfo.processInfo.environment["TODO_IMPORT_BUNDLE_ID"] ?? ""
 
 func window() throws -> (id: Int, bounds: CGRect) {
-    guard CGPreflightScreenCaptureAccess(),
+    guard !bundle.isEmpty, CGPreflightScreenCaptureAccess(),
           let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first else {
         throw ScreenError.noWindow
     }
