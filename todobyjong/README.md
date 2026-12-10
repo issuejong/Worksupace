@@ -61,7 +61,11 @@ open build/todobyjong.app
 
 서명된 APK를 안드로이드 기기로 옮겨 열고 설치합니다. 설치 권한을 묻는 경우에만 APK를 연 앱에 **이 출처 허용**을 켭니다. todobyjong을 열고 계정으로 로그인하면 주간 목록, 날짜 선택, 할 일 추가·편집·완료·삭제, 반복 할 일과 기존 고정 일정의 완료 상태를 사용할 수 있습니다.
 
-APK를 다시 빌드하려면 Android SDK 36, Build Tools 36.0.0, JDK 21과 `todobyjong` 별칭이 있는 PKCS#12 키를 준비합니다. 서명 키와 비밀번호 파일은 저장소 밖에 둡니다. 새 버전에는 매니페스트의 `android:versionCode`를 올리고 같은 키를 사용합니다.
+1.2.0부터 앱을 열면 GitHub Releases에서 새 버전을 확인합니다. **설정 → 앱 업데이트 확인**으로 바로 확인할 수도 있습니다. 업데이트를 처음 설치할 때 안드로이드에서 todobyjong의 **이 출처 허용**을 요청할 수 있습니다.
+
+새 버전을 배포할 때는 `android/AndroidManifest.xml`의 `android:versionCode`와 `android:versionName`을 올립니다. 이 변경이 `main`에 들어가면 GitHub Actions가 APK를 빌드하고 GitHub Releases에 게시합니다. Actions는 저장소 시크릿의 `TODOBYJONG_ANDROID_KEYSTORE`(Base64로 인코딩한 PKCS#12 파일)와 `TODOBYJONG_ANDROID_PASSWORD`를 사용합니다.
+
+로컬에서 빌드하려면 Android SDK 36, Build Tools 36.0.0, JDK 21과 `todobyjong` 별칭의 기존 서명 키를 사용합니다.
 
 ```sh
 ./android/build-apk.sh /path/to/release.p12 /path/to/password android/build/todobyjong.apk
