@@ -3,7 +3,9 @@ package kr.todobyjong.android;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.DatePickerDialog;
+import android.content.ClipData;
 import android.content.Context;
+import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
@@ -12,10 +14,12 @@ import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.text.InputType;
 import android.view.DragEvent;
 import android.view.Gravity;
@@ -49,6 +53,8 @@ import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
 public final class MainActivity extends Activity {
+    private static final int UPDATE_SOURCE_PERMISSION = 17;
+    private static final long UPDATE_CHECK_INTERVAL = 6 * 60 * 60 * 1000;
     private static final String[] REPEAT_KEYS = {"never", "daily", "weekly", "monthly", "yearly"};
     private static final String[] REPEAT_NAMES = {"반복 안 함", "매일", "매주", "매월", "매년"};
     private static final String[] COLOR_KEYS = {"pine", "clay", "ink", "gold", "plum"};
@@ -56,6 +62,9 @@ public final class MainActivity extends Activity {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("M월 d일 EEEE", Locale.KOREAN);
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEE", Locale.KOREAN);
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ExecutorService updateWorker = Executors.newSingleThreadExecutor();
+    private boolean updating;
+    private boolean updateForeground;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable poll = new Runnable() {
         @Override public void run() {
@@ -134,6 +143,17 @@ public final class MainActivity extends Activity {
         handler.postDelayed(poll, 30000);
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        updateForeground = true;
+        checkUpdate(false);
+    }
+
+    @Override protected void onPause() {
+        updateForeground = false;
+        super.onPause();
+    }
+
     @Override protected void onStop() {
         handler.removeCallbacks(poll);
         if (pinnedMemoEditor != null) pinnedMemoEditor.save(false);
@@ -147,7 +167,102 @@ public final class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         worker.shutdown();
+        updateWorker.shutdown();
         super.onDestroy();
+    }
+
+    private void checkUpdate(boolean manual) {
+        var preferences = getSharedPreferences("app-update", MODE_PRIVATE);
+        long elapsed = System.currentTimeMillis() - preferences.getLong("checked", 0);
+        if (updating || (!manual && elapsed >= 0 && elapsed < UPDATE_CHECK_INTERVAL)) return;
+        updating = true;
+        updateWorker.execute(() -> {
+            try {
+                AppUpdate update = AppUpdate.latest(getApplicationContext());
+                runOnUiThread(() -> {
+                    updating = false;
+                    if (!updateForeground || isDestroyed() || isFinishing()) return;
+                    preferences.edit().putLong("checked", System.currentTimeMillis()).apply();
+                    if (update != null) {
+                        new AlertDialog.Builder(this).setTitle("todobyjong " + update.version)
+                            .setMessage("새 버전을 설치할까요?")
+                            .setPositiveButton("업데이트", (dialog, which) -> downloadUpdate(update))
+                            .setNegativeButton("나중에", null).show();
+                    } else if (manual) updateMessage("최신 버전을 사용 중이에요.");
+                });
+            } catch (Exception failure) {
+                runOnUiThread(() -> {
+                    updating = false;
+                    if (manual && updateForeground) updateMessage("업데이트를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.");
+                });
+            }
+        });
+    }
+
+    private void downloadUpdate(AppUpdate update) {
+        if (updating) return;
+        updating = true;
+        AlertDialog progress = new AlertDialog.Builder(this).setMessage("업데이트를 다운로드하는 중…")
+            .setCancelable(false).show();
+        updateWorker.execute(() -> {
+            try {
+                update.download(getApplicationContext());
+                runOnUiThread(() -> {
+                    updating = false;
+                    if (isFinishing() || isDestroyed()) return;
+                    progress.dismiss();
+                    installUpdate();
+                });
+            } catch (Exception failure) {
+                runOnUiThread(() -> {
+                    updating = false;
+                    if (isFinishing() || isDestroyed()) return;
+                    progress.dismiss();
+                    updateMessage("업데이트 파일을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.");
+                });
+            }
+        });
+    }
+
+    @SuppressWarnings("deprecation")
+    private void installUpdate() {
+        if (!AppUpdate.cacheFile(this).isFile()) {
+            updateMessage("업데이트 파일을 다시 다운로드해 주세요.");
+            return;
+        }
+        try {
+            if (!getPackageManager().canRequestPackageInstalls()) {
+                new AlertDialog.Builder(this).setTitle("업데이트 설치 권한")
+                    .setMessage("설정에서 todobyjong의 ‘이 출처 허용’을 켜고 돌아오면 설치를 계속할 수 있어요.")
+                    .setPositiveButton("설정 열기", (dialog, which) -> {
+                        try {
+                            startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.fromParts("package", getPackageName(), null)), UPDATE_SOURCE_PERMISSION);
+                        } catch (RuntimeException unavailable) {
+                            updateMessage("이 기기에서는 앱 설치 권한 설정을 열 수 없어요.");
+                        }
+                    }).setNegativeButton("나중에", null).show();
+                return;
+            }
+            Uri uri = UpdateProvider.uri(getPackageName());
+            Intent install = new Intent(Intent.ACTION_VIEW).setDataAndType(uri, AppUpdate.APK_TYPE)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            install.setClipData(ClipData.newRawUri("todobyjong", uri));
+            startActivity(install);
+        } catch (RuntimeException unavailable) {
+            updateMessage("설치 화면을 열 수 없어요.");
+        }
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == UPDATE_SOURCE_PERMISSION && getPackageManager().canRequestPackageInstalls()) installUpdate();
+    }
+
+    private void updateMessage(String message) {
+        if (!isFinishing() && !isDestroyed()) {
+            new AlertDialog.Builder(this).setMessage(message).setPositiveButton("확인", null).show();
+        }
     }
 
     private void loginScreen(String message) {
@@ -1103,12 +1218,13 @@ public final class MainActivity extends Activity {
     }
 
     private void settings() {
-        String[] actions = {"화면 테마", "카테고리 관리", "새로고침", "로그아웃"};
+        String[] actions = {"화면 테마", "카테고리 관리", "새로고침", "앱 업데이트 확인", "로그아웃"};
         new AlertDialog.Builder(this).setTitle(account.isEmpty() ? "설정" : account)
             .setItems(actions, (dialog, item) -> {
                 if (item == 0) chooseTheme();
                 else if (item == 1) chooseCategory();
                 else if (item == 2) load(false);
+                else if (item == 3) checkUpdate(true);
                 else work(() -> { cloud.signOut(); return null; }, ignored -> {
                     planner = null;
                     clearInlineEntry();

@@ -1,0 +1,67 @@
+name: todobyjong Android release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - todobyjong/android/AndroidManifest.xml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: todobyjong-android-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Read Android version
+        id: version
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from xml.etree import ElementTree
+
+          manifest = ElementTree.parse("todobyjong/android/AndroidManifest.xml").getroot()
+          namespace = "{http://schemas.android.com/apk/res/android}"
+          version = manifest.attrib[namespace + "versionName"]
+          code = manifest.attrib[namespace + "versionCode"]
+          assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version)
+          assert re.fullmatch(r"[1-9][0-9]{0,8}", code)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"tag=todobyjong-android-v{version}", file=output)
+              print(f"file=todobyjong-android-{code}.apk", file=output)
+          PY
+      - name: Install Android build tools
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+      - name: Build and sign APK
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.TODOBYJONG_ANDROID_KEYSTORE }}
+          ANDROID_PASSWORD: ${{ secrets.TODOBYJONG_ANDROID_PASSWORD }}
+          APK_NAME: ${{ steps.version.outputs.file }}
+        run: |
+          umask 077
+          signing="$(mktemp -d)"
+          trap 'rm -rf "$signing"' EXIT
+          : "${ANDROID_KEYSTORE:?Missing APK signing key}" "${ANDROID_PASSWORD:?Missing APK signing password}"
+          printf '%s' "$ANDROID_KEYSTORE" | base64 --decode > "$signing/release.p12"
+          printf '%s\n' "$ANDROID_PASSWORD" > "$signing/password"
+          JAVA_HOME="$JAVA_HOME_21_X64" bash todobyjong/android/build-apk.sh \
+            "$signing/release.p12" "$signing/password" "$RUNNER_TEMP/$APK_NAME"
+      - name: Publish signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          APK_NAME: ${{ steps.version.outputs.file }}
+        run: |
+          gh release create "$RELEASE_TAG" "$RUNNER_TEMP/$APK_NAME" \
+            --target "$GITHUB_SHA" --title "$RELEASE_TAG" --notes "todobyjong Android" --latest=false
