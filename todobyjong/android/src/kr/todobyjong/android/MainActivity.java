@@ -482,7 +482,7 @@ public final class MainActivity extends Activity {
                     boolean before = event.getY() < view.getHeight() / 2f;
                     if (item instanceof Planner.Category) reorderCategory((Planner.Category) item, category, before);
                     else if (!crossCategory) reorderTask(drag.task, anchor, before);
-                    else mutate(() -> { cloud.moveTaskCategory(drag.task, category, anchor, true); return null; }, null, () -> {});
+                    else mutateTaskPosition(() -> { cloud.moveTaskCategory(drag.task, category, anchor, true); return null; });
                     return true;
                 default:
                     return true;
@@ -517,9 +517,25 @@ public final class MainActivity extends Activity {
     }
 
     private void reorderTask(Planner.Task task, Planner.Task anchor, boolean before) {
-        mutate("todo_task_layout_change", "reorder_task", CloudClient.data(
-                "id", task.id, "anchor_id", anchor.id, "placement", before ? "before" : "after",
-                "source_day", task.date.toString()), null);
+        mutateTaskPosition(() -> {
+            cloud.change("todo_task_layout_change", "reorder_task", CloudClient.data(
+                    "id", task.id, "anchor_id", anchor.id, "placement", before ? "before" : "after",
+                    "source_day", task.date.toString()));
+            return null;
+        });
+    }
+
+    private void mutateTaskPosition(Operation<Void> change) {
+        mutate(() -> {
+            try {
+                return change.run();
+            } catch (CloudClient.ServerError error) {
+                if ("22023".equals(error.code) || "PGRST116".equals(error.code)) {
+                    throw new CloudClient.ServerError(409, "TASK_POSITION_CHANGED");
+                }
+                throw error;
+            }
+        }, null, () -> {});
     }
 
     private void listActions() {
@@ -1295,6 +1311,7 @@ public final class MainActivity extends Activity {
             if (login && (server.status == 400 || server.status == 401)) return "아이디와 비밀번호를 확인해 주세요.";
             if (server.code.equals("42501")) return "todobyjong에 등록된 계정으로 로그인해 주세요.";
             if (server.code.equals("23505")) return "같은 이름의 카테고리가 있어요.";
+            if (server.code.equals("TASK_POSITION_CHANGED")) return "할 일 위치가 바뀌었어요. 새로고침한 뒤 다시 옮겨 주세요.";
         }
         return login ? "로그인할 수 없어요. 인터넷 연결을 확인하고 다시 시도해 주세요." :
                 "작업을 마치지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.";
