@@ -915,10 +915,13 @@ struct DaymarkView: View {
             ForEach(store.categories) { category in
                 let rows = tasks.filter { $0.categoryID == category.id }
                 let routines = routineEntries.filter { $0.routine.draft.categoryID == category.id }
+                let count = rows.count + routines.count {
+                    $0.status != .skipped && (!$0.routine.draft.manualAdd || $0.status != nil)
+                }
                 if dayList ? showsCategory(category.id) : !rows.isEmpty {
                     VStack(alignment: .leading, spacing: 1) {
                         if dayList, store.categories.count > 1 {
-                            categoryHeading(category, count: rows.count, canAdd: true)
+                            categoryHeading(category, count: count, canAdd: true)
                                 .dropDestination(for: String.self) { items, point in
                                     draggedTaskID = nil
                                     let source = dateTasks.first { "task:\($0.id)" == items.first }
@@ -929,7 +932,7 @@ struct DaymarkView: View {
                                             in: RoundedRectangle(cornerRadius: 7))
                                 .padding(.bottom, 3)
                         } else {
-                            categoryHeading(category, count: rows.count, canAdd: dayList)
+                            categoryHeading(category, count: count, canAdd: dayList)
                                 .padding(.bottom, 3)
                         }
                         if !collapsedCategories.contains(category.id) {
