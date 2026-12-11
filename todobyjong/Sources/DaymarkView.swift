@@ -103,9 +103,18 @@ struct DaymarkView: View {
     private var scheduledCount: Int { dateTasks.count + dateRoutines.filter { $0.status != .skipped }.count }
     private var done: Int { dateTasks.filter(\.isComplete).count + dateRoutines.filter { $0.status == .completed }.count }
 
-    private func showsCategory(_ id: String) -> Bool { categoryFilter == nil || categoryFilter == id }
+    private var filteredCategory: DaymarkCategory? {
+        guard let categoryFilter else { return nil }
+        return store.categories.first { $0.id == categoryFilter }
+    }
+
+    private func showsCategory(_ id: String) -> Bool {
+        guard let categoryFilter else { return true }
+        return categoryFilter == id || filteredCategory == nil
+    }
+
     private var defaultCategory: DaymarkCategory? {
-        store.categories.first { $0.id == categoryFilter } ?? store.categories.first
+        filteredCategory ?? store.categories.first
     }
 
     private var unscheduledTasks: [DaymarkTask] {
@@ -133,6 +142,11 @@ struct DaymarkView: View {
         .onChange(of: selected) { _, _ in clearInlineEntry() }
         .onChange(of: showingAll) { _, _ in clearInlineEntry() }
         .onChange(of: categoryFilter) { _, _ in clearInlineEntry() }
+        .onChange(of: store.categories.map(\.id)) { _, ids in
+            if let categoryFilter, !ids.contains(categoryFilter) {
+                self.categoryFilter = nil
+            }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { updateToday(); store.reload() }
             else { Task { await store.memo.flush() } }
@@ -526,6 +540,20 @@ struct DaymarkView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 taskHeader
+                if let category = filteredCategory {
+                    Button {
+                        categoryFilter = nil
+                    } label: {
+                        Label(category.title, systemImage: "xmark.circle")
+                            .font(.subheadline)
+                            .lineLimit(1)
+                            .padding(.horizontal, 10)
+                            .frame(minHeight: 44)
+                            .background(palette.field, in: RoundedRectangle(cornerRadius: 8))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(category.title) 카테고리 필터 해제")
+                }
                 if showingAll {
                     let tasks = store.tasks.filter { showsCategory($0.categoryID) }
                         .sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
@@ -533,11 +561,13 @@ struct DaymarkView: View {
                     if tasks.isEmpty { emptyTasks } else { taskGroups(tasks) }
                 } else {
                     daySummary
-                    if store.isLoading && store.tasks.isEmpty && !store.categories.isEmpty {
-                        ProgressView().frame(maxWidth: .infinity).padding(.vertical, 18)
-                            .accessibilityLabel("할 일 불러오는 중")
-                    } else if store.categories.isEmpty {
-                        emptyTasks
+                    if store.categories.isEmpty {
+                        if store.isLoading {
+                            ProgressView().frame(maxWidth: .infinity).padding(.vertical, 18)
+                                .accessibilityLabel("할 일 불러오는 중")
+                        } else {
+                            emptyTasks
+                        }
                     } else {
                         taskGroups(dateTasks, dayList: true)
                     }
@@ -728,6 +758,7 @@ struct DaymarkView: View {
         }.count
         return Button {
             categoryFilter = category?.id
+            if case .calendarPanel = activeSheet { activeSheet = nil }
         } label: {
             HStack(spacing: 6) {
                 if let category {
