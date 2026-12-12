@@ -95,7 +95,7 @@ func (v *View) siteField() {
 	if s.Golden && e.Drill%10 == 0 {
 		tool = 10
 	}
-	v.Miner(179+shake, 222, tool, s.Golden, v.Tick, hit)
+	v.Dressed(179+shake, 222, tool, s.Golden, v.Tick, hit, s.L.Outfit)
 	v.Friend(273, 201, 1+e.Region%9, 2, v.Tick)
 	if hit < 25 {
 		v.Crystal(228+hit, 195-2*hit, e.Region, 1)
@@ -173,12 +173,16 @@ func (v *View) upgrade(plant bool, y int) {
 		v.Center(x+90, y+100, Brown, Small, "다음 지역에서 계속 강화")
 		return
 	}
-	price := e.Price(plant)
+	price := v.S.UpgradePrice(plant)
 	if price > e.Cash {
 		action = "lockedMine"
 		kind = 0
 	}
-	v.btn(x+9, y+66, 161, 31, action, "강화   "+v.money(price), kind)
+	label := "강화   " + v.money(price)
+	if v.S.L.Batch > 0 && price <= e.Cash {
+		label = v.multiLabel(plant)
+	}
+	v.btn(x+9, y+66, 161, 31, action, label, kind)
 	note := fmt.Sprintf("생산량 +%.0f%%", 100*(float64(game.Growth[lv+1])/float64(game.Growth[lv])-1))
 	if price > e.Cash {
 		note = v.money(price-e.Cash) + " 부족"

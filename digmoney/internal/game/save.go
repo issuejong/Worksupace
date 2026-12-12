@@ -9,7 +9,7 @@ import (
 )
 
 func (s State) valid() bool {
-	if s.Version != 2 || !s.chapterValid() || s.Tool < 0 || s.Tool >= len(Tools) || s.Helpers < 0 || s.Helpers >= len(Crew) || s.Rebirths < 0 ||
+	if s.Version != 3 || !s.L.Valid() || !s.chapterValid() || s.Tool < 0 || s.Tool >= len(Tools) || s.Helpers < 0 || s.Helpers >= len(Crew) || s.Rebirths < 0 ||
 		s.Work < 0 || s.Work > s.Highest || s.Highest > Bottom || s.TimeMS < 0 || s.BestMS < 0 || s.Home && !s.Done() ||
 		s.Returned&^s.Seen != 0 || s.Seen&^All != 0 || s.Given&^s.Returned != 0 || s.Rewarded&^s.Returned != 0 ||
 		s.Pending&s.Returned != 0 || s.Sold&s.Returned&^s.Mine.Recovered != 0 || s.Pending&s.Sold != 0 || s.Given&s.Rewarded != 0 {
@@ -60,18 +60,20 @@ func Load(path string) (State, error) {
 	if err = json.Unmarshal(data, &s); err != nil {
 		return State{}, err
 	}
-	legacy := s.Version == 1
-	if legacy {
+	legacy := s.Version
+	if legacy == 1 {
 		// A v1 completion opens the new route. Keep past return/rebirth bonuses.
-		s.Version = 2
 		s.MusicOff = s.Silent
+	}
+	if legacy == 1 || legacy == 2 {
+		s.Version = 3
 	}
 	if !s.valid() {
 		return State{}, fmt.Errorf("invalid save at %s", path)
 	}
-	if legacy {
+	if legacy == 1 || legacy == 2 {
 		// Preserve the original before this version writes its first checkpoint.
-		backup := path + ".v1.bak"
+		backup := fmt.Sprintf("%s.v%d.bak", path, legacy)
 		f, err := os.OpenFile(backup, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 		if err == nil {
 			_, writeErr := f.Write(data)

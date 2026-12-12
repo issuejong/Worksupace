@@ -15,8 +15,10 @@ type target struct {
 	action string
 }
 type View struct {
-	Page   int
-	Profit float64
+	Hub
+	miniCanvas Canvas
+	Page       int
+	Profit     float64
 	Canvas
 	S                          *game.State
 	Tick, X, Y, Hit            int
@@ -29,7 +31,7 @@ type View struct {
 }
 
 func Make(s *game.State) *View { return &View{Canvas: NewScreen(), S: s, Hit: -90, Index: -1} }
-func NewScreen() Canvas        { return New(Width, Height) }
+func NewScreen() Canvas        { return New(Width, ScreenHeight) }
 func (v *View) HitTest(x, y int) string {
 	for i := len(v.targets) - 1; i >= 0; i-- {
 		if image.Pt(x, y).In(v.targets[i].bounds) {
@@ -104,16 +106,8 @@ func (v *View) stats() {
 		k = 1
 	}
 	v.Print(54, 32-5*k, Gold, Bold, k, str)
-	rate := s.Layer().Rate * s.Mult20() * s.Burst()
-	if s.Done() {
-		rate = 0
-	}
-	tap, auto := short(game.Power[s.Tool]*rate/20), short(s.AutoPower()*rate/20)
-	if s.Mine.Active {
-		p, q := s.Rates()
-		tap = v.money(p * float64(s.Burst()))
-		auto = v.money(q * float64(s.Burst()))
-	}
+	p, q := s.RatesNow()
+	tap, auto := v.money(p*float64(s.Burst())), v.money(q*float64(s.Burst()))
 	v.Print(21, 53, 0xf7da99, Small, 1, "한 삽")
 	v.Print(49, 53, Cream, Small, 1, tap)
 	v.Print(114, 53, 0xb2f5be, Small, 1, "초당")
@@ -251,6 +245,9 @@ func (v *View) offer(hire bool, y int) {
 		kind = 0
 		act = "locked"
 	}
+	if s.L.Batch > 0 && missing <= 0 {
+		label = v.multiLabel(hire)
+	}
 	v.btn(x+9, y+66, 161, 31, act, label, kind)
 	if missing > 0 {
 		v.Center(x+90, y+102, 0x8b4935, Small, won(missing)+" 부족")
@@ -316,7 +313,7 @@ func (v *View) field() {
 		v.Line(205, 237, 208, 244, 2, Ink)
 		v.Line(217, 232, 230, 230, 2, Ink)
 	}
-	v.Miner(179+shake, 222, s.Tool, s.Golden, t, hit)
+	v.Dressed(179+shake, 222, s.Tool, s.Golden, t, hit, s.L.Outfit)
 	if hit < 27 {
 		for j := range 5 + min(s.Tool, 4) {
 			dir := 1
@@ -397,8 +394,18 @@ func (v *View) field() {
 }
 func (v *View) Render() {
 	v.targets = v.targets[:0]
-	v.field()
-	if v.Menu != "" {
+	if v.Mini && !v.ReadError {
+		v.renderMini()
+		return
+	}
+	if v.Menu == "hub" {
+		v.drawHub()
+	} else {
+		v.field()
+		v.extras()
+	}
+	v.nav()
+	if v.Menu != "" && v.Menu != "hub" {
 		v.targets = v.targets[:0]
 		v.Shade()
 		v.dialog()

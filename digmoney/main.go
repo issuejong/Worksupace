@@ -20,15 +20,49 @@ import (
 var build = "0"
 
 type app struct {
-	music   *musicPlayer
-	c       *ui.Controller
-	paused  bool
-	updates chan string
-	pads    []ebiten.GamepadID
+	mini                                   bool
+	restoreX, restoreY, restoreW, restoreH int
+	music                                  *musicPlayer
+	c                                      *ui.Controller
+	paused                                 bool
+	updates                                chan string
+	pads                                   []ebiten.GamepadID
 }
 
-func (a *app) Layout(w, h int) (int, int) { return art.Width, art.Height }
-func (a *app) Draw(screen *ebiten.Image)  { screen.WritePixels(a.c.Pix) }
+func (a *app) Layout(w, h int) (int, int) {
+	if a.mini {
+		return ui.MiniW, ui.MiniH
+	}
+	return art.Width, ui.ScreenHeight
+}
+func (a *app) Draw(screen *ebiten.Image) {
+	if screen.Bounds().Dx() == ui.MiniW {
+		if pix := a.c.MiniPixels(); len(pix) > 0 {
+			screen.WritePixels(pix)
+		}
+		return
+	}
+	screen.WritePixels(a.c.Pix)
+}
+func (a *app) syncWindow() {
+	if a.mini == a.c.Mini {
+		return
+	}
+	a.mini = a.c.Mini
+	if a.mini {
+		a.restoreX, a.restoreY = ebiten.WindowPosition()
+		a.restoreW, a.restoreH = ebiten.WindowSize()
+		ebiten.SetWindowSizeLimits(ui.MiniW, ui.MiniH, -1, -1)
+		ebiten.SetWindowSize(ui.MiniW, ui.MiniH)
+		w, h := ebiten.Monitor().Size()
+		ebiten.SetWindowPosition(max(0, w-ui.MiniW-30), max(30, h-ui.MiniH-100))
+	} else {
+		ebiten.SetWindowSizeLimits(art.Width, ui.ScreenHeight, -1, -1)
+		ebiten.SetWindowSize(a.restoreW, a.restoreH)
+		ebiten.SetWindowPosition(a.restoreX, a.restoreY)
+	}
+	ebiten.SetWindowFloating(a.mini)
+}
 func (a *app) Update() error {
 	now := time.Now().UnixMilli()
 	c := a.c
@@ -48,6 +82,12 @@ func (a *app) Update() error {
 	default:
 	}
 	a.music.sync(c.S, ebiten.IsFocused() && !c.ReadError)
+	if !ebiten.IsFocused() && a.mini {
+		c.Cancel()
+		c.Step(now)
+		c.Render()
+		return nil
+	}
 	if !ebiten.IsFocused() {
 		if !a.paused {
 			c.Step(now)
@@ -73,11 +113,15 @@ func (a *app) Update() error {
 	}
 	a.pads = ebiten.AppendGamepadIDs(a.pads[:0])
 	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
-		if c.Menu == "" {
+		if c.Mini {
+			c.Act("mini", now)
+		} else if c.Menu == "" {
 			c.Act("settings", now)
 		} else {
 			c.Act("close", now)
 		}
+	} else if c.BossPlaying() && inpututil.IsKeyJustPressed(ebiten.KeySpace) {
+		c.Act("do:bossHit", now)
 	} else if action != "dig" && inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
 		c.Act(action, now)
 	} else {
@@ -102,6 +146,7 @@ func (a *app) Update() error {
 		}
 	}
 	c.Render()
+	a.syncWindow()
 	if action != "" && action != "locked" {
 		ebiten.SetCursorShape(ebiten.CursorShapePointer)
 	} else {
@@ -148,11 +193,11 @@ func main() {
 	ebiten.SetWindowTitle("땅 파서 돈 벌기")
 	ebiten.SetWindowIcon([]image.Image{art.Icon()})
 	width, height := ebiten.Monitor().Size()
-	scale := min(2., float64(width-48)/art.Width, float64(height-110)/art.Height)
+	scale := min(2., float64(width-48)/art.Width, float64(height-110)/ui.ScreenHeight)
 	scale = max(1., scale)
-	ebiten.SetWindowSize(int(art.Width*scale), int(art.Height*scale))
+	ebiten.SetWindowSize(int(art.Width*scale), int(ui.ScreenHeight*scale))
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
-	ebiten.SetWindowSizeLimits(art.Width, art.Height, -1, -1)
+	ebiten.SetWindowSizeLimits(art.Width, ui.ScreenHeight, -1, -1)
 	ebiten.SetWindowClosingHandled(true)
 	ebiten.SetRunnableOnUnfocused(true)
 	ebiten.SetTPS(60)
