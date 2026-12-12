@@ -45,8 +45,7 @@ func synth(kind int) []byte {
 	}
 	return out
 }
-func effects() func(int) {
-	ctx := audio.NewContext(hz)
+func effects(ctx *audio.Context) func(int) {
 	var sounds [8][]byte
 	for i := range sounds {
 		sounds[i] = synth(i)

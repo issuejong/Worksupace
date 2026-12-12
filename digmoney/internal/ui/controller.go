@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/issuejong/Worksupace/digmoney/internal/game"
 	"math/bits"
+	"strconv"
 	"strings"
 )
 
@@ -27,7 +28,7 @@ func Open(path string, now int64) *Controller {
 	c.ReadError = err != nil
 	if err == nil {
 		c.Resume(now)
-		if c.Menu == "" && s.Done() {
+		if c.Menu == "" && s.Done() && !s.Mine.Active {
 			c.Act("market", now)
 		}
 	}
@@ -49,7 +50,7 @@ func (c *Controller) Resume(now int64) {
 	}
 	report := c.S.Resume(now)
 	c.Save(now)
-	if report.Distance > 0 {
+	if report.Distance > 0 || report.Revenue > 0 {
 		if c.Menu != "offline" {
 			c.beforeAway = c.Menu
 		}
@@ -65,6 +66,32 @@ func (c *Controller) feedback(id int) {
 func (c *Controller) advance(now int64, manual bool) {
 	s := c.S
 	prev := *s
+	if s.Mine.Active {
+		if manual {
+			s.Dig()
+			if c.Tick-c.Hit > 18 {
+				c.Profit = 0
+			}
+			c.Profit += s.Mine.Cash - prev.Mine.Cash
+			c.Hit = c.Tick
+			c.feedback(5)
+		} else {
+			s.Advance(now - c.lastFrame)
+			c.lastFrame = now
+		}
+		if n := s.Mine.OrdersDone(); n != prev.Mine.OrdersDone() {
+			msg := game.Orders[n-1] + " 완료! 훈련권 +1"
+			if n == 5 {
+				msg = "계약 완료! 광산을 인수하세요."
+			} else if n%2 == 0 && s.Mine.Region < len(game.Sites) {
+				msg = s.Mine.Site().Finds[n/2-1] + " 발견! 훈련권 +1"
+			}
+			c.Notify(msg)
+			c.feedback(7)
+			c.Save(now)
+		}
+		return
+	}
 	if manual {
 		s.Dig()
 		value := (s.Mined - prev.Mined) / game.Unit
@@ -97,6 +124,9 @@ func (c *Controller) advance(now int64, manual bool) {
 	}
 	if prev.Zone() != s.Zone() {
 		c.Notify(s.Layer().Intro)
+		if s.Zone() == 2 && s.Clicker == 0 {
+			c.Notify("오토클리커 해금! 우측 위에서 구매하세요.")
+		}
 		c.feedback(7)
 	}
 	if !prev.Done() && s.Done() {
@@ -116,6 +146,7 @@ func (c *Controller) Step(now int64) {
 	}
 	c.Tick++
 	if now-c.lastFrame > 3000 {
+		c.S.SavedAt = max(c.lastFrame, c.S.SavedAt)
 		c.Resume(now)
 		return
 	}
@@ -128,8 +159,8 @@ func (c *Controller) close() {
 	switch c.Menu {
 	case "item":
 		c.Menu = c.beforeItem
-	case "confirm":
-		c.Menu = "home"
+	case "travel":
+		c.Menu = "orders"
 	case "offline":
 		c.Menu = c.beforeAway
 		if c.S.Done() && !c.S.Home {
@@ -190,7 +221,7 @@ func (c *Controller) Act(a string, now int64) {
 		c.feedback(7)
 		return
 	case a == "market":
-		if !s.Done() {
+		if !s.Done() || s.Mine.Active {
 			return
 		}
 		c.Menu = "market"
@@ -205,16 +236,93 @@ func (c *Controller) Act(a string, now int64) {
 		c.Save(now)
 		c.feedback(7)
 		return
-	case a == "restart":
-		if c.Menu != "confirm" || !s.Restart() {
+	case a == "depart":
+		if c.Menu != "home" || !s.Depart() {
+			return
+		}
+		c.enterSite(now)
+		return
+	case a == "travelNow":
+		if c.Menu != "travel" || !s.Mine.Travel() {
+			return
+		}
+		c.enterSite(now)
+		if s.Mine.Region == len(game.Sites) {
+			c.Menu = "feast"
+		}
+		return
+	case a == "drill" || a == "plant":
+		if !s.Mine.Upgrade(a == "plant") {
+			return
+		}
+		c.feedback(7)
+		c.Save(now)
+		return
+	case a == "buyClick":
+		if c.Menu != "clicker" || !s.BuyClick() {
 			return
 		}
 		c.Menu = ""
-		c.compare = 0
-		c.Amount = 0
-		c.Hit = c.Tick - 90
-		c.ToastUntil = 0
+		c.Notify(fmt.Sprintf("오토클리커 가동! 초당 %d회", s.Clicker))
 		c.Save(now)
+		c.feedback(7)
+		return
+	case a == "toggleClick":
+		if s.Clicker == 0 {
+			return
+		}
+		s.PausedClick = !s.PausedClick
+		c.Save(now)
+	case a == "boost":
+		if !s.Boost() {
+			return
+		}
+		c.Notify(fmt.Sprintf("황금 광맥! %d초 동안 채굴 %d배", s.BoostSeconds(), s.BoostFactor()))
+		c.Save(now)
+		c.feedback(7)
+		return
+	case a == "recover":
+		if c.Menu != "item" || !s.Recover(c.Index) {
+			return
+		}
+		c.Save(now)
+		c.feedback(7)
+		return
+	case a == "survey":
+		s.Mine.Rescan()
+		c.Menu = "survey"
+	case a == "rescan":
+		if !s.Mine.Rescan() {
+			return
+		}
+		c.Save(now)
+	case strings.HasPrefix(a, "probe:") || strings.HasPrefix(a, "train:"):
+		op, arg, _ := strings.Cut(a, ":")
+		i, err := strconv.Atoi(arg)
+		if err != nil {
+			return
+		}
+		if op == "probe" {
+			if c.Menu != "survey" || !s.Probe(i) {
+				return
+			}
+		} else if c.Menu != "crew" || !s.Mine.Train(i) {
+			return
+		}
+		c.Save(now)
+		c.feedback(7)
+		return
+	case a == "map" || a == "museum":
+		c.Page = min(s.Mine.Region/6, 1)
+		c.Menu = a
+	case a == "flip":
+		c.Page = 1 - c.Page
+	case a == "music":
+		s.MusicOff = !s.MusicOff
+		c.Save(now)
+	case a == "lockedMine":
+		c.Notify("매출이 쌓이면 강화할 수 있어요.")
+		return
 	case a == "sound" || a == "shake" || a == "vibrate":
 		switch a {
 		case "sound":
@@ -230,12 +338,22 @@ func (c *Controller) Act(a string, now int64) {
 	}
 	c.feedback(6)
 }
+func (c *Controller) enterSite(now int64) {
+	c.Menu = ""
+	c.compare = 0
+	c.Amount = 0
+	c.Profit = 0
+	c.Hit = c.Tick - 90
+	c.Notify(c.S.Mine.Site().Story)
+	c.Save(now)
+	c.feedback(7)
+}
 func (c *Controller) Cancel() { c.holding = "" }
 
 // A single source owns a hold. Repeated input cannot bypass the rolling
 // one-second limit by alternating mouse, keyboard, and controller.
 func (c *Controller) Input(source string, pressed, held bool, now int64) bool {
-	if c.ReadError || c.Menu != "" || c.S.Done() {
+	if c.ReadError || c.Menu != "" || c.S.Done() && !c.S.Mine.Active {
 		c.Cancel()
 		return false
 	}
