@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/audio"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	"github.com/issuejong/Worksupace/digmoney/internal/art"
 	"github.com/issuejong/Worksupace/digmoney/internal/ui"
@@ -19,6 +20,7 @@ import (
 var build = "0"
 
 type app struct {
+	music   *musicPlayer
 	c       *ui.Controller
 	paused  bool
 	updates chan string
@@ -45,6 +47,7 @@ func (a *app) Update() error {
 		}
 	default:
 	}
+	a.music.sync(c.S, ebiten.IsFocused() && !c.ReadError)
 	if !ebiten.IsFocused() {
 		if !a.paused {
 			c.Step(now)
@@ -120,8 +123,9 @@ func main() {
 		folder = dir
 	}
 	c := ui.Open(filepath.Join(folder, "Digmoney", "save.json"), time.Now().UnixMilli())
-	c.Sound = effects()
-	a := &app{c: c, updates: make(chan string, 1)}
+	ctx := audio.NewContext(hz)
+	c.Sound = effects(ctx)
+	a := &app{c: c, music: music(ctx), updates: make(chan string, 1)}
 	c.Build = "빌드 " + build
 	c.Update = "로컬 개발판"
 	ver, err := strconv.Atoi(build)

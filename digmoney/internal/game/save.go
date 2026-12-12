@@ -9,10 +9,10 @@ import (
 )
 
 func (s State) valid() bool {
-	if s.Version != 1 || s.Tool < 0 || s.Tool >= len(Tools) || s.Helpers < 0 || s.Helpers >= len(Crew) || s.Rebirths < 0 ||
+	if s.Version != 2 || !s.chapterValid() || s.Tool < 0 || s.Tool >= len(Tools) || s.Helpers < 0 || s.Helpers >= len(Crew) || s.Rebirths < 0 ||
 		s.Work < 0 || s.Work > s.Highest || s.Highest > Bottom || s.TimeMS < 0 || s.BestMS < 0 || s.Home && !s.Done() ||
 		s.Returned&^s.Seen != 0 || s.Seen&^All != 0 || s.Given&^s.Returned != 0 || s.Rewarded&^s.Returned != 0 ||
-		s.Pending&s.Returned != 0 || s.Sold&s.Returned != 0 || s.Pending&s.Sold != 0 || s.Given&s.Rewarded != 0 {
+		s.Pending&s.Returned != 0 || s.Sold&s.Returned&^s.Mine.Recovered != 0 || s.Pending&s.Sold != 0 || s.Given&s.Rewarded != 0 {
 		return false
 	}
 	var cost, sales, tips, mined int64
@@ -37,11 +37,14 @@ func (s State) valid() bool {
 	for _, c := range HireCost[:s.Helpers+1] {
 		cost += c
 	}
+	for _, c := range clickPrice[:s.PaidClicks] {
+		cost += c
+	}
 	if s.Home {
 		cost += Leek
 	}
 	return s.Money() >= 0 && s.Spent == cost && s.Mined == mined && s.Tips == tips && s.Sales == sales &&
-		found == s.Pending|s.Sold|s.Given|s.Rewarded && found&^s.Seen == 0
+		found == s.Pending|s.Sold|s.Given|s.Rewarded|s.Mine.Recovered && found&^s.Seen == 0
 }
 
 // Never silently replace a broken or newer-format save with an empty run.
@@ -54,8 +57,32 @@ func Load(path string) (State, error) {
 		return State{}, err
 	}
 	var s State
-	if err = json.Unmarshal(data, &s); err != nil || !s.valid() {
+	if err = json.Unmarshal(data, &s); err != nil {
+		return State{}, err
+	}
+	legacy := s.Version == 1
+	if legacy {
+		// A v1 completion opens the new route. Keep past return/rebirth bonuses.
+		s.Version = 2
+		s.MusicOff = s.Silent
+	}
+	if !s.valid() {
 		return State{}, fmt.Errorf("invalid save at %s", path)
+	}
+	if legacy {
+		// Preserve the original before this version writes its first checkpoint.
+		backup := path + ".v1.bak"
+		f, err := os.OpenFile(backup, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+		if err == nil {
+			_, writeErr := f.Write(data)
+			closeErr := f.Close()
+			if writeErr != nil || closeErr != nil {
+				os.Remove(backup)
+				return State{}, errors.Join(writeErr, closeErr)
+			}
+		} else if !errors.Is(err, os.ErrExist) {
+			return State{}, err
+		}
 	}
 	return s, nil
 }

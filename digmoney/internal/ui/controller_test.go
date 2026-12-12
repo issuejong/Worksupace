@@ -84,7 +84,7 @@ func TestRateLimitAndCancel(t *testing.T) {
 		t.Fatal("resumed cancelled hold")
 	}
 }
-func TestReturnAndRestart(t *testing.T) {
+func TestReturnAndTravel(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "save")
 	now := int64(900)
 	c := Open(path, now)
@@ -94,16 +94,90 @@ func TestReturnAndRestart(t *testing.T) {
 	}
 	c.Act("market", now)
 	c.Act("leek", now)
-	c.Act("confirm", now)
 	c.Act("close", now)
-	if c.Menu != "home" || !c.S.Home || c.S.Rebirths != 0 {
-		t.Fatal("cancel failed")
+	if c.Menu != "" || !c.S.Home {
+		t.Fatal("lost home summary")
 	}
-	c.Act("confirm", now)
-	c.Act("restart", now)
-	c.Act("restart", now)
+	c.Act("market", now)
+	cash := c.S.Money()
+	c.Act("depart", now)
+	c.Act("depart", now)
 	c = Open(path, now)
-	if c.S.Mult() != 1.5 || c.S.Rebirths != 1 || c.S.Work != 0 || c.S.Seen != game.All {
-		t.Fatal("bad restart")
+	if !c.S.Mine.Active || c.S.Mine.Cash != float64(cash) || c.S.Work != game.Bottom || c.S.Seen != game.All || c.Menu != "" {
+		t.Fatal("bad transition")
+	}
+	c.Render()
+	if c.HitTest(188, 202) != "dig" || !c.Input("space", true, true, now) || c.S.Mine.Sales <= 0 {
+		t.Fatal("mining not resumed")
+	}
+	c.Act("orders", now)
+	before := c.S.Mine.Sales
+	c.Step(now + 1000)
+	if c.S.Mine.Sales <= before {
+		t.Fatal("automation stopped")
+	}
+	c.Act("close", now+1000)
+	c.Save(now + 1000)
+	c = Open(path, now+28800000)
+	if c.Menu != "offline" || c.Offline.Revenue <= 0 || !c.S.Mine.CanTravel() {
+		t.Fatal(c.Offline)
+	}
+	c.Act("close", now+28800000)
+	c.Act("travel", now+28800000)
+	c.Act("travelNow", now+28800000)
+	c = Open(path, now+28800000)
+	if c.S.Mine.Region != 1 || c.S.Tool != 9 || c.S.Work != game.Bottom || c.Menu != "" {
+		t.Fatal("lost upgrades")
+	}
+}
+
+func TestClickerMusicAndSave(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "save")
+	now := int64(1000)
+	c := Open(path, now)
+	for c.S.Depth() < 100 {
+		c.S.Dig()
+	}
+	c.Render()
+	c.Act(c.HitTest(256, 61), now)
+	c.Render()
+	if c.Menu != "clicker" || c.HitTest(244, 277) != "buyClick" {
+		t.Fatal("purchase not accessible")
+	}
+	c.Act("buyClick", now)
+	if c.S.Clicker != 1 || c.Menu != "" {
+		t.Fatal("not enabled")
+	}
+	c.Act("settings", now)
+	c.Render()
+	c.Act(c.HitTest(381, 85), now)
+	c.Act("close", now)
+	c.Act("clicker", now)
+	c.Act("toggleClick", now)
+	c = Open(path, now)
+	if !c.S.MusicOff || c.S.Silent || c.S.Clicks() != 0 || c.S.Clicker != 1 {
+		t.Fatal("setting lost")
+	}
+	c.Act("clicker", now)
+	c.Act("toggleClick", now)
+	c.Act("close", now)
+	c.Step(now + 2000)
+	cash := c.S.Money()
+	c.Step(now + 6000)
+	if c.S.Money() != cash+50 {
+		t.Fatal("replayed foreground time")
+	}
+}
+func TestNumberFormats(t *testing.T) {
+	for _, v := range []struct {
+		x      float64
+		region int
+		want   string
+	}{
+		{10000, 0, "1만원"}, {122000000, 0, "1.22억원"}, {500000, 8, "50조원"}, {1200000000000, 11, "1200해원"},
+	} {
+		if got := scaled(v.x, v.region); got != v.want {
+			t.Errorf("got %s, want %s", got, v.want)
+		}
 	}
 }

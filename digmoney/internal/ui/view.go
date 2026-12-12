@@ -15,6 +15,8 @@ type target struct {
 	action string
 }
 type View struct {
+	Page   int
+	Profit float64
 	Canvas
 	S                          *game.State
 	Tick, X, Y, Hit            int
@@ -67,7 +69,12 @@ func short(n int64) string {
 	}
 	return comma(n/unit) + frac + word + " 원"
 }
-func duration(ms int64) string    { return fmt.Sprintf("%02d분 %02d초", ms/60000, ms/1000%60) }
+func duration(ms int64) string {
+	if ms >= 3600000 {
+		return fmt.Sprintf("%d시간 %02d분", ms/3600000, ms/60000%60)
+	}
+	return fmt.Sprintf("%02d분 %02d초", ms/60000, ms/1000%60)
+}
 func (v *View) Notify(msg string) { v.Toast = msg; v.ToastUntil = v.Tick + 142 }
 func (v *View) btn(x, y, w, h int, a, text string, kind int) {
 	over := v.zone(x, y, w, h, a)
@@ -89,19 +96,29 @@ func (v *View) stats() {
 	v.Frame(11, 11, 194, 62, 0x3a2b3c, 0x825646, 0x221b30)
 	v.Coin(33, 32, 2)
 	str := short(s.Money())
+	if s.Mine.Active {
+		str = v.money(s.Mine.Cash)
+	}
 	k := 2
 	if Measure(Bold, str)*2 > 145 {
 		k = 1
 	}
 	v.Print(54, 32-5*k, Gold, Bold, k, str)
-	rate := s.Layer().Rate * s.Mult20()
+	rate := s.Layer().Rate * s.Mult20() * s.Burst()
 	if s.Done() {
 		rate = 0
 	}
+	tap, auto := short(game.Power[s.Tool]*rate/20), short(s.AutoPower()*rate/20)
+	if s.Mine.Active {
+		p, q := s.Rates()
+		tap = v.money(p * float64(s.Burst()))
+		auto = v.money(q * float64(s.Burst()))
+	}
 	v.Print(21, 53, 0xf7da99, Small, 1, "한 삽")
-	v.Print(49, 52, Cream, Bold, 1, short(game.Power[s.Tool]*rate/20))
+	v.Print(49, 53, Cream, Small, 1, tap)
 	v.Print(114, 53, 0xb2f5be, Small, 1, "초당")
-	v.Right(195, 52, Cream, Bold, short(game.Auto[s.Helpers]*rate/20))
+	v.Right(195, 53, Cream, Small, auto)
+	v.btn(212, 11, 66, 36, "map", "지역 지도", 3)
 	for i, action := range []string{"crew", "settings"} {
 		x := 284 + 42*i
 		y := 11
@@ -111,6 +128,10 @@ func (v *View) stats() {
 		v.Panel(x, y, 36, 36)
 		if i == 0 {
 			v.Friend(x+18, y+17, max(1, s.Helpers), 1, v.Tick)
+			if s.Mine.Active && s.Mine.Tickets() > 0 {
+				v.Box(x+23, y-3, 17, 14, 3, 0xf35539)
+				v.Center(x+32, y, Cream, Small, fmt.Sprint(s.Mine.Tickets()))
+			}
 		} else {
 			for _, a := range [][2]int{{8, 0}, {6, 6}, {0, 8}, {-6, 6}, {-8, 0}, {-6, -6}, {0, -8}, {6, -6}} {
 				v.Rect(x+15+a[0], y+14+a[1], 6, 6, Ink)
@@ -140,13 +161,16 @@ func (v *View) shop() {
 	v.Outline(x, 14, Gold, Ink, Bold, 2, title)
 	v.Star(x-8, 16, 3, Cream)
 	v.Star(Width-x+Field+7, 31, 3, Gold)
-	if s.Done() {
+	if s.Mine.Active {
+		v.upgrade(false, 49)
+		v.upgrade(true, 175)
+	} else if s.Done() {
 		v.Panel(386, 53, 179, 237)
 		if s.Home {
 			v.Leek(475, 108, 3)
 			v.Center(475, 163, Teal, Bold, "심부름 완료!")
 			v.Center(475, 189, Brown, Normal, duration(s.TimeMS))
-			v.btn(399, 230, 153, 38, "home", "귀가 기록", 1)
+			v.btn(399, 230, 153, 38, "home", "맨틀로 출발", 1)
 		} else {
 			v.Leek(475, 108, 3)
 			v.Center(475, 160, Brown, Bold, "지하 1,000m 청과점")
@@ -156,6 +180,11 @@ func (v *View) shop() {
 	} else {
 		v.offer(false, 49)
 		v.offer(true, 175)
+	}
+	if s.Mine.Active {
+		v.btn(386, 302, 86, 45, "survey", "광맥 탐사", 2)
+		v.btn(479, 302, 86, 45, "museum", "수집 도감", 0)
+		return
 	}
 	for i, label := range []string{"보관함", "도감"} {
 		x := 386 + i*93
@@ -260,7 +289,11 @@ func (v *View) depth() {
 func (v *View) field() {
 	s := v.S
 	t := v.Tick
-	hit := t - v.Hit
+	if s.Mine.Active {
+		v.siteField()
+		return
+	}
+	hit := v.hitAge()
 	shake := 0
 	if hit < 6 && !s.Still {
 		shake = hit%3 - 1
@@ -340,14 +373,23 @@ func (v *View) field() {
 		hint = "아래에 " + name + " 간판이 보여요!"
 		v.Star(286, 260, 6, Gold)
 	}
-	w := Measure(Bold, hint) + 30
-	v.Box(187-w/2, 256, w, 29, 4, Ink)
-	v.Box(189-w/2, 258, w-4, 25, 3, 0x623735)
-	v.Center(187, 265, Cream, Bold, hint)
+	center := 187
+	if s.Work >= game.At(20) && !s.Done() {
+		center = 162
+		if s.Helpers > 0 {
+			hint = fmt.Sprintf("%s  ·  %.2f배", game.Tools[s.Tool], s.Mult())
+		}
+		if s.Pending != 0 && Measure(Bold, hint) > 138 {
+			hint = game.Tools[s.Tool] + " 장착"
+		}
+		v.burstButton()
+	}
+	w := Measure(Bold, hint) + 22
+	v.Box(center-w/2, 256, w, 29, 4, Ink)
+	v.Box(center+2-w/2, 258, w-4, 25, 3, 0x623735)
+	v.Center(center, 265, Cream, Bold, hint)
 	if !s.Done() {
-		v.Box(218, 53, 144, 20, 3, Ink)
-		v.Leek(232, 63, 1)
-		v.Center(297, 59, Cream, Small, "심부름   1,000m 청과점")
+		v.clickButton()
 	}
 	v.stats()
 	v.depth()

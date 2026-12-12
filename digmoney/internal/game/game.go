@@ -56,6 +56,10 @@ type Run struct {
 	UsedAway, Home                          bool
 }
 type State struct {
+	Mine                  Expedition
+	Clicker, PaidClicks   int
+	PausedClick, MusicOff bool
+	BoostMS, Cooldown     int64
 	Run
 	Version                            int
 	Seen, Returned                     uint16
@@ -64,7 +68,7 @@ type State struct {
 	Golden, Silent, Still, NoVibration bool
 }
 
-func New() State               { return State{Version: 1} }
+func New() State               { return State{Version: 2} }
 func Count(mask uint16) int    { return bits.OnesCount16(mask) }
 func (s *State) Mult20() int64 { return int64(20 + Count(s.Returned) + 10*min(s.Rebirths, 3)) }
 func (s *State) Mult() float64 { return float64(s.Mult20()) / 20 }
@@ -161,12 +165,36 @@ func (s *State) excavate(amount int64) {
 		s.BestMS = max(1, s.TimeMS)
 	}
 }
-func (s *State) Dig() { s.excavate(Power[s.Tool] * s.Mult20() * (Unit / 20)) }
-func (s *State) Advance(ms int64) {
-	if ms <= 0 || s.Work == 0 || s.Done() {
+func (s *State) Dig() {
+	if s.Mine.Active {
+		tap, _ := s.Rates()
+		s.collect(tap * float64(s.Burst()))
 		return
 	}
-	speed := Auto[s.Helpers] * s.Mult20() * (Unit / 20000)
+	s.excavate(Power[s.Tool] * s.Mult20() * (Unit / 20) * s.Burst())
+}
+func (s *State) Advance(ms int64) {
+	if ms <= 0 || s.Work == 0 || s.Done() && !s.Mine.Active {
+		return
+	}
+	boosted := min(ms, s.BoostMS)
+	s.BoostMS -= boosted
+	s.Cooldown = max(0, s.Cooldown-ms)
+	if s.Mine.Active {
+		s.Mine.Elapsed += ms
+		s.Mine.Survey.Wait = max(0, s.Mine.Survey.Wait-ms)
+		s.produce(boosted, float64(s.BoostFactor()))
+		s.produce(ms-boosted, 1)
+		return
+	}
+	s.advanceMine(boosted, 3)
+	s.advanceMine(ms-boosted, 1)
+}
+func (s *State) advanceMine(ms, mult int64) {
+	if ms <= 0 || s.Done() {
+		return
+	}
+	speed := s.AutoPower() * s.Mult20() * (Unit / 20000) * mult
 	if speed > 0 {
 		ms = min(ms, (Bottom-s.Work+speed-1)/speed)
 	}
@@ -175,21 +203,30 @@ func (s *State) Advance(ms int64) {
 }
 
 type Away struct {
+	Revenue      float64
+	Orders       int
 	Distance     float64
 	Earned, Tips int64
 	Found        int
 }
 
 func (s *State) Resume(now int64) Away {
-	elapsed := min(MaxAway, now-s.SavedAt)
+	elapsed := now - s.SavedAt
 	s.SavedAt = max(s.SavedAt, now)
-	if elapsed <= 0 || s.Helpers == 0 || s.Done() {
+	if elapsed > 0 && s.Mine.Active {
+		s.Mine.Survey.Wait = max(0, s.Mine.Survey.Wait-elapsed)
+		before, orders := s.Mine.Cash, s.Mine.OrdersDone()
+		s.produce(min(elapsed, int64(s.Mine.AwayHours())*3600000), float64(s.Mine.AwayPct())/100)
+		return Away{Revenue: s.Mine.Cash - before, Orders: s.Mine.OrdersDone() - orders}
+	}
+	elapsed = min(MaxAway, elapsed)
+	if elapsed <= 0 || s.AutoPower() == 0 || s.Done() {
 		return Away{}
 	}
 	depth, cash, tips, n := s.Depth(), s.Money(), s.Tips, Count(s.Pending)
 	s.UsedAway = true
-	s.excavate(min(elapsed*Auto[s.Helpers]*s.Mult20(), At(s.Layer().End)-s.Work))
-	return Away{s.Depth() - depth, s.Money() - cash - (s.Tips - tips), s.Tips - tips, Count(s.Pending) - n}
+	s.excavate(min(elapsed*s.AutoPower()*s.Mult20(), At(s.Layer().End)-s.Work))
+	return Away{Distance: s.Depth() - depth, Earned: s.Money() - cash - (s.Tips - tips), Tips: s.Tips - tips, Found: Count(s.Pending) - n}
 }
 func (s *State) GoHome() bool {
 	if !s.Done() || s.Home || s.Money() < Leek {
@@ -200,13 +237,5 @@ func (s *State) GoHome() bool {
 	if s.Returned == All {
 		s.Golden = true
 	}
-	return true
-}
-func (s *State) Restart() bool {
-	if !s.Home {
-		return false
-	}
-	s.Rebirths++
-	s.Run = Run{}
 	return true
 }

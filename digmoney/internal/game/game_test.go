@@ -75,7 +75,14 @@ func TestAway(t *testing.T) {
 func TestFullRuns(t *testing.T) {
 	s := New()
 	path := filepath.Join(t.TempDir(), "game.json")
-	for run := range 5 {
+	for run := range 4 {
+		s = New()
+		s.Rebirths = run
+		if run > 0 {
+			s.Seen = All
+			s.Returned = All
+			s.Golden = true
+		}
 		elapsed := 0
 		for !s.Done() && elapsed < 4000 {
 			s.Advance(500)
@@ -96,7 +103,7 @@ func TestFullRuns(t *testing.T) {
 			check(t, s.Rewarded == All && s.Tips == 13977600 && s.Given == 0, s)
 		}
 		check(t, s.GoHome() && !s.GoHome() && s.Money() == 3400000+s.Tips && s.Golden, s)
-		check(t, s.Restart() && !s.Restart() && s.Mult() == min(3, 2+.5*float64(run)), s)
+		check(t, s.Depart() && !s.Depart() && s.Mult() == min(3, 1.5+.5*float64(run)), s)
 		if err := s.Save(path, 5000); err != nil {
 			t.Fatal(err)
 		}
