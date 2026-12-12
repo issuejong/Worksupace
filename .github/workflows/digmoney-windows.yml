@@ -1,0 +1,68 @@
+name: Digmoney Windows
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'digmoney/**'
+      - '.github/workflows/digmoney-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: digmoney-windows
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main' && github.repository == 'issuejong/Worksupace'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: digmoney
+    env:
+      CGO_ENABLED: '0'
+      GOOS: windows
+      GOARCH: amd64
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: digmoney
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: digmoney/go.mod
+          cache: false
+      - name: Verify modules
+        run: go mod verify
+      - name: Test gameplay, saves, native window and updater
+        env:
+          DIG_WINDOW_TEST: '1'
+          EBITENGINE_DIRECTX: warp
+        run: go test -count=1 -v ./...
+      - name: Check packages
+        run: go vet ./...
+      - name: Embed icon
+        run: go run ./cmd/icon
+      - name: Build Windows x64
+        run: go build -trimpath -buildvcs=false -ldflags "-s -w -H=windowsgui -X main.build=$env:GITHUB_RUN_NUMBER" -o Digmoney.exe .
+      - name: Publish a numbered game release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "digmoney-v$env:GITHUB_RUN_NUMBER"
+          $sha = (Get-FileHash Digmoney.exe -Algorithm SHA256).Hash.ToLower()
+          $notes = "Windows x64용 Digmoney.exe를 쓰기 가능한 폴더에 저장해 실행하세요. 이후 업데이트는 게임에서 자동으로 내려받고 다음 실행 때 적용합니다. 저장 기록은 PC에 남습니다. 무서명 빌드입니다."
+          $existing = gh release view $tag --repo $env:GITHUB_REPOSITORY --json assets --jq '.assets[].name' 2>$null
+          if ($LASTEXITCODE -eq 0 -and $existing -contains 'Digmoney.exe') {
+            Write-Output "Already published $tag"
+            exit 0
+          }
+          gh release create $tag Digmoney.exe THIRD_PARTY.txt --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "땅 파서 돈 벌기 · 빌드 $env:GITHUB_RUN_NUMBER" --notes "$notes`n`nSHA-256  $sha" --latest=false
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $digest = gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/$tag" --jq '.assets[] | select(.name == "Digmoney.exe") | .digest'
+          if ($digest -ne "sha256:$sha") { throw "Release checksum mismatch" }
