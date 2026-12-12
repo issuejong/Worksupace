@@ -59,12 +59,47 @@ var mole = []string{
 var moleColors = map[byte]int{'#': Ink, 'a': 0xc7815b, 'b': 0x784456, 'w': 0xfffde1, 'd': 0x476782, 'f': 0xffd397, 'r': 0xfc736b, 'p': 0xf0a294}
 
 func (p Canvas) Miner(x, floor, tool int, gold bool, tick, hit int) {
+	p.Dressed(x, floor, tool, gold, tick, hit, 0)
+}
+func (p Canvas) Dressed(x, floor, tool int, gold bool, tick, hit, outfit int) {
 	bob := tick / 26 % 2 * 2
 	if hit < 12 {
 		bob = 4
 	}
 	p.Oval(x, floor-1, 29, 4, 0x593438)
-	p.sprite(x, floor-33+bob, 2, miner, minerColors)
+	colors := minerColors
+	if outfit > 0 {
+		colors = map[byte]int{}
+		for k, v := range minerColors {
+			colors[k] = v
+		}
+		switch outfit {
+		case 1:
+			colors['b'] = 0x343856
+			colors['r'] = 0xffeed6
+			colors['y'] = 0x636280
+			colors['o'] = 0x232433
+		case 2:
+			colors['b'] = 0x803365
+			colors['r'] = 0xbe2940
+		case 3:
+			colors['b'] = 0x93dbe8
+			colors['r'] = 0xe6fffa
+			colors['y'] = 0xeefbff
+			colors['o'] = 0x92a8c8
+			colors['s'] = 0x3afbe0
+		}
+	}
+	p.sprite(x, floor-33+bob, 2, miner, colors)
+	if outfit == 2 {
+		for j := -1; j <= 1; j++ {
+			p.Box(x-6+j*12, floor-74+bob+j*j*4, 12, 16-j*j*4, 3, Ink)
+			p.Rect(x-4+j*12, floor-72+bob+j*j*4, 8, 14-j*j*4, Gold)
+		}
+		p.Box(x-19, floor-62+bob, 38, 9, 2, Ink)
+		p.Rect(x-17, floor-60+bob, 34, 5, Gold)
+		p.Box(x-3, floor-61+bob, 7, 7, 2, 0xfb3964)
+	}
 	if tick%213 > 205 {
 		for _, xx := range []int{x - 2, x + 14} {
 			p.Rect(xx, floor-34+bob, 4, 6, 0xffd69a)

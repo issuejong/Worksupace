@@ -50,7 +50,7 @@ func (s *State) BoostFactor() int64 {
 }
 func (s *State) BoostSeconds() int64 {
 	if s.Mine.Region >= 1 {
-		return 16
+		return 16 + int64(s.L.PetPower(4))
 	}
-	return 12
+	return 12 + int64(s.L.PetPower(4))
 }

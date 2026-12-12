@@ -97,6 +97,7 @@ func (s *State) Depart() bool {
 	if !s.Home || s.Mine.Active {
 		return false
 	}
+	s.L.Past = s.Income()
 	s.Mine = Expedition{Active: true, Cash: float64(s.Money())}
 	return true
 }
@@ -118,7 +119,9 @@ func (e *Expedition) Price(plant bool) float64 {
 	return cost
 }
 func (e *Expedition) Upgrade(plant bool) bool {
-	price := e.Price(plant)
+	return e.buyUpgrade(plant, e.Price(plant))
+}
+func (e *Expedition) buyUpgrade(plant bool, price float64) bool {
 	if !e.Active || price <= 0 || e.Cash < price {
 		return false
 	}
@@ -226,6 +229,7 @@ func (s *State) Boost() bool {
 	if s.Mine.Region >= 6 {
 		s.Cooldown = 45000
 	}
+	s.Cooldown -= int64(s.L.GearPower(4)) * 2000
 	return true
 }
 func (s *State) Burst() int64 {
@@ -248,11 +252,12 @@ func (s *State) Rates() (tap, auto float64) {
 	if e.Region >= 11 {
 		tap *= 1.15
 	}
+	tap *= s.Hand()
 	click := tap * float64(s.Clicks())
 	if e.Region >= 2 {
 		click *= 1.15
 	}
-	return tap, plant + click
+	return tap, (plant + click) * s.Idle() * (1 + s.L.Rent()/100)
 }
 func (s *State) collect(sum float64) {
 	s.Mine.Cash += sum
@@ -307,7 +312,7 @@ func (s *State) RecoveryPrice(i int) float64 {
 }
 func (s *State) chapterValid() bool {
 	e := s.Mine
-	if s.Clicker < 0 || s.Clicker > MaxClick || s.PaidClicks < 0 || s.PaidClicks > min(3, s.Clicker) || s.Cooldown < 0 || s.Cooldown > 60000 || s.BoostMS < 0 || s.BoostMS > s.BoostSeconds()*1000 || s.BoostMS > s.Cooldown {
+	if s.Clicker < 0 || s.Clicker > MaxClick || s.PaidClicks < 0 || s.PaidClicks > min(3, s.Clicker) || s.Cooldown < 0 || s.Cooldown > 60000 || s.BoostMS < 0 || s.BoostMS > 19000 || s.BoostMS > s.Cooldown {
 		return false
 	}
 	if !e.Active {

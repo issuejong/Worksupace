@@ -169,9 +169,9 @@ func (v *View) dialog() {
 			v.btn(334, 75+i*35, 100, 29, []string{"music", "sound", "shake", "vibrate"}[i], name, kind)
 		}
 		v.Center(288, 218, Brown, Small, "클릭 · Space · 패드 A  /  길게 누르면 0.5초마다 채굴")
-		pct, hours := 25, 2
+		pct, hours := int(s.AwayRate()*100+.5), 2
 		if e.Active {
-			pct, hours = e.AwayPct(), e.AwayHours()
+			hours = e.AwayHours()
 		}
 		v.Center(288, 238, Brown, Small, fmt.Sprintf("오프라인 자동 수입   %d%% 속도 · 최대 %d시간", pct, hours))
 		v.Center(288, 261, Teal, Small, v.Build+"  ·  "+v.Update)
@@ -185,7 +185,7 @@ func (v *View) dialog() {
 			v.row(132, "광산 인수", fmt.Sprintf("%d곳  ·  +%d%%", e.Region, e.Region*8))
 			v.row(157, "광산 표본", fmt.Sprintf("%d개  ·  +%d%%", e.Finds(), e.Finds()*3))
 			v.row(182, "기본 배율", fmt.Sprintf("%.2f배", s.BaseMult()))
-			v.row(207, "오프라인 수입", fmt.Sprintf("%d%%  ·  최대 %d시간", e.AwayPct(), e.AwayHours()))
+			v.row(207, "오프라인 수입", fmt.Sprintf("%d%%  ·  최대 %d시간", int(s.AwayRate()*100+.5), e.AwayHours()))
 			v.row(232, "광산 운영 시간", duration(e.Elapsed))
 			v.btn(130, 272, 156, 34, "crew", "동료 훈련", 1)
 			v.btn(292, 272, 153, 34, "home", "심부름 기록", 0)

@@ -50,7 +50,10 @@ func (c *Controller) Resume(now int64) {
 	}
 	report := c.S.Resume(now)
 	c.Save(now)
-	if report.Distance > 0 || report.Revenue > 0 {
+	if c.Mini {
+		return
+	}
+	if report.Distance > 0 || report.Revenue > 0 || report.Earned > 0 {
 		if c.Menu != "offline" {
 			c.beforeAway = c.Menu
 		}
@@ -66,9 +69,21 @@ func (c *Controller) feedback(id int) {
 func (c *Controller) advance(now int64, manual bool) {
 	s := c.S
 	prev := *s
+	if !manual {
+		s.TickLife(now, false)
+		if prev.L.Pending() < s.L.Pending() {
+			c.Notify("새 사건! 모험 메뉴를 열어 보세요.")
+		}
+		if prev.L.Boss != 0 && s.L.Boss == 0 {
+			c.Save(now)
+		}
+		if s.L.Auto != 0 && now/500 != c.lastFrame/500 && s.Automate() > 0 {
+			c.Save(now)
+		}
+	}
 	if s.Mine.Active {
 		if manual {
-			s.Dig()
+			s.Strike(now)
 			if c.Tick-c.Hit > 18 {
 				c.Profit = 0
 			}
@@ -93,7 +108,7 @@ func (c *Controller) advance(now int64, manual bool) {
 		return
 	}
 	if manual {
-		s.Dig()
+		s.Strike(now)
 		value := (s.Mined - prev.Mined) / game.Unit
 		if c.Tick-c.Hit > 18 {
 			c.Amount = 0
@@ -132,7 +147,9 @@ func (c *Controller) advance(now int64, manual bool) {
 	if !prev.Done() && s.Done() {
 		c.Cancel()
 		if c.Menu == "" {
-			c.Menu = "market"
+			if !c.Mini {
+				c.Menu = "market"
+			}
 		}
 		c.feedback(7)
 	}
@@ -176,6 +193,9 @@ func (c *Controller) Act(a string, now int64) {
 		return
 	}
 	s := c.S
+	if c.hubAct(a, now) {
+		return
+	}
 	switch {
 	case a == "retry":
 		c.Save(now)
@@ -197,7 +217,7 @@ func (c *Controller) Act(a string, now int64) {
 		c.Index = i
 		c.Menu = "item"
 	case a == "tool" || a == "hire":
-		if !s.Buy(a == "hire") {
+		if s.BuyMany(a == "hire", game.BatchSize[s.L.Batch]) == 0 {
 			return
 		}
 		if a == "tool" {
@@ -243,7 +263,7 @@ func (c *Controller) Act(a string, now int64) {
 		c.enterSite(now)
 		return
 	case a == "travelNow":
-		if c.Menu != "travel" || !s.Mine.Travel() {
+		if c.Menu != "travel" || !s.Travel() {
 			return
 		}
 		c.enterSite(now)
@@ -252,7 +272,7 @@ func (c *Controller) Act(a string, now int64) {
 		}
 		return
 	case a == "drill" || a == "plant":
-		if !s.Mine.Upgrade(a == "plant") {
+		if s.BuyMany(a == "plant", game.BatchSize[s.L.Batch]) == 0 {
 			return
 		}
 		c.feedback(7)

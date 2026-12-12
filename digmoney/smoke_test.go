@@ -12,19 +12,32 @@ import (
 
 type smoke struct {
 	*app
-	drawn int
+	drawn         int
+	sawMini, back bool
 }
 
-func (s *smoke) Draw(screen *ebiten.Image) { s.app.Draw(screen); s.drawn++ }
+func (s *smoke) Draw(screen *ebiten.Image) {
+	s.app.Draw(screen)
+	if screen.Bounds().Dx() == ui.MiniW {
+		s.sawMini = true
+	} else if s.sawMini {
+		s.back = true
+	}
+	s.drawn++
+}
 func (s *smoke) Update() error {
-	if s.drawn >= 3 {
+	if s.back || s.drawn >= 120 {
 		return ebiten.Termination
 	}
 	s.c.Step(time.Now().UnixMilli())
 	if s.c.S.Work == 0 {
 		s.c.Input("space", true, true, time.Now().UnixMilli())
 	}
+	if s.drawn >= 2 && !s.sawMini && !s.mini || s.sawMini && s.mini {
+		s.c.Act("mini", time.Now().UnixMilli())
+	}
 	s.c.Render()
+	s.syncWindow()
 	return nil
 }
 
@@ -45,10 +58,10 @@ func TestMain(m *testing.M) {
 		if err != nil {
 			log.Fatal(err)
 		}
-		if s.drawn < 3 || s.c.S.Money() != 10 || s.c.SaveError {
+		if !s.back || s.drawn < 3 || s.c.S.Money() != 10 || s.c.SaveError {
 			log.Fatal("frame/save test failed")
 		}
-		log.Print("Native window, first dig, save and redraw passed")
+		log.Print("Native window, first dig, save, mini window and restore passed")
 	}
 	os.Exit(m.Run())
 }
