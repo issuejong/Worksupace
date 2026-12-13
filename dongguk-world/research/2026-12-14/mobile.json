@@ -1,0 +1,13 @@
+{
+  "chrome": "158.0.8127.109",
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Version 27.2.1 (Build 26B131))",
+  "elapsedMs": 3807,
+  "transferBytes": 4926754,
+  "downloadMbps": 20,
+  "latencyMs": 50,
+  "viewport": [
+    390,
+    844
+  ],
+  "dpr": 3
+}

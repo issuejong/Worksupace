@@ -1,0 +1,105 @@
+import {Matrix4,Vector3,RepeatWrapping} from 'three'
+import {host} from './gl-host.js'
+
+const types={path:1,granite:2,grass:3,asphalt:4,glass:5,lit:5,bark:7,tile:9,metal:10,brass:10,limestone:11,brick:12}
+const identity=new Matrix4(),center=new Vector3(),direction=new Vector3()
+
+export async function renderer(gl,mobile){
+  const images=[],textures=new Map(),actors=[]
+  const link=host(gl,images)
+  const response=await fetch('/assets/walk.wasm')
+  if(!response.ok)throw Error('WebAssembly HTTP '+response.status)
+  const {instance}=await WebAssembly.instantiate(await response.arrayBuffer(),link.imports)
+  const gpu=instance.exports
+  link.connect(gpu.memory)
+  gpu._initialize?.()
+  const base=gpu.staging()
+  const staging=new Float32Array(gpu.memory.buffer,base,gpu.capacity()/4)
+  const u32=new Uint32Array(gpu.memory.buffer,base,gpu.capacity()/4)
+  const white=document.createElement('canvas')
+  white.width=white.height=2
+  const pen=white.getContext('2d');pen.fillStyle='white';pen.fillRect(0,0,2,2)
+  images.push(white)
+  gpu.start(+mobile,gl.getParameter(gl.MAX_TEXTURE_SIZE),gpu.texture(0,0,0,0,0))
+  function upload(t){
+    if(!t)return 0
+    if(!textures.has(t)){
+      const index=images.push(t.image)-1
+      textures.set(t,gpu.texture(index,+t.flipY,+(t.wrapS===RepeatWrapping),t.name==='sky'?2:+(t.name==='grass'),+!!t.userData.linear))
+    }
+    return textures.get(t)
+  }
+  // Convert indexed and non-indexed source geometry to one upload format.
+  function add(o){
+    const g=o.geometry,mat=o.material,dynamic=o.userData.actor===true
+    const pos=g.attributes.position,normal=g.attributes.normal
+    const uv=g.attributes.uv,tint=g.attributes.color
+    const vertices=pos.count,index=g.index,num=index?index.count:vertices
+    const copies=o.isInstancedMesh?o.count:1
+    if(vertices*11+num+19*copies>staging.length)throw Error('Mesh exceeds staging memory '+o.name)
+    let at=0
+    for(let i=0;i<vertices;i++){
+      staging[at++]=pos.getX(i);staging[at++]=pos.getY(i);staging[at++]=pos.getZ(i)
+      staging[at++]=normal?normal.getX(i):0;staging[at++]=normal?normal.getY(i):1;staging[at++]=normal?normal.getZ(i):0
+      staging[at++]=uv?uv.getX(i):0;staging[at++]=uv?uv.getY(i):0
+      staging[at++]=tint?tint.getX(i):1;staging[at++]=tint?tint.getY(i):1;staging[at++]=tint?tint.getZ(i):1
+    }
+    if(index){u32.set(index.array,at);at+=num}
+    else for(let j=0;j<num;j++)u32[at++]=j
+    const colors=o.instanceColor,matrices=o.instanceMatrix
+    for(let i=0;i<copies;i++){
+      if(matrices)staging.set(matrices.array.subarray(16*i,16*i+16),at)
+      else staging.set(identity.elements,at)
+      at+=16
+      staging[at++]=colors?colors.getX(i):1;staging[at++]=colors?colors.getY(i):1;staging[at++]=colors?colors.getZ(i):1
+    }
+    const s=o.isInstancedMesh?o:g
+    if(!s.boundingSphere)s.computeBoundingSphere()
+    center.copy(s.boundingSphere.center).applyMatrix4(o.matrixWorld)
+    const radius=s.boundingSphere.radius*o.matrixWorld.getMaxScaleOnAxis()
+    const kind=mat.userData.kind??(mat.alphaTest>0?6:mat.isMeshBasicMaterial?8:types[o.name]??types[mat.map?.name]??0)
+    const texture=upload(mat.map),normalTex=upload(mat.userData.detail),arm=upload(mat.userData.arm)
+    const c=mat.color
+    const id=gpu.mesh(vertices,num,copies,kind,texture,normalTex,arm,+dynamic,+(o.castShadow||dynamic),c.r,c.g,c.b,center.x,center.y,center.z,radius)
+    if(id<0)throw Error('Upload failed for '+o.name)
+    if(dynamic)actors.push([o,id])
+    else{staging.set(o.matrixWorld.elements);gpu.pose(id,1)}
+  }
+  let pixelRatio=1,loop,token
+  function tick(ms){if(loop)loop(ms);if(loop)token=requestAnimationFrame(tick)}
+  return {
+    load(scene){
+      scene.updateMatrixWorld(true)
+      upload(scene.environment)
+      scene.traverse(o=>{if(o.isMesh)add(o)})
+      // The GPU now owns all static buffers. Keep only the animated joint tree.
+      scene.environment=null
+      scene.clear()
+      images.length=0
+      textures.clear()
+      const error=gl.getError()
+      if(error)throw Error('Upload GL '+error)
+    },
+    setPixelRatio(value){pixelRatio=value},
+    setSize(w,h){
+      gl.canvas.width=Math.floor(w*pixelRatio);gl.canvas.height=Math.floor(h*pixelRatio)
+      gpu.resize(gl.drawingBufferWidth,gl.drawingBufferHeight,pixelRatio<.9?0:1)
+    },
+    setAnimationLoop(cb){
+      cancelAnimationFrame(token);loop=cb
+      if(cb)token=requestAnimationFrame(tick)
+    },
+    render(scene,camera,p,showActor){
+      for(const [o,id] of actors){
+        if(showActor){o.updateWorldMatrix(true,false);staging.set(o.matrixWorld.elements)}
+        gpu.pose(id,+showActor)
+      }
+      const e=camera.position
+      camera.getWorldDirection(direction)
+      const {x,y,z}=direction
+      const m=camera.projectionMatrix.elements
+      gpu.frame(e.x,e.y,e.z,x,y,z,m[5],camera.aspect,m[9],p.x,p.y,p.z)
+    },
+    stats(){return {draws:gpu.draws(),triangles:gpu.triangles(),error:gl.getError()}}
+  }
+}

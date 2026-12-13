@@ -1,0 +1,58 @@
+# 동국대 서울캠퍼스 산책
+
+[팔정도에서 시작](https://dongguk-world.vercel.app/) · [중앙도서관](https://dongguk-world.vercel.app/#library) · [신공학관](https://dongguk-world.vercel.app/#engineering) · [상록원](https://dongguk-world.vercel.app/#sangnokwon) · [검증 기록](research/evidence.md)
+
+스마트폰 브라우저에서 서울캠퍼스의 야외 구간을 3인칭 또는 1인칭으로 걷는 비공식 3D 웹이다. 설치나 회원가입 없이 WebGL 2와 WebAssembly가 지원되는 브라우저에서 실행할 수 있다. 학교 현황을 일부 반영한 모형이며 실제 이동과 접근성 판단에는 [학교 안내도](https://www.dongguk.edu/campus/map/seoul)를 확인한다. 건물 내부는 탐색 범위에 포함되지 않는다.
+
+![팔정도에서 명진관을 바라보는 운영 화면](research/2026-12-14/view-1.jpg)
+
+## 처음 걸어보기
+
+왼쪽 위 지도를 열고 ‘바로 이동’ 또는 ‘걸어서 가기’를 고른 뒤 지도나 목록의 장소를 누른다. 걸을 때 파란 화살표를 누르면 다음 갈림길을 바라본다. 안내 중에도 원하는 쪽으로 갈 수 있다. 새로운 위치를 기준으로 경로를 조정한다.
+
+| 동작 | 스마트폰 | 데스크톱 |
+| --- | --- | --- |
+| 걷기와 빠르게 걷기 | 스틱을 위로 밀면 전진, 오른쪽 사람 버튼으로 속도 전환 | WASD 또는 방향키, Shift |
+| 시선과 카메라 거리 | 화면을 미는 쪽으로 시선 회전, 두 손가락을 벌리면 확대하고 모으면 축소 | 드래그, 휠 |
+| 1인칭과 3인칭 전환 | 위쪽 카메라 버튼 | V |
+| 정면, 팔정도 복귀 | 오른쪽 아래 조준점, 위쪽 둥근 화살표 | C, R |
+| 장소 선택, 안내 보기 | 왼쪽 위 지도, 오른쪽 위 정보 버튼 | M, H |
+
+중앙도서관에서 신공학관을 보고 상록원으로 가려면 먼저 도서관 정문 쪽으로 돌아온다. 명진관과 도서관 사이의 길을 따라 과학관을 지나면 상록원이 보인다. 신공학관 앞에서 도서관 뒤편으로 바로 내려가는 왼쪽 샛길은 없다. 상록원에서 과학관 사이의 계단을 올라가거나 주차 구역 끝의 나무 계단으로 걸어갈 수 있다. 높이와 계단 단수, 동선은 모델에서 정한 값이다.
+
+[잘못된 연결을 제거한 근거](research/evidence.md#신공학관-앞-왼쪽-갈림길-정정), [2026년 9월 거리뷰와 대조한 부분](research/evidence.md#2026년-9월-거리뷰-대조)과 [스마트폰 화면과 경로 시험](research/2026-12-14/README.md)을 확인할 수 있다.
+
+| 광장 | 확장 구간 |
+| --- | --- |
+| [팔정도](https://dongguk-world.vercel.app/#plaza) | [중앙도서관](https://dongguk-world.vercel.app/#library) |
+| [명진관](https://dongguk-world.vercel.app/#myeongjin) | [신공학관](https://dongguk-world.vercel.app/#engineering) |
+| [본관](https://dongguk-world.vercel.app/#main) | [상록원](https://dongguk-world.vercel.app/#sangnokwon) |
+| [코끼리상](https://dongguk-world.vercel.app/#elephants) | [과학관](https://dongguk-world.vercel.app/#science) |
+| [건학 120주년 축시비](https://dongguk-world.vercel.app/#monument) | [도서관 계단](https://dongguk-world.vercel.app/#steps) |
+
+## 실행과 검증
+
+Node.js 22.23.2로 확인했다. 배포용 모델과 렌더러 바이너리가 포함돼 있다.
+
+```sh
+npm ci
+npm test
+npm run dev
+```
+
+- `npm run build`로 정적 파일을 만든 뒤 `npm run preview`로 번들을 확인한다. `node tests/production.mjs`는 로컬 dist와 공개 사이트의 HTML, 모델, 렌더러, 경로와 출처 파일을 비교한다.
+- 개발 서버의 [18개 보행자 시야](http://localhost:5173/tests/route-views.html)에서 경사, 가림과 바닥을 비교한다. [10분 반복 측정](http://localhost:5173/tests/benchmark.html?seconds=600&mobile=1)은 탭을 전면에 둔 채 실행한다. 측정값은 해당 탭의 출력과 콘솔에서만 확인할 수 있다.
+- Chrome이 있는 환경에서 `npm install --prefix tests` 후 `node tests/mobile.cjs https://dongguk-world.vercel.app/ /tmp/dgu-mobile`로 캐시를 비운 첫 조작 시간, 터치, 확대, 가로 회전과 경로 안내를 점검한다. [시험 결과와 비교 화면](research/2026-12-14/README.md)에 기기 조건을 기록했다.
+
+## 모델과 렌더러 수정
+
+1. 작업 전 프로젝트 기획과 [현황 조사](research/evidence.md)에서 날짜, 자료별 재사용 범위와 실측 여부를 확인한다. 범위가 달라지면 근거와 결정 이유를 함께 갱신한다.
+2. C++17 컴파일러를 준비하고 `npm run model`을 실행한다. [팔정도와 건축물](modeling/campus.cpp), [남서쪽 보행면과 건물](modeling/south.hpp), [세부 입면과 가로 시설물](modeling/frontages.hpp)이 모델, 경로 입력, 압축 파일을 만든다. 이동·충돌 코드만 바꿔도 `npm run paths`를 실행해 경로와 검증용 해시를 갱신한다.
+3. [WASI SDK](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-35) 35.0 기준으로 `WASI_SDK_PATH=/path/to/wasi-sdk npm run renderer`를 실행하면 [C++ 렌더러](renderer/renderer.cpp)가 `public/assets/walk.wasm`으로 빌드된다. [구현과 성능 제한](renderer/README.md)을 참고한다.
+4. 재질을 다시 압축할 때는 `python3 modeling/materials.py`로 원본을 받고 Poly Haven 체크섬을 대조한다. 이후 `npm install --prefix modeling`과 `npm run materials`를 실행한다. 원본 재질 폴더와 압축 전 GLB는 Git에서 제외한다. [출처와 변경 사항](CREDITS.md)을 확인한다.
+
+## 운영
+
+[Vercel 운영 사이트](https://dongguk-world.vercel.app/)는 이 폴더에서 Vite로 빌드한다. 정적 배포에는 서버 함수가 없다. `vercel.json`의 리전과 프로젝트 기본 함수 리전은 서울 `icn1`이다. CDN과 접속 기기의 위치는 별개다. 배포 후 실제 deployment의 regions와 lambdas, 프로젝트의 functionDefaultRegions를 확인한다.
+
+운영 배포 시 Vercel이 상위 Worksupace 저장소를 자동으로 연결했다. 저장소 루트 전체를 사용하는 자동 배포 설정이 이 폴더에서 수동으로 올린 배포와 다를 수 있다. 이 프로젝트의 정적 파일과 빌드 명령은 `dongguk-world` 폴더를 기준으로 한다.

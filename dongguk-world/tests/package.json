@@ -1,0 +1,6 @@
+{
+  "name":"dongguk-walk-browser-checks",
+  "type":"module",
+  "private":true,
+  "devDependencies":{"playwright":"1.62.1"}
+}
