@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {startAnalytics} from './analytics.js'
 import {renderer as createRenderer} from './renderer.js'
 import {world} from './world.js'
 import {student} from './student.js'
@@ -316,3 +317,4 @@ async function start(){
   setTimeout(used,8500)
 }
 start().catch(e=>{console.error(e);fail('캠퍼스를 불러오지 못했어요. 연결 상태를 확인하고 다시 시도해 주세요.')})
+if(import.meta.env.PROD)startAnalytics(location.origin)
