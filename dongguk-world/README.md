@@ -55,4 +55,4 @@ npm run dev
 
 [Vercel 운영 사이트](https://dongguk-world.vercel.app/)는 이 폴더에서 Vite로 빌드한다. 정적 배포에는 서버 함수가 없다. `vercel.json`의 리전과 프로젝트 기본 함수 리전은 서울 `icn1`이다. CDN과 접속 기기의 위치는 별개다. 배포 후 실제 deployment의 regions와 lambdas, 프로젝트의 functionDefaultRegions를 확인한다.
 
-운영 배포 시 Vercel이 상위 Worksupace 저장소를 자동으로 연결했다. 저장소 루트 전체를 사용하는 자동 배포 설정이 이 폴더에서 수동으로 올린 배포와 다를 수 있다. 이 프로젝트의 정적 파일과 빌드 명령은 `dongguk-world` 폴더를 기준으로 한다.
+Vercel은 `issuejong/Worksupace` 저장소에서 `dongguk-world`를 Root Directory로 사용한다. 이 폴더의 `package.json`으로 `npm run build`를 실행하고 `dist`를 배포한다. 2026년 12월 14일에 루트 설정을 바로잡고 GitHub 커밋 `a0f1aaf`로 미리보기 빌드를 확인했다. 운영 주소는 위의 공개 링크를 사용한다.
