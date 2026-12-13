@@ -12,6 +12,9 @@ async function check(){
   const browser=await chromium.launch({channel:'chrome',headless:true})
   try{
     const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:3})
+    // Keep synthetic walks out of production visitor and referral counts.
+    await page.route('**/_vercel/insights/**',route=>route.request().method()==='POST'
+      ?route.fulfill({status:204}):route.continue())
     const cdp=await page.context().newCDPSession(page)
     const browserCDP=await browser.newBrowserCDPSession()
     const gpu=(await browserCDP.send('SystemInfo.getInfo')).gpu.auxAttributes.glRenderer

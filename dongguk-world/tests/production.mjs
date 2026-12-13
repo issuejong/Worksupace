@@ -1,5 +1,5 @@
 // Public, unauthenticated smoke test. Check the shader binary, GLB, navigation
-// graph, browser bundle and both disclosure files against the local build.
+// graph, browser bundle and disclosure files against the local build.
 import {readFile} from 'node:fs/promises'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
@@ -9,7 +9,7 @@ const html=await readFile('dist/index.html','utf8')
 const bundles=[...html.matchAll(/(?:src|href)="\/(assets\/[^"]+\.(?:js|css))"/g)].map(m=>m[1])
 assert.ok(bundles.some(f=>f.endsWith('.js'))&&bundles.some(f=>f.endsWith('.css')))
 const files=[...bundles,'index.html','assets/walk.wasm','assets/campus.bin','assets/paths.bin','assets/sky.webp',
-  'assets/outlines.tsv','assets/paths.tsv','three-license.txt','fflate-license.txt']
+  'assets/outlines.tsv','assets/paths.tsv','three-license.txt','fflate-license.txt','vercel-analytics-license.txt']
 for(const file of files){
   const dest=file==='index.html'?'':file
   const res=await fetch(new URL(dest,base),{signal:AbortSignal.timeout(25000)})

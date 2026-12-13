@@ -56,3 +56,9 @@ npm run dev
 [Vercel 운영 사이트](https://dongguk-world.vercel.app/)는 이 폴더에서 Vite로 빌드한다. 정적 배포에는 서버 함수가 없다. `vercel.json`의 리전과 프로젝트 기본 함수 리전은 서울 `icn1`이다. CDN과 접속 기기의 위치는 별개다. 배포 후 실제 deployment의 regions와 lambdas, 프로젝트의 functionDefaultRegions를 확인한다.
 
 Vercel은 `issuejong/Worksupace` 저장소에서 `dongguk-world`를 Root Directory로 사용한다. 이 폴더의 `package.json`으로 `npm run build`를 실행하고 `dist`를 배포한다. 2026년 12월 14일에 루트 설정을 바로잡고 GitHub 커밋 `a0f1aaf`로 미리보기 빌드를 확인했다. 운영 주소는 위의 공개 링크를 사용한다.
+
+### 방문자 수와 유입 경로
+
+Vercel에서 이 프로젝트의 **Analytics**를 열고 환경을 **Production**으로 선택한다. **Visitors**에서 방문자 수를, **Referrers**에서 방문 직전에 이용한 사이트를 확인한다. 직접 접속하거나 앱이 출처를 전달하지 않으면 유입 사이트를 확인할 수 없다. 통계는 사이트 방문자에게 표시하지 않는다.
+
+[방문 집계 코드](src/analytics.js)는 운영 주소에서 문서를 처음 열 때만 페이지뷰를 보낸다. 새로고침은 새 페이지뷰가 될 수 있다. 쿼리와 장소 해시를 분석용 URL에서 제거하고 이동, 시선 회전, 길찾기에는 별도 이벤트를 보내지 않는다. Vercel의 [기본 집계 항목](https://vercel.com/docs/analytics/privacy-policy)에는 기기, 브라우저와 지역 등이 포함된다. [대시보드 사용법](https://vercel.com/docs/analytics/using-web-analytics)을 참고한다.

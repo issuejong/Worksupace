@@ -25,3 +25,4 @@
 - 21st.dev 공개 페이지의 [Bottom Sheet](https://21st.dev/@f0rextasy/components/bottom-sheet), [Button Group](https://21st.dev/@clevision/components/button-group/button-group-zoom)에서 하단 패널 손잡이와 시점 조작 버튼 묶음을 참고했다. 전용 MCP와 로그인 검색 결과는 사용하지 않았다.
 - [Component Gallery](https://component.gallery/components/modal/)의 모달 동작을 참고해 기본 dialog로 초점 이동과 Escape 닫기를 처리했다. [Kinetics](https://kinetics.colorion.co/)를 참고해 하단 패널에 짧은 상하 이동과 투명도 전환을 넣었다. 움직임 줄이기 설정을 지원한다.
 - [Three.js](public/three-license.txt)와 [fflate](public/fflate-license.txt)는 MIT 라이선스로 사용한다. 렌더러의 C++ 코드와 GLSL, 캐릭터와 수목 생성 코드는 프로젝트에서 작성했다.
+- [Vercel Web Analytics](https://vercel.com/docs/analytics/quickstart)의 [공식 클라이언트 패키지](public/vercel-analytics-license.txt)를 사용해 운영 사이트 방문과 유입 경로를 집계한다.
