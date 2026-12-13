@@ -1,0 +1,9 @@
+research
+modeling
+tests
+*.md
+.21st
+.git
+renderer
+dist
+node_modules

@@ -1,0 +1,5 @@
+{
+  "name": "dongguk-local-tools",
+  "private": true,
+  "devDependencies": {"sharp": "0.35.6"}
+}

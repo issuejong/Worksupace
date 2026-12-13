@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#edf2f7">
+  <meta name="description" content="팔정도와 명진관부터 중앙도서관, 신공학관, 상록원까지. 동국대학교 서울캠퍼스를 직접 걸어보는 비공식 3D 산책.">
+  <title>동국대 산책 · 서울캠퍼스</title>
+  <link rel="icon" href="/walk.svg" type="image/svg+xml">
+  <link rel="preload" href="/assets/walk.wasm" as="fetch" type="application/wasm" crossorigin>
+  <link rel="preload" href="/assets/campus.bin" as="fetch" crossorigin>
+  <link rel="stylesheet" href="/src/style.css">
+  <link rel="preload" href="/assets/walk.wasm" as="fetch" crossorigin>
+  <link rel="preload" href="/assets/campus.bin" as="fetch" crossorigin>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="m2 5 6-2 8 3 6-2v15l-6 2-8-3-6 2zM8 3v15m8-12v15"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M5 6.5h2l2-3h6l2 3h2q3 0 3 3v7.8q0 3-3 3H5q-3 0-3-3V9.5q0-3 3-3Z"/><circle cx="12" cy="13" r="4"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M4 10a8.3 8.3 0 1 1 .8 7M4 4v6h6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.25"/><path d="M12 16.5v-5h-1m0 5h2m-1-9v.2" stroke-width="2.2"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" stroke-width="2.4"/></symbol>
+    <symbol id="i-run" viewBox="0 0 24 24"><circle cx="16" cy="4" r="1.7"/><path d="m5.5 10 3-3 4 .5 3.5 4 4.5-1M13 8l-3 6 4.5 2.5-1 5M9 16l-2 3-5-2"/></symbol>
+    <symbol id="i-center" viewBox="0 0 24 24"><path d="M4 9V5h4m8 0h4v4m0 6v4h-4m-8 0H4v-4"/><circle cx="12" cy="12" r="3.5"/></symbol>
+  </svg>
+  <main id="tour" aria-label="동국대학교 서울캠퍼스 3D 산책">
+    <canvas id="view" aria-label="걷기 화면. 움직여서 둘러보세요."></canvas>
+    <div id="hud" hidden>
+      <header>
+        <button class="glass location" id="openMap" aria-haspopup="dialog" aria-label="현재 위치와 장소 목록">
+          <svg class="blue"><use href="#i-map"/></svg>
+          <span><small>동국대 서울캠퍼스</small><strong id="location">팔정도</strong></span>
+          <svg class="chevron"><use href="#i-chevron"/></svg>
+        </button>
+        <div class="glass tools">
+          <button id="camera" title="시점 전환 (V)" aria-label="1인칭 전환" aria-pressed="false"><svg><use href="#i-camera"/></svg></button>
+          <button id="reset" title="팔정도에서 다시 시작 (R)" aria-label="팔정도에서 다시 시작"><svg><use href="#i-back"/></svg></button>
+          <button id="help" title="산책 안내" aria-label="산책 안내" aria-haspopup="dialog"><svg><use href="#i-info"/></svg></button>
+        </div>
+      </header>
+      <button class="glass" id="mini" aria-label="장소 지도 열기"><canvas width="320" height="320" id="miniMap"></canvas></button>
+      <div id="stick" aria-label="이동 조이스틱">
+        <svg><use href="#i-chevron"/></svg><svg><use href="#i-chevron"/></svg><svg><use href="#i-chevron"/></svg><svg><use href="#i-chevron"/></svg>
+        <i></i>
+      </div>
+      <aside>
+        <button class="glass" id="center" aria-label="정면 보기" title="정면 보기 (C)"><svg><use href="#i-center"/></svg></button>
+        <button class="glass" id="run" aria-label="빠르게 걷기" aria-pressed="false" title="빠르게 걷기"><svg><use href="#i-run"/></svg></button>
+      </aside>
+      <div class="glass" id="route" hidden>
+        <button id="headingTo" aria-label="안내 방향 바라보기" title="안내 방향 바라보기"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M14 2 25 25 14 20 3 25Z"/></svg></button>
+        <span></span><small></small>
+        <button id="endRoute" aria-label="길 안내 종료" title="길 안내 종료"><svg><use href="#i-close"/></svg></button>
+      </div>
+      <div id="tip"><span class="desktop"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동　·　드래그로 둘러보기</span><span class="touch">스틱을 위로 밀어 전진 · 화면 밀어 둘러보기</span></div>
+      <div id="notice" role="status" hidden></div>
+      <a class="copyright" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 기여자</a>
+    </div>
+  </main>
+  <dialog id="sheet" aria-labelledby="heading">
+    <div id="handle"><i></i></div>
+    <header><h1 id="heading">장소 이동</h1><button id="close" aria-label="닫기"><svg><use href="#i-close"/></svg></button></header>
+    <section id="locations">
+      <canvas id="atlas" width="960" height="736" aria-label="산책 구간 약도와 현재 바라보는 방향"></canvas>
+      <div id="mode" role="group" aria-label="이동 방식">
+        <button id="jump" aria-pressed="true">바로 이동</button>
+        <button id="directions" aria-pressed="false">걸어서 가기</button>
+      </div>
+      <nav id="stops" aria-label="이동할 장소"></nav>
+    </section>
+    <section id="guide" hidden>
+      <p>팔정도에서 명진관과 본관, 중앙도서관, 신공학관을 지나 상록원까지 둘러보세요. 왼쪽 위 지도를 열고 ‘바로 이동’이나 ‘걸어서 가기’를 선택한 뒤 지도나 목록에서 장소를 누르세요. 걷는 중에 파란 화살표를 누르면 다음 갈림길을 바라봅니다.</p>
+      <dl class="desktop"><dt>걷기</dt><dd>W A S D 또는 방향키</dd><dt>빠르게 걷기</dt><dd>Shift를 누른 채 이동</dd><dt>둘러보기</dt><dd>드래그 · 휠로 거리 조절</dd><dt>시점 전환</dt><dd>V · 정면 보기 C</dd><dt>장소 지도</dt><dd>M · 출발점으로 이동 R</dd></dl>
+      <dl class="touch"><dt>걷기</dt><dd>스틱을 움직이는 방향으로 걷습니다.</dd><dt>둘러보기</dt><dd>오른쪽으로 밀면 오른쪽을 보고, 위로 밀면 위를 봅니다.</dd><dt>카메라 거리</dt><dd>3인칭에서 두 손가락을 벌리면 가까워지고 모으면 멀어집니다.</dd><dt>빠르게 걷기</dt><dd>오른쪽 아래 사람 버튼</dd><dt>시점 전환</dt><dd>위쪽 카메라 버튼</dd><dt>출발점으로 이동</dt><dd>위쪽 둥근 화살표</dd></dl>
+      <h2>이 산책에 관해</h2>
+      <p>비공식 3D 모형입니다. 길 안내와 거리는 이 모형 안에서만 유효합니다. 학교 안내와 공개 지도를 참고했고, 조형물·조경·건물 세부와 높이는 실제와 다를 수 있습니다. 주변 건물과 원경은 간략히 표현했습니다.</p>
+      <p class="sources">지도 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap 기여자</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a> · <a href="/assets/outlines.tsv" download>광장 좌표</a> · <a href="/assets/paths.tsv" download>주변 좌표</a><br>재질과 하늘 <a href="https://polyhaven.com/license" target="_blank" rel="noopener">Poly Haven · CC0</a>　<a href="https://www.dongguk.edu/campus/map/seoul" target="_blank" rel="noopener">학교 캠퍼스맵 ↗</a><br>오픈소스 <a href="/three-license.txt" target="_blank" rel="noopener">Three.js</a> · <a href="/fflate-license.txt" target="_blank" rel="noopener">fflate</a></p>
+    </section>
+  </dialog>
+  <div id="loading" role="status">
+    <img width="56" height="56" src="/walk.svg" alt="">
+    <strong>동국대 산책</strong>
+    <p>팔정도를 불러오고 있어요</p>
+    <progress max="7"></progress><button hidden>다시 시도</button>
+  </div>
+  <noscript>이 산책에는 JavaScript와 WebGL 2가 필요합니다.</noscript>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

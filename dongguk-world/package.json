@@ -1,0 +1,6 @@
+{
+  "name":"dongguk-world","version":"0.1.0","type":"module","private":true,
+  "scripts":{"renderer":"sh renderer/build.sh","dev":"vite","build":"vite build","preview":"vite preview","paths":"node modeling/navigation.mjs","model":"c++ -std=c++17 -O2 -Wall -Wextra modeling/campus.cpp -o node_modules/.bin/campus-model && node_modules/.bin/campus-model && node modeling/pack.mjs && npm run paths","materials":"node modeling/compress.cjs && node modeling/sky.mjs","test":"node --test tests/*.test.js"},
+  "dependencies":{"three":"0.180.0"},
+  "devDependencies":{"vite":"^7.3.1"}
+}

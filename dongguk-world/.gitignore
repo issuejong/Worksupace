@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.vercel/
+.21st/
+.env*
+.DS_Store
+modeling/campus.glb
+modeling/materials/
