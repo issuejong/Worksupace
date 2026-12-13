@@ -258,13 +258,9 @@ func (c *Controller) hubAct(a string, now int64) bool {
 		c.feedback(6)
 		return true
 	}
-	if arg == "bossHit" {
-		if l.Boss != 0 && c.S.HitBoss() {
-			c.Impact = c.Tick + 8
-			c.feedback(4)
-			if l.Boss == 0 {
-				c.Save(now)
-			}
+	if strings.HasPrefix(arg, "bossKey") {
+		if n, err := strconv.Atoi(strings.TrimPrefix(arg, "bossKey")); err == nil {
+			c.PlayBoss(n, now)
 		}
 		return true
 	}

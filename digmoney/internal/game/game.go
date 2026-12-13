@@ -72,7 +72,9 @@ type State struct {
 	Golden, Silent, Still, NoVibration bool
 }
 
-func New() State               { return State{Version: 3} }
+const SaveVersion = 4
+
+func New() State               { return State{Version: SaveVersion} }
 func Count(mask uint16) int    { return bits.OnesCount16(mask) }
 func (s *State) Mult20() int64 { return int64(20 + Count(s.Returned) + 10*min(s.Rebirths, 3)) }
 func (s *State) Mult() float64 { return float64(s.Mult20()) / 20 }

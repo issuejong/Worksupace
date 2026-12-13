@@ -60,48 +60,7 @@ func (v *View) adventurePanel() string {
 		}
 		return game.EncounterTips[i] + "  ·  다음 사건 " + num(int((90999-l.EventMS)/1000)) + "초"
 	case boss:
-		if l.Boss > 0 {
-			i = l.Boss - 1
-			v.Center(288, 96, Ink, Bold, game.BossNames[i]+"    "+num(int(l.Seconds(l.Deadline)))+"초")
-		} else {
-			v.arrow(25, 86, 525, num(i+1)+". "+game.Sites[i].Name+"   ·   "+game.BossNames[i])
-		}
-		v.Box(22, 123, 532, 127, 6, 0x382d49)
-		for j := range 23 {
-			v.Star(36+j*22, 136+(j*37)%98, 1+(j+v.Tick/45)%3, 0x826698)
-		}
-		x := 288
-		if v.Impact > v.Tick && l.Boss > 0 {
-			if !s.Still {
-				x += 4 - 8*(v.Tick%2)
-			}
-			v.Star(348, 191, 8, Gold)
-			v.Star(228, 178, 5, Cream)
-		}
-		v.BossArt(x, 186, i, v.Tick)
-		if l.Boss != 0 && i%3 == 0 && l.Seconds(l.Deadline)%4 == 0 {
-			v.Center(114, 188, Gold, Bold, "지금 누르면 3배!")
-		}
-		v.Print(39, 142, Gold, Bold, 1, []string{"4초마다 강타", "후반 타격 2배", "자동 피해 +30%"}[i%3])
-		v.Right(537, 142, Cream, Normal, "제한 시간 20초")
-		if l.Boss != 0 {
-			v.zone(22, 123, 532, 127, "do:bossHit")
-			v.meter(49, 230, 477, int(l.BossHP), 100)
-			v.button(23, 268, 530, "bossHit", "여기를 연타하거나 스페이스바를 누르세요!", true)
-			return fmt.Sprintf("자동 피해 초당 %.1f 이상   ·   제한 시간 안에 게이지를 모두 없애세요.", s.BossDPS())
-		}
-		label := "도전 시작"
-		if !s.BossOpen(i) {
-			label = "해당 광산 매출 60%에서 개방"
-		}
-		if l.Result == -(i + 1) {
-			label = "시간 초과  ·  무료 재도전"
-		}
-		if l.Cleared(i) {
-			label = "돌파 완료   ·   보상 수령함"
-		}
-		v.button(23, 266, 530, "startBoss", label, s.BossOpen(i) && !l.Cleared(i))
-		return "돌파 보상   ·   희귀 장비 1개, 알 1개, 부품 10개, 한 삽 +0.5%   ·   지역 이동 후에도 도전 가능"
+		return v.bossPanel()
 	case caves:
 		for j, name := range game.Caves {
 			v.pick(20+180*j, 87, 175, 30, j, name)
@@ -134,9 +93,16 @@ func (c *Controller) adventureAct(a string) (string, bool) {
 	switch a {
 	case "event":
 		return s.ResolveEvent(c.Pick)
-	case "startBoss":
-		if s.StartBoss(c.Pick) {
-			return "도전 시작!", true
+	case "startBoss", "practice":
+		if c.Tab == boss && ((a == "startBoss" && s.StartBoss(c.Pick)) || (a == "practice" && s.StartPractice(c.Pick))) {
+			c.NoticeEnd = 0
+			c.Impact = 0
+			return "", true
+		}
+	case "endBoss":
+		if c.BossPlaying() {
+			s.L.CancelRound()
+			return "도전을 종료했어요. 언제든 다시 시작할 수 있어요.", true
 		}
 	default:
 		for j := range 5 {

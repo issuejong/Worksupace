@@ -150,8 +150,12 @@ func TestHubJourney(t *testing.T) {
 	click(id("tab", events))
 	click(id("tab", boss))
 	click("do:startBoss")
-	for c.BossPlaying() {
-		click("do:bossHit")
+	for n := 0; n < 6 && c.BossPlaying(); n++ {
+		now = l.Deadline - game.BossDuration + 450 + int64(n)*900
+		c.Step(now)
+		if c.BossPlaying() {
+			click("do:bossKey0")
+		}
 	}
 	if !l.Cleared(0) {
 		t.Fatal("boss")

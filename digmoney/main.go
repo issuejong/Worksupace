@@ -112,6 +112,10 @@ func (a *app) Update() error {
 		return nil
 	}
 	a.pads = ebiten.AppendGamepadIDs(a.pads[:0])
+	bossKey := -1
+	if c.BossPlaying() {
+		bossKey = bossInput(c)
+	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
 		if c.Mini {
 			c.Act("mini", now)
@@ -120,8 +124,12 @@ func (a *app) Update() error {
 		} else {
 			c.Act("close", now)
 		}
-	} else if c.BossPlaying() && inpututil.IsKeyJustPressed(ebiten.KeySpace) {
-		c.Act("do:bossHit", now)
+	} else if c.BrowsingBoss() && inpututil.IsKeyJustPressed(ebiten.KeyArrowLeft) {
+		c.Act("do:prev", now)
+	} else if c.BrowsingBoss() && inpututil.IsKeyJustPressed(ebiten.KeyArrowRight) {
+		c.Act("do:next", now)
+	} else if bossKey >= 0 {
+		c.PlayBoss(bossKey, now)
 	} else if action != "dig" && inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
 		c.Act(action, now)
 	} else {
@@ -153,6 +161,23 @@ func (a *app) Update() error {
 		ebiten.SetCursorShape(ebiten.CursorShapeDefault)
 	}
 	return nil
+}
+func bossInput(c *ui.Controller) int {
+	for i := range 8 {
+		if inpututil.IsKeyJustPressed(ebiten.KeyDigit1+ebiten.Key(i)) || inpututil.IsKeyJustPressed(ebiten.KeyNumpad1+ebiten.Key(i)) {
+			return i
+		}
+	}
+	if inpututil.IsKeyJustPressed(ebiten.KeyArrowLeft) {
+		return c.Direction(false)
+	}
+	if inpututil.IsKeyJustPressed(ebiten.KeyArrowRight) {
+		return c.Direction(true)
+	}
+	if inpututil.IsKeyJustPressed(ebiten.KeySpace) {
+		return c.PrimaryBossKey()
+	}
+	return -1
 }
 func main() {
 	release, err := acquire()

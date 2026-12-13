@@ -28,6 +28,9 @@ func Open(path string, now int64) *Controller {
 	c.ReadError = err != nil
 	if err == nil {
 		c.Resume(now)
+		if s.L.Boss != 0 {
+			c.selectTab(boss)
+		}
 		if c.Menu == "" && s.Done() && !s.Mine.Active {
 			c.Act("market", now)
 		}
@@ -50,7 +53,7 @@ func (c *Controller) Resume(now int64) {
 	}
 	report := c.S.Resume(now)
 	c.Save(now)
-	if c.Mini {
+	if c.Mini || c.BossPlaying() {
 		return
 	}
 	if report.Distance > 0 || report.Revenue > 0 || report.Earned > 0 {
@@ -74,8 +77,12 @@ func (c *Controller) advance(now int64, manual bool) {
 		if prev.L.Pending() < s.L.Pending() {
 			c.Notify("새 사건! 모험 메뉴를 열어 보세요.")
 		}
-		if prev.L.Boss != 0 && s.L.Boss == 0 {
-			c.Save(now)
+		if prev.L.Boss != 0 {
+			if s.L.Boss == 0 {
+				c.bossEnd(now)
+			} else if c.BossPlaying() {
+				c.bossEffect(prev.L.Duel)
+			}
 		}
 		if s.L.Auto != 0 && now/500 != c.lastFrame/500 && s.Automate() > 0 {
 			c.Save(now)

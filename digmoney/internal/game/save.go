@@ -9,7 +9,7 @@ import (
 )
 
 func (s State) valid() bool {
-	if s.Version != 3 || !s.L.Valid() || !s.chapterValid() || s.Tool < 0 || s.Tool >= len(Tools) || s.Helpers < 0 || s.Helpers >= len(Crew) || s.Rebirths < 0 ||
+	if s.Version != SaveVersion || !s.L.Valid() || !s.chapterValid() || s.Tool < 0 || s.Tool >= len(Tools) || s.Helpers < 0 || s.Helpers >= len(Crew) || s.Rebirths < 0 ||
 		s.Work < 0 || s.Work > s.Highest || s.Highest > Bottom || s.TimeMS < 0 || s.BestMS < 0 || s.Home && !s.Done() ||
 		s.Returned&^s.Seen != 0 || s.Seen&^All != 0 || s.Given&^s.Returned != 0 || s.Rewarded&^s.Returned != 0 ||
 		s.Pending&s.Returned != 0 || s.Sold&s.Returned&^s.Mine.Recovered != 0 || s.Pending&s.Sold != 0 || s.Given&s.Rewarded != 0 {
@@ -65,13 +65,16 @@ func Load(path string) (State, error) {
 		// A v1 completion opens the new route. Keep past return/rebirth bonuses.
 		s.MusicOff = s.Silent
 	}
-	if legacy == 1 || legacy == 2 {
-		s.Version = 3
+	if legacy >= 1 && legacy < SaveVersion {
+		s.Version = SaveVersion
+		if s.L.Boss > 0 {
+			s.L.Duel = BossRound{High: 7, Changed: s.L.Deadline - BossDuration}
+		}
 	}
 	if !s.valid() {
 		return State{}, fmt.Errorf("invalid save at %s", path)
 	}
-	if legacy == 1 || legacy == 2 {
+	if legacy >= 1 && legacy < SaveVersion {
 		// Preserve the original before this version writes its first checkpoint.
 		backup := fmt.Sprintf("%s.v%d.bak", path, legacy)
 		f, err := os.OpenFile(backup, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)

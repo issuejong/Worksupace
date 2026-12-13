@@ -125,7 +125,29 @@ func TestPreview(t *testing.T) {
 		v.Pick = i
 		snap(fmt.Sprintf("secret-%d", i))
 	}
+	for i := range 12 {
+		v.selectTab(boss)
+		v.Pick = i
+		s.StartPractice(i)
+		l.Duel.Seed = 22
+		l.Now += 360
+		if i == game.Cake {
+			l.Duel.Stretch = l.Now - 870
+		}
+		if i == game.Cheese {
+			l.Duel.First = 3
+		}
+		if i == game.Storm {
+			l.Duel.Lane = 2
+		}
+		if i == game.Sun {
+			l.Duel.Heat = 72
+		}
+		snap(fmt.Sprintf("round-%d", i))
+		l.CancelRound()
+	}
 	v.selectTab(boss)
+	v.Pick = 3
 	s.StartBoss(3)
 	snap("fighting")
 	v.Mini = true
