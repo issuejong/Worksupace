@@ -25,6 +25,12 @@ func synth(kind int) []byte {
 		}
 		var n float64
 		switch kind {
+		case 8: // Correct answer
+			n = .7*tone(784, 0, 27) + tone(1175, .04, 22)
+		case 9: // Miss
+			n = .6*tone(245, 0, 17) + .5*tone(165, .06, 24)
+		case 10: // Selection
+			n = .5 * tone(880, 0, 35)
 		case 7:
 			n = tone(659, 0, 14) + tone(830, .075, 14) + tone(988, .15, 12) + tone(1318, .23, 15)
 		case 6:
@@ -46,7 +52,7 @@ func synth(kind int) []byte {
 	return out
 }
 func effects(ctx *audio.Context) func(int) {
-	var sounds [8][]byte
+	var sounds [11][]byte
 	for i := range sounds {
 		sounds[i] = synth(i)
 	}

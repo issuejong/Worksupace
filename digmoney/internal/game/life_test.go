@@ -147,8 +147,9 @@ func TestBossAndCaves(t *testing.T) {
 	check(t, s.StartBoss(0), s)
 	s.TickLife(day1+20001, false)
 	check(t, l.Result == -1 && !l.Cleared(0) && l.Boss == 0 && s.StartBoss(0), s)
-	for range 80 {
-		s.HitBoss()
+	for j := range 5 {
+		s.TickLife(l.Deadline-BossDuration+450+int64(j)*900, false)
+		s.BossInput(0)
 	}
 	check(t, l.Cleared(0) && !s.StartBoss(0) && s.Travel(), s)
 	for j := 1; j < 12; j++ {
@@ -222,7 +223,7 @@ func TestUpgradeV2(t *testing.T) {
 		t.Fatal(err)
 	}
 	next, err := Load(path)
-	s.Version = 3
+	s.Version = SaveVersion
 	if err != nil || next != s {
 		t.Fatal("lost v2 progress", err)
 	}

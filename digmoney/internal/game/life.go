@@ -9,6 +9,8 @@ import (
 // All amounts after departure are expressed in the current mine's units.
 // Physical goods remain in the player's inventory between regions.
 type Life struct {
+	Duel                                   BossRound
+	PracticeBest                           [12]int64
 	Online, Now, LastTap, DigMS, EventMS   int64
 	RecoveredGoods                         int
 	Day, CheckDay                          int64
@@ -368,6 +370,7 @@ func (s *State) TickLife(now int64, away bool) {
 		return
 	}
 	dt := now - l.Now
+	bossElapsed := dt
 	if l.Now == 0 {
 		dt = 0
 	}
@@ -385,13 +388,14 @@ func (s *State) TickLife(now int64, away bool) {
 		l.Today = [Topics]int{}
 	}
 	l.Now = now
+	if l.Boss > 0 {
+		s.advanceBoss(bossElapsed)
+	}
 	if now-l.LastTap > 1000 {
 		l.Combo = 0
 		l.Crit = 0
 	}
-	if l.Boss > 0 {
-		s.advanceBoss(dt)
-	}
+
 	if s.Work == 0 || dt <= 0 {
 		return
 	}
@@ -479,7 +483,7 @@ func (l *Life) Valid() bool {
 	if l.Stock() > l.Capacity() || l.Pet != 0 && l.Pets[l.Pet-1] == 0 || l.Equipped != 0 && l.Grade(l.Equipped-1) < 0 {
 		return false
 	}
-	if l.Boss != 0 && (l.BossHP <= 0 || l.BossHP > 100 || l.Cleared(l.Boss-1)) {
+	if l.Boss != 0 && (l.BossHP <= 0 || l.BossHP > 100 || (!l.Duel.Practice && l.Cleared(l.Boss-1))) {
 		return false
 	}
 	for j, n := range l.Total {
@@ -514,7 +518,7 @@ func (l *Life) Valid() bool {
 			return false
 		}
 	}
-	return l.Pending() <= 24
+	return l.Pending() <= 24 && l.Duel.valid()
 }
 func (l *Life) Supplies() string {
 	return fmt.Sprintf("부품 %d   먹이 %d   알 %d", l.Parts, l.Food, l.Eggs)

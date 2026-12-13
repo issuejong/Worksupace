@@ -59,7 +59,7 @@ func TestOldSave(t *testing.T) {
 			t.Fatal(err)
 		}
 		after, err := Load(path)
-		s.Version = 3
+		s.Version = SaveVersion
 		backup, readErr := os.ReadFile(path + ".v1.bak")
 		if readErr != nil || string(data) != string(backup) {
 			t.Fatal("missing save backup", readErr)
