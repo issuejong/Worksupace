@@ -2,7 +2,7 @@
 
 ## 공개 지도와 학교 관련 자료
 
-[OpenStreetMap 기여자](https://www.openstreetmap.org/copyright)의 건물과 광장, 길 도형을 지역 좌표로 변환했다. ODbL 1.0에 따라 입력 부분집합 [광장](https://dongguk-world.vercel.app/assets/outlines.tsv)과 [남서쪽 보행로](https://dongguk-world.vercel.app/assets/paths.tsv)를 공개한다. 보행면, 충돌 판정, 조형물과 건축적 세부는 프로젝트에서 구성했다. [자료별 날짜와 사실 확인](research/evidence.md)을 참고한다. 거리뷰 이미지, 학교 사진, 지도 타일은 배포물에 포함하지 않았다.
+[OpenStreetMap 기여자](https://www.openstreetmap.org/copyright)의 건물과 광장, 길 도형을 지역 좌표로 변환했다. ODbL 1.0에 따라 입력 부분집합 [광장](https://dongguk-world.vercel.app/assets/outlines.tsv)과 [주변 보행로와 북·동쪽 건물](https://dongguk-world.vercel.app/assets/paths.tsv)를 공개한다. 보행면, 충돌 판정, 조형물과 건축적 세부는 프로젝트에서 구성했다. [자료별 날짜와 사실 확인](research/evidence.md)을 참고한다. 거리뷰 이미지, 학교 사진, 지도 타일은 배포물에 포함하지 않았다.
 
 ## Poly Haven 재질
 

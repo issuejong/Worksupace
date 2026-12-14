@@ -3,7 +3,7 @@ import {gunzipSync} from 'three/addons/libs/fflate.module.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { shrubs, ground, treesOnSite, lamps, benchX, benchZ, lampZ } from './walk.js'
-import {deckY,extraTrees} from './paths.js'
+import {deckY,extraTrees,parkedCars} from './paths.js'
 
 let seed = 623
 function rand(){ seed = (Math.imul(seed,1664525)+1013904223)>>>0; return seed/4294967296 }
@@ -17,18 +17,34 @@ function mapTexture(size,paint){
   texture.colorSpace=T.SRGBColorSpace
   return texture
 }
-// Branch silhouettes made from individual sprays of leaves, rendered on crossed planes.
+// Draw a hierarchy of sprays. Gaps between the twigs let both skylight
+// and the shadow pass through the crown. Each group uses a separate seed.
 function leafMap(pine){
-  return mapTexture(512,(c,s)=>{
-    for(let j=0;j<84;j++){
-      const a=rand()*TAU,r=Math.sqrt(rand())*184
-      const x=256+r*cos(a),y=256+r*sin(a)
-      const gain=.65+rand()*.32+(256-y)*.00065
-      for(let i=0;i<74;i++){
-        let q=rand()*TAU,v=Math.sqrt(rand())*(42+rand()*34)
-        let e=x+v*cos(q),f=y+v*sin(q),br=gain*(.61+rand()*.54)
-        c.fillStyle='rgb('+[194*br,216*br,156*br].join(',')+')'
-        c.beginPath();c.ellipse(e,f,3+rand()*5,pine?1.6:2+rand()*4,q,0,TAU);c.fill()
+  return mapTexture(512,c=>{
+    function stem(x,y,u,v,w){
+      c.strokeStyle='rgb(87 74 57)';c.lineWidth=w;c.beginPath()
+      c.moveTo(x,y);c.lineTo(u,v);c.stroke()
+    }
+    for(let b=0;b<17;b++){
+      const a=b*2.399+.41*rand(),r=48+rand()*122
+      const x=256+cos(a)*r,y=258+sin(a)*r
+      stem(256,291,x,y,3.5)
+      for(let j=0;j<5;j++){
+        const t=a+rand()*2.6-1.3,dist=14+rand()*50
+        const ox=x+dist*cos(t),oy=y+dist*sin(t)
+        stem(x,y,ox,oy,1.61)
+        const light=.55+rand()*.39+(260-oy)*.00049
+        for(let k=0;k<(pine?81:41);k++){
+          let phi=k*2.399+rand()*.54
+          const f=Math.sqrt(rand())*(pine?40:47)
+          let px=ox+f*cos(phi),py=oy+f*sin(phi)
+          const gain=light*(.62+rand()*.54+.24*(oy-py)/36)
+          const len=pine?5+rand()*12:4+rand()*5.3
+          const width=pine?.91+rand()*1.8:2.35+rand()*2.15
+          const dir=pine?Math.atan2(py-oy-14,px-ox)+.36*rand():phi
+          c.fillStyle='rgb('+[236*gain,245*gain,208*gain].join(',')+')'
+          c.beginPath();c.ellipse(px,py,len,width,dir,0,TAU);c.fill()
+        }
       }
     }
   })
@@ -80,7 +96,10 @@ function plaque(g,text,x,y,z,w,h,angle=PI,background='#343a3c',color='#f6f1db',s
     ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=color
     ctx.font=(background?'600 ':'800 ')+Math.round(sheet.height*(subtitle?.55:background?.63:.79))+'px system-ui,sans-serif'
     if(!background){
-      ctx.lineWidth=4;ctx.strokeStyle='#515458'
+      ctx.fillStyle='#464649'
+      for(let i=8;i>=2;i-=2)ctx.fillText(text,s/2+i*.45,sheet.height*.50+i,s*.93)
+      ctx.fillStyle=color;ctx.shadowColor='transparent'
+      ctx.lineWidth=2;ctx.strokeStyle='#515458'
       ctx.strokeText(text,s/2,sheet.height*.50,s*.93)
     }
     ctx.fillText(text,s/2,sheet.height*(subtitle?.372:.50),s*.93)
@@ -96,11 +115,11 @@ function plaque(g,text,x,y,z,w,h,angle=PI,background='#343a3c',color='#f6f1db',s
   obj.rotation.y=angle
 }
 function monuments(g,grass){
-  const stone=new T.MeshLambertMaterial({color:0xcecec6})
+  const stone=new T.MeshLambertMaterial({color:0xe0ded6})
   stone.userData.kind=16
-  const bronze=new T.MeshLambertMaterial({color:0x508e79})
+  const bronze=new T.MeshLambertMaterial({color:0x415f55})
   bronze.userData.kind=17
-  const black=0x393d40, rope=0x736246
+  const black=0x393d40, rope=0x9d9b93
   // Independent sculptural approximations. No inscriptions from the original works.
   const arch=new T.Group();arch.position.set(-2,0,15.6);arch.rotation.y=.283;g.add(arch)
   cylinder(arch,stone,0,0,0,5.56,.19)
@@ -109,10 +128,12 @@ function monuments(g,grass){
   for(let j=0;j<4;j++){
     const root=new T.Group();root.rotation.y=j*PI/2;arch.add(root)
     for(let side of [-1,1]){
-      box(root,stone,1.13*side,4.86,2.22,.47,8.62,.62)
-      for(let k=1;k<11;k++)box(root,0xa6a397,1.13*side,.57+k*.78,2.22,.48,.023,.63)
+      box(root,stone,1.13*side,4.86,2.22,.62,8.62,.67)
+      for(let k=1;k<11;k++)box(root,0x888981,1.13*side,.57+k*.78,2.22,.626,.019,.676)
     }
-    box(root,stone,0,9.19,2.22,2.65,.68,.69)
+    box(root,stone,0,9.19,2.22,2.88,.72,.69)
+    box(root,0xa5a7a2,0,9.565,2.22,2.923,.061,.753)
+    for(let d of [-1,1])box(root,0xadafaa,d*.806,4.91,2.22,.042,8.56,.57)
     for(let i of [-1,1])box(root,0xaaa9a5,.676*i,9.19,2.22,.023,.68,.707)
     box(root,stone,0,9.03,1.17,2.65,.66,1.52)
     for (let d of [-1,1])box(root,0xbfc0bb,d*1.48,4.78,1.51,.44,8.47,.77)
@@ -123,6 +144,25 @@ function monuments(g,grass){
     }
   }
   box(arch,stone,0,8.94,0,2.7,.61,2.7)
+  // Bell-shaped ornaments hang inside the lintel at each side.
+  for(let j=0;j<4;j++){
+    const a=j*PI/2,x=2.18*sin(a),z=2.18*cos(a)
+    cylinder(arch,bronze,x,8.49,z,.014,.34)
+    cylinder(arch,bronze,x,8.31,z,.142,.2,.061,10)
+    ball(arch,bronze,x,8.26,z,.036,.067)
+  }
+  // Pierced, patinated side screens on the open monument.
+  for(let side of [-1,1]){
+    const x=side*2.2
+    for(let t of [-.72,.72])rod(arch,bronze,[x,.6,t],[x,6.91,t],.041)
+    for(let i=0;i<6;i++){
+      const c=1.09+i*1.02
+      for(let k=0;k<12;k++){
+        const point=j=>[x,c+.526*cos(j*PI/6),.694*sin(j*PI/6)]
+        rod(arch,bronze,point(k),point(k+1),.037,.037,5)
+      }
+    }
+  }
   cylinder(arch,black,0,.58,0,1.38,.6,1.03,12)
   cylinder(arch,black,0,1.18,0,1.03,1.13,.87,12)
   cylinder(arch,bronze,0,2.31,0,1,.26,.85)
@@ -157,7 +197,7 @@ function monuments(g,grass){
   const field=new T.Group();field.position.set(-2,0,-16);g.add(field)
   cylinder(field,stone,0,0,0,6.55,.18)
   cylinder(field,new T.MeshLambertMaterial({map:grass,color:new T.Color(.91,1.64,.77)}),0,.18,0,6.27,.05)
-  const ivory=new T.MeshLambertMaterial({color:0xdedbd2}),raised=new T.MeshLambertMaterial({color:0xcdccc2})
+  const ivory=new T.MeshLambertMaterial({color:0xb0b3ae}),raised=new T.MeshLambertMaterial({color:0x9da39e})
   ivory.userData.kind=raised.userData.kind=17
   for(const [x,z,s,turn] of [[-2.18,0,1.08,.24],[2.25,-.45,1,-.19],[.21,1.4,.61,.1]]){
     const e=new T.Group();field.add(e);e.position.set(x,.23,z);e.scale.setScalar(s);e.rotation.y=turn
@@ -192,15 +232,7 @@ function monuments(g,grass){
   const ob=shape(g,new T.ExtrudeGeometry(s,{depth:.36,bevelThickness:.02,bevelSize:.025,bevelSegments:2}),black,-25.19,.432,-7.6)
   ob.rotation.y=PI/2
   plaque(g,'120',-24.76,1.33,-7.6,.77,.34,PI/2,'#383c3e','#d1c8a3')
-  plaque(g,'명 진 관',.38,7.87,55.23,3.66,.71)
   plaque(g,'본 관',-43.06,5.18,-.4,4.1,.66,PI/2)
-  for(let d of [-1,1]){
-    for(let j=0;j<7;j++){
-      const point=i=>[.38+d*4.35,1.05+i*.353,41.66+i*1.28]
-      rod(g,black,point(j),point(j+1),.044)
-      rod(g,black,point(j),[point(j)[0],.154+j*.318,point(j)[2]],.034)
-    }
-  }
 }
 
 
@@ -208,47 +240,94 @@ function trees(g,scene,bark){
   const temp=new T.Object3D(),color=new T.Color()
   const leaf=leafMap(false),needles=leafMap(true)
   const cards=[],pines=[],bushes=[]
+  const trunk=new T.MeshLambertMaterial({map:bark,color:0xb4a791})
+  const barkTwigs=new T.MeshLambertMaterial({map:bark,color:0xa49488})
+  // Separate the near branches from the low-detail ridgeline and keep the
+  // placement of the distant scenery independent of changes to the foreground.
   function tree(x,z,h,pine=false,back=false){
-    const y=Number.isFinite(back)&&back!==0?back:ground(x,z)
-    const base=pine?0x4e763a:rand()>.32?0x91ad41:0x699237
-    const trunk=tree.trunk??new T.MeshLambertMaterial({map:bark,color:0x978378})
-    const m=back?0x554236:tree.trunk??(tree.trunk=trunk)
-    const top=[x+.36,y+.63*h,z+.21]
-    rod(g,m,[x,y-.16,z],top,h*.023,h*.008,7)
-    const count=back?5:pine?16:11
-    for(let i=0;i<count;i++){
-      const a=i*2.3999+rand()*.23
-      const r=h*(.135+rand()*.167)*(1-i/count*.60)*(pine?1.44:1)
-      let ox=x+cos(a)*r,oz=z+sin(a)*r
-      const oy=y+h*((pine?.53:.44)+(pine?.34:.49)*i/count)
-      if(!back){
-        let root=[x+.18,y+h*(.29+i/count*.32),z+.1],mid=[(ox+x)*.5,oy-.12*h,(oz+z)*.5]
-        rod(g,m,root,mid,h*.012,h*.007,5)
-        rod(g,m,mid,[ox,oy,oz],h*.007,.016,5)
+    const y=typeof back==='number'?back:ground(x,z)
+    const foliage=pine?pines:cards
+    const base=pine?0x557938:rand()>.37?0xa1b94c:0x6f8b3f
+    if(back){
+      rod(g,0x554236,[x,y-.16,z],[x+.34,y+.65*h,z+.2],h*.016,h*.006,6)
+      for(let i=0;i<6;i++){
+        const a=i*2.399+rand()*.3,r=h*(.168-.023*i),w=h*(.314+rand()*.147)
+        for(let j=0;j<3;j++)foliage.push([x+cos(a)*r,y+h*(.48+.083*i),z+sin(a)*r,
+          w,w*(pine?.54:.88),a+j*1.05,rand()-.5,base,.68+i*.15])
       }
-      const foliage=(pine?pines:cards)
-      const w=h*(.317+.137*rand())*(back?1.5:1)
-      for(let j=0;j<(back?2:4);j++){
-        foliage.push([ox,oy,oz,w*(pine?1.34:1),w*(pine?.42:1),a+j*PI/3.9,(rand()-.5)*(pine?.59:1.38),base,.70+i/count*.74+rand()*.28])
+      return
+    }
+    // Exposed trunks and crooked laterals, then smaller terminal shoots.
+    const low=pine&&h<6.3
+    const trunkR=Math.max(.109,h*(pine?.027:.021))
+    const angle=rand()*TAU,lean=(pine?.095:.039)*h
+    function core(t){
+      const r=t*lean
+      return [x+r*cos(angle+t*3),y+t*h,z+r*sin(angle+t*2)]
+    }
+    // Buttress roots fade into the turf; avoid the paved tree grates.
+    if(z<51&&x> -36)for(let i=0;i<5;i++){
+      const a=angle+i*1.257
+      rod(g,barkTwigs,core(.053),[x+cos(a)*trunkR*2.3,y-.04,z+sin(a)*trunkR*2.3],trunkR*.69,.036,5)
+    }
+    let last=core(0);last[1]-=.085
+    for(let i=1;i<=7;i++){
+      const next=core(i*.114)
+      rod(g,trunk,last,next,trunkR*(1.17-.121*(i-1)),trunkR*(1.17-.121*i),9)
+      last=next
+    }
+    const n=pine?11:14
+    for(let i=0;i<n;i++){
+      const f=i/(n-1),a=angle+i*2.4+rand()*.48
+      const confined=x< -104&&z<40
+      const spread=(low?(confined?.248:.413):pine?.30:.154)*h
+      const r=spread*(.76+rand()*.42)*(1-.71*f*f)
+      const baseY=(low?.44:pine?.34:.26)+.45*f
+      const foot=core(baseY)
+      const oy=y+h*((low?.63:pine?.49:.42)+(low?.26:pine?.422:.524)*f+(rand()-.5)*.062)
+      const elbow=[foot[0]+cos(a+.28)*r*.52,foot[1]+(oy-foot[1])*(pine?.74:.52),foot[2]+sin(a+.28)*r*.52]
+      const fork=[foot[0]+cos(a)*r*.82,oy-h*.05,foot[2]+sin(a)*r*.82]
+      const radius=trunkR*(.478-.295*f)
+      rod(g,trunk,foot,elbow,radius,radius*.76,6)
+      rod(g,trunk,elbow,fork,radius*.76,radius*.51,6)
+      for(let j=0;j<3;j++){
+        const dir=a+(j-1)*1.035
+        const reach=(.173+rand()*.32)*r
+        const X=fork[0]+cos(dir)*reach,Z=fork[2]+sin(dir)*reach
+        const Y=oy+(.5-rand())*h*(pine?.069:.17)
+        rod(g,barkTwigs,fork,[X,Y,Z],radius*.51,.014,5)
+        const w=h*(.194+rand()*.122)*(low?(confined?1.01:1.47):1)
+        const H=w*(pine?(low?.315:.414):1.07)
+        const gain=(.59+.72*f+rand()*.49)*(pine?1.16:1.)
+        // Canted leaf fans avoid the four identical cuts of a crossed quad.
+        for(let k=0;k<3;k++){
+          const turn=dir+k*1.0472+.37*rand()
+          foliage.push([X+.06*w*cos(turn),Y+H*(rand()-.5)*.35,Z+.073*w*sin(turn),
+            w,H,turn,(rand()-.5)*(pine?.98:1.74),base,gain])
+        }
       }
     }
   }
+  seed=623
   for(const a of treesOnSite)tree(...a)
+  seed=31473
   for(let k=-4;k<=4;k++){
-    tree(44+rand()*3,k*10,10+rand()*6,false,true)
-    tree(10*k,-44-rand()*6,9+rand()*6,false,true)
+    if(Math.abs(k)>=3)tree(44+rand()*2,k*10,9+rand()*3,false,true)
+    if(Math.abs(k)===3)tree(10*k,-44-rand()*2,7+rand()*3,true,true)
     if(k<0&&k>=-2)tree(-42,10*k,8+rand()*4,k%2===0,true)
   }
+  // Pines lining the raised strip between the northern windows and parking.
+  for(let k=0;k<14;k++)tree(-23.65+3.76*k,-46.22,5.73+rand()*2.41,true,.36)
   for(let k=0;k<96;k++){
     let a=k*2.4,r=67+rand()*28
     const x=cos(a)*r,z=sin(a)*r
-    if(z< -41||x>49)tree(x,z,9+rand()*12,false,true)
+    if(z< -64||x>52)tree(x,z,7+rand()*7,false,true)
   }
   // Wooded ridge above the food hall and lower vegetation along the library wall.
   for(let i=0;i<7;i++){
     tree(-121.2+rand()*2,43+i*6.5,12+rand()*7,false,-12.1)
     tree(-105+i*5,-9+rand()*5,9+rand()*6,false,-13.3)
-    tree(-102+i*7,20+rand()*3,8+rand()*6,i%2===0,-4.5)
+    tree(-102+i*7,20+rand()*2,7+rand()*4,i%2===0,-4.5)
     tree(-54-rand()*6,124+i*5.7,11+rand()*7,false,-3.1)
   }
   for(let i=0;i<64;i++){
@@ -256,7 +335,7 @@ function trees(g,scene,bark){
     tree(x,z,8+rand()*10,rand()<.28,(z-160)*.34+1.66)
   }
   for(let j=0;j<11;j++){
-    tree(-121+rand()*8,-13+j*3.6,11+rand()*5,j%4===0,-8.55)
+    tree(-121+rand()*8,-13+j*3.36,10+rand()*4,j%4===0,-8.55)
     tree(-102+j*4,114+rand()*4,10+rand()*5,j%3===0,-8.8)
   }
   for(let i=0;i<18;i++){
@@ -265,20 +344,25 @@ function trees(g,scene,bark){
   }
   function bush(x,y,z,w,h){
     bushes.push([x,y,z,w,h])
-    for(let j=0;j<9;j++){
-      let a=TAU*j/9
-      cards.push([x+.48*w*cos(a),y+h*.29,z+.48*w*sin(a),1.48*w,2.12*h,a,rand()*.8,0x608235,.57+rand()*.72])
+    for(let j=0;j<13;j++){
+      const a=j*2.399,r=.64*Math.sqrt(j/13),tilt=rand()-.5
+      cards.push([x+r*w*cos(a),y+h*(.61-r*r*1.41),z+r*w*sin(a),
+        .76*w,.77*h,a+1.57,tilt,0x54682d,.74+rand()*.46])
     }
   }
   for(let i=0;i<32;i++)for(let d of [-1,1]){
-    bush(.38+d*(5.65+i),.77+rand()*.24,43.67+rand()*.38,1.19+rand()*.39,.88+rand()*.43)
-    if(i%2===0)bush(.38+d*(5.75+i),1.49+rand()*.55,45.24+rand()*.74,1.34+rand()*.52,.85+rand()*.67)
+    bush(.38+d*(5.65+i),.73+rand()*.18,43.63+rand()*.36,1.01+rand()*.22,.61+rand()*.34)
+    if(i<5||i%7===0)bush(.38+d*(5.75+i),1.25+rand()*.32,45.15+rand()*.56,1.07+rand()*.34,.68+rand()*.29)
   }
   for(let [x,z,r] of shrubs)bush(x,ground(x,z)+.38,z,r,r*.72)
-  for(let i=0;i<22;i++){
-    let a=i*TAU/22
+  for(let i=0;i<40;i++){
+    let a=i*TAU/40
     if(Math.abs(sin(a))>.935||Math.abs(cos(a))>.938)continue
-    bush(-2+cos(a)*4.62,.68,15.6+sin(a)*4.62,.94,.67)
+    bush(-2+cos(a)*4.51,.68,15.6+sin(a)*4.51,1.18,.81)
+  }
+  for(let i=0;i<18;i++){
+    const a=PI*(.92+1.17*i/17),r=4.68+rand()*.63
+    bush(-2+cos(a)*r,.48,-16+sin(a)*r,.66+rand()*.52,.44+rand()*.46)
   }
   for(let i=0;i<42;i++)bush(-54.8,ground(-54.8,47.2+i*1.19)+.41,47.2+i*1.19,.9,.62)
   for(let i=0;i<24;i++){
@@ -288,28 +372,104 @@ function trees(g,scene,bark){
     bush(x,3.87,z,1.8,1.37)
   }
   for(let i=0;i<21;i++)bush(-40.82,3.46,134+i*1.19,1.24,.79)
-  const mottled=mapTexture(256,(ctx,s)=>{
-    ctx.fillStyle='#36541e';ctx.fillRect(0,0,s,s)
-    for(let j=0;j<5800;j++){
-      let t=.22+rand()*.87
-      ctx.fillStyle='rgb('+[115*t,146*t,67*t].join(',')+')'
-      ctx.beginPath();ctx.ellipse(rand()*s,rand()*s,1+rand()*4,1+rand()*2,rand()*PI,0,TAU);ctx.fill()
+  // A static, world-aligned contact mask supplements the height buffer:
+  // it can see the ground under a crown, a bench or a parked car.
+  const shade=mapTexture(1024,(c,size)=>{
+    c.fillStyle='white';c.fillRect(0,0,size,size)
+    c.scale(size/256,size/256);c.translate(168,66)
+    function shadeAt(x,z,rx,rz,opacity){
+      c.save();c.translate(x,z);c.scale(rx,rz)
+      const fill=c.createRadialGradient(0,0,.06,0,0,1)
+      fill.addColorStop(0,'rgba(0,0,0,'+opacity+')')
+      fill.addColorStop(.41,'rgba(0,0,0,'+opacity*.43+')')
+      fill.addColorStop(1,'rgba(0,0,0,0)')
+      c.fillStyle=fill;c.fillRect(-1,-1,2,2);c.restore()
+    }
+    for(const [x,z,h] of treesOnSite)shadeAt(x,z,.44+.112*h,.44+.112*h,.75)
+    for(const [x,,z,r] of bushes)shadeAt(x,z,r*1.33,r*1.33,.46)
+    for(const [x,z] of lamps)shadeAt(x,z,.64,.64,.63)
+    for(const x of benchX)for(const z of benchZ)shadeAt(x,z,1.76,.72,.58)
+    for(const [l,r,a,b] of parkedCars){
+      for(let i=-1;i<=1;i++)shadeAt((l+r)*.5+i*1.25,(a+b)*.5,1.79,1.34,.79)
     }
   })
-  const inner=new T.InstancedMesh(new T.SphereGeometry(1,10,7),new T.MeshLambertMaterial({map:mottled}),bushes.length)
+  shade.name='groundShade';shade.flipY=false;shade.userData.linear=true
+  scene.userData.groundShade=shade
+  const mottled=mapTexture(256,(ctx,s)=>{
+    ctx.fillStyle='#303f1e';ctx.fillRect(0,0,s,s)
+    for(let j=0;j<12600;j++){
+      let t=.22+rand()*.87
+      ctx.fillStyle='rgb('+[103*t,125*t,59*t].join(',')+')'
+      ctx.beginPath();ctx.ellipse(rand()*s,rand()*s,.73+rand()*2,.54+rand()*.94,rand()*PI,0,TAU);ctx.fill()
+    }
+  })
+  const inner=new T.InstancedMesh(new T.SphereGeometry(1,14,8),new T.MeshLambertMaterial({map:mottled}),bushes.length)
   bushes.forEach(([x,y,z,w,h],i)=>{
-    temp.position.set(x,y,z);temp.scale.set(w*.73,h*.65,w*.73);temp.updateMatrix();inner.setMatrixAt(i,temp.matrix)
+    temp.position.set(x,y,z);temp.scale.set(w*.83,h*.76,w*.83);temp.updateMatrix();inner.setMatrixAt(i,temp.matrix)
   })
   inner.castShadow=inner.receiveShadow=true;scene.add(inner)
   for(let [list,tex] of [[cards,leaf],[pines,needles]]){
     const mat=new T.MeshLambertMaterial({map:tex,side:T.DoubleSide,alphaTest:.37})
-    const leaves=new T.InstancedMesh(new T.PlaneGeometry(),mat,list.length)
-    list.forEach(([x,y,z,w,h,a,p,col,gain],i)=>{
-      temp.position.set(x,y,z);temp.rotation.set(p,a,.15*sin(a),'YXZ');temp.scale.set(w,h,1);temp.updateMatrix()
-      leaves.setMatrixAt(i,temp.matrix);leaves.setColorAt(i,color.setHex(col).multiplyScalar(gain))
+    // Bucket by location. This keeps the cost of the denser foliage local.
+    const cells=new Map()
+    for(const entry of list){
+      const key=Math.floor(entry[0]/48)+','+Math.floor(entry[2]/48)
+      if(!cells.has(key))cells.set(key,[])
+      cells.get(key).push(entry)
+    }
+    const plane=new T.PlaneGeometry(1,1,2,2)
+    const position=plane.attributes.position
+    for(let i=0;i<position.count;i++){
+      const x=position.getX(i),y=position.getY(i)
+      position.setZ(i,.11-.37*(x*x+y*y))
+    }
+    plane.computeVertexNormals()
+    for(const batch of cells.values()){
+      const leaves=new T.InstancedMesh(plane,mat,batch.length)
+      batch.forEach(([x,y,z,w,h,a,p,col,gain],i)=>{
+        temp.position.set(x,y,z);temp.rotation.set(p,a,.11*sin(a),'YXZ');temp.scale.set(w,h,Math.min(w,h));temp.updateMatrix()
+        leaves.setMatrixAt(i,temp.matrix);leaves.setColorAt(i,color.setHex(col).multiplyScalar(gain))
+      })
+      leaves.castShadow=leaves.receiveShadow=true
+      scene.add(leaves)
+    }
+  }
+}
+// A few blades catch the light above the eight grass polygons. Keep each
+// patch small enough for the renderer to discard it outside the near field.
+function lawnDetail(scene){
+  seed=21399
+  const geo=new T.BufferGeometry(),xyz=[],tint=[],normals=[]
+  for(let j=0;j<5;j++){
+    const a=j*2.399,x=.043*cos(a),z=.043*sin(a),w=.009+rand()*.005
+    xyz.push(x-z*w*23,-.005,z+x*w*23,x+z*w*23,-.005,z-x*w*23,
+             x*1.61,.027+rand()*.032,z*1.61)
+    for(let k=0;k<3;k++){
+      const gain=k===2?1.38:.52
+      tint.push(.129*gain,.215*gain,.039*gain)
+      normals.push(.34*cos(a),.95,.34*sin(a))
+    }
+  }
+  geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+  geo.setAttribute('color',new T.Float32BufferAttribute(tint,3))
+  geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
+  const mat=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})
+  mat.userData.kind=27
+  const temp=new T.Object3D()
+  for(let l=-32;l<32;l+=16)for(let t=-32;t<32;t+=16){
+    const positions=[]
+    for(let i=0;i<2304;i++){
+      const x=l+rand()*16,z=t+rand()*16
+      if(ground(x,z)===.112)positions.push([x,z])
+    }
+    if(!positions.length)continue
+    const clumps=new T.InstancedMesh(geo,mat,positions.length)
+    positions.forEach(([x,z],i)=>{
+      temp.position.set(x,.112,z)
+      temp.scale.setScalar(.57+rand()*.71);temp.rotation.y=rand()*TAU
+      temp.updateMatrix();clumps.setMatrixAt(i,temp.matrix)
     })
-    leaves.castShadow=leaves.receiveShadow=true
-    scene.add(leaves)
+    scene.add(clumps)
   }
 }
 function furniture(g){
@@ -387,6 +547,7 @@ function distanceScene(g,scene){
   cylinder(g,0xf3eee6,x,69.04,z,2.96,1.2,2.07)
   cylinder(g,0xd5d5cd,x,70.24,z,.64,10,.14)
   for(let i=0;i<4;i++)cylinder(g,0xb34c3a,x,72+i*2,z,.58-i*.105,.91)
+  seed=41117
   const towers=[0xa5a39c,0x81858a,0xc8c2b8,0xbfc5c4,0x9b9994,0xb9ada3].map(color=>{
     const mat=new T.MeshLambertMaterial({color})
     mat.userData.kind=15
@@ -395,9 +556,9 @@ function distanceScene(g,scene){
   for(let j=0;j<16;j++)for(let i=0;i<6;i++){
     const x=-253+22*j+6*rand(),z=-147+19*i+rand()*4.3
     if(i>=4&&x> -142)continue
-    const y=x< -125?-42:x< -71?-18:-9
+    const y=x< -125?-42:x< -71?-26:-29
     let h=13+rand()*25
-    if(i<=2&&j%4===1)h+=20
+    if(i<=2&&j%4===1)h+=9
     const m=towers[Math.floor(rand()*towers.length)],w=10+rand()*7
     box(g,m,x,y+h/2,z,w,h,13)
     box(g,m,x-2,y+h+.96,z,w*.38,1.97,6.88)
@@ -416,11 +577,7 @@ function distanceScene(g,scene){
     box(g,mat,x-1,h-17.93,z-2,6,2.16,3.7)
   }
   box(g,0x6b7469,-80,-39,-95,415,2,370)
-  for(const [x,z,w,d,h] of [[63,2,24,61,13],[32,-76,54,31,14],[-25,-77,43,39,17],[-117,-26,53,21,13],[75,80,38,45,14],[-64,-74,34,37,19]]){
-    box(g,0xc2bdb0,x,h/2-.4,z,w,h,d)
-    for(let i=2;i<h;i+=3.45)box(g,0x485761,x,i,z,w+.18,1.76,d+.18)
-    box(g,0xbfbeb6,x,h,z,w+.9,.76,d+.9)
-  }
+
 }
 export async function world(scene,progress){
   const maps={},loader=new T.TextureLoader()
@@ -444,14 +601,15 @@ export async function world(scene,progress){
   })])
   const pal={aluminum:0xb1bbc0,spandrel:0x426173,warm:0xfff0c8,brick:0xac6b53,limestone:0xd4cebf,retaining:0x949084,pale:0xe6e4e0,trim:0xcfcfc8,base:0x726d63,roof:0x58636c,metal:0x27282c,sill:0xc3c2bb,glass:0x162331,lit:0x435660,brass:0xd9ad56,yellow:0xe7af3c,red:0x9e5847}
   Object.assign(pal,{
-    inox:0xb4bcc0,panel:0xede6d6,cast:0xaba99f,enamel:0xe8e6e2,sandstone:0xd4bfaa,
+    inox:0xb4bcc0,panel:0xede7db,cast:0x9c9da0,enamel:0xe8e6e2,sandstone:0xd4bfaa,
     ochre:0xd3a469,lilac:0xb798bf,slate:0x3c4149,fluted:0x8abdc0,seafoam:0x6db5ae,
-    smokePane:0x275562,lightPane:0x567d7d,inlay:0x98714b,cedar:0x764333,
-    wheelstop:0x427567,chalk:0xecebe3,flagstone:0xbcb3a0
+    smokePane:0x244c4d,lightPane:0x507573,inlay:0x98714b,cedar:0x764333,
+    libraryPane:0x44897d,awning:0xc93337,roofRose:0xc9857a,terracotta:0xb85d3d,edgepaint:0xb75a52,
+    pearl:0xe2e3e1,graphite:0x252a31,silverCar:0x81888d,wheelstop:0x427567,chalk:0xecebe3,flagstone:0xbcb3a0
   })
-  const finishes={inox:10,smokePane:5,lightPane:5,panel:18,enamel:18,sandstone:18,
+  const finishes={libraryPane:21,edgepaint:24,pearl:25,silverCar:25,graphite:25,chalk:26,yellow:26,inox:10,smokePane:5,lightPane:5,panel:18,enamel:18,sandstone:18,
     cast:19,ochre:10,lilac:10,fluted:20,seafoam:21,cedar:22,flagstone:23,inlay:22}
-  const gain={granite:[.911,.998,1.117],sill:[2.86,3.28,3.9],brick:[1.42,.96,.91],limestone:[5.86,5.81,5.72],pale:[1.95,2.28,2.79],retaining:[1.73,2.04,2.65],tile:[11.4,10.9,9.7],grass:[.84,1.67,.67],path:[2,2.19,2.44],asphalt:[.85,.91,1]}
+  const gain={granite:[1.18,1.16,1.21],sill:[2.86,3.28,3.9],brick:[1.42,.96,.91],limestone:[5.86,5.81,5.72],pale:[1.95,2.28,2.79],retaining:[1.73,2.04,2.65],tile:[11.4,10.9,9.7],grass:[.84,1.67,.67],path:[2,2.19,2.44],asphalt:[1.19,1.125,1.086]}
   for (const m of site.children){
     const name=m.name
     let col=gain[name]?new T.Color(...gain[name]):new T.Color(pal[name])
@@ -471,19 +629,15 @@ export async function world(scene,progress){
   const g=new T.Group()
   southScene(g);monuments(g,maps.grass);furniture(g);edgeLights(g);trees(g,scene,maps.bark);distanceScene(g,scene)
   combine(g,scene)
+  lawnDetail(scene)
 }
 
 function southScene(g){
   const steel=0x646c71,lead=0x444d50,wood=0x926040,sand=0xb4ae9c
   // Signs are original text treatments, not logo reproductions.
-  plaque(g,'중앙도서관 C10',-52.592,8.28,35.93,5.10,.89,PI/2,null,'#ffffff')
+  plaque(g,'중앙도서관 C10',-52.586,8.26,35.82,4.93,.83,PI/2,null,'#ffffff')
+  plaque(g,'중앙도서관',-58.48,4.07,33.64,2.49,.55,0,null,'#7c553a')
   plaque(g,'신공학관',-121.415,1.24,34.1,4.2,.635,PI/2,null,'#ffffff')
-  // Each letter follows the radius of the elliptical canopy.
-  for(const [i,ch] of [...'상록원'].entries()){
-    const a=1.19-i*.237,theta=-PI+Math.atan2(2.07*cos(a),3.57*sin(a))
-    plaque(g,ch,-18.3-3.57*cos(a)+.05*sin(theta),6.767,132.25-2.07*sin(a)+.05*cos(theta),
-      .696,.711,theta,null,'#ffffff')
-  }
   plaque(g,'과학관',-3.55,4.68,96.73,5.6,.89,PI+.060,'#364541','#ffffff','SCIENCE HALL')
   for(const [x,z,h] of extraTrees){
     let y=deckY(x,z)??0

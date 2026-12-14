@@ -14,11 +14,13 @@ void curtain(const Wall& w,float l,float r,float low,float high,int cols,int row
   }
   for(int i=0;i<=cols;i++){
     float t=l+dx*i;
-    w.bar("inox",t-.027,t+.027,low-.035,high+.035,depth-.01,depth+.105);
+    w.bar("slate",t-.042,t+.042,low-.035,high+.035,depth-.009,depth+.027);
+    w.bar("inox",t-.023,t+.023,low-.035,high+.035,depth+.024,depth+.105);
   }
   for(int j=0;j<=rows;j++){
     float y=low+j*dy;
-    w.bar("inox",l-.026,r+.026,y-.029,y+.029,depth-.011,depth+.091);
+    w.bar("slate",l-.026,r+.026,y-.043,y+.043,depth-.011,depth+.018);
+    w.bar("inox",l-.026,r+.026,y-.024,y+.024,depth+.016,depth+.091);
   }
 }
 void vestibule(const Wall& w,float mid,float y,float width,float depth,int doors){
@@ -92,9 +94,25 @@ void library(){
   // column remains open towards the stair which runs past the little pavilion.
   Wall entry({-60.315f,0,33.26f},{-60.315f,0,44.92f});
   box("panel",-60.83,-.35,38.22,1,8.35,9.83);
-  curtain(entry,.07,11.59,.03,7.91,8,5,.14,false);
+  curtain(entry,.07,11.59,.03,7.91,9,6,.14,false);
+  // Green spandrels and the darker wrap of glazing behind the stone reveal.
+  for(int i=0;i<9;i++){
+    float l=.07f+i*1.28f;
+    entry.plane("libraryPane",l+.042,l+1.238,5.326,6.555,.156);
+    if(i<3||i>7)entry.plane("libraryPane",l+.042,l+1.238,2.705,3.91,.156);
+  }
+  box("panel",-56.92,0,33.396,7.31,7.84,.37);
+  for(int j=0;j<6;j++){
+    float x=-60.11f+j*1.37f;
+    box("sill",x,0,33.61,.018,7.72,.014);
+  }
   vestibule(entry,5.17,0,5.96,.29,4);
   box("panel",-57.05,-.55,44.8,9.16,13.1,1.02);
+  for(float h:{1.42f,5.24f,9.79f}){
+    box("sill",-52.46,h,44.81,.082,.86,.779);
+    box("metal",-52.416,h+.065,44.81,.05,.718,.654);
+    box("glass",-52.38,h+.106,44.81,.025,.628,.565);
+  }
   box("panel",-53.24,-.55,33.39,1.08,13.53,1.13);
   box("inlay",-52.664,0,33.39,.12,2.07,1.12);
   box("inlay",-53.35,.03,33.971,1.12,2.04,.041);
@@ -106,6 +124,19 @@ void library(){
   }
   oculus(-56.84,39.07,4.13,6.24,2.66,7.75,8.91);
   box("panel",-52.85,7.62,39.07,.46,1.38,12.78);
+  box("inox",-52.591,8.93,39.07,.096,.09,12.808);
+  box("slate",-52.603,8.852,39.07,.07,.035,12.779);
+  for(float z:{34.37f,37.23f}){
+    box("panel",-60.75,8.9,z,1.63,3.44,2.86);
+    box("inox",-59.91,9.57,z,.104,.92,.89);
+    box("glass",-59.842,9.63,z,.051,.798,.786);
+  }
+  for(float z:{35.24f,38.17f,41.13f,43.49f}){
+    for(float x:{-55.21f,-57.89f}){
+      if(hypot(x+56.84f,z-39.07f)<2.81f)continue;
+      box("sill",x,7.736,z,.119,.02,.119);
+    }
+  }
   box("inox",-53.23,12.77,39.07,.63,.58,12.45);
   box("inox",-57.07,12.77,33.31,8.31,.58,.68);
   box("panel",-57.07,12.52,44.83,8.56,.81,1.06);
@@ -132,9 +163,12 @@ void library(){
   box("cedar",-65.33,-.11,25.91,8.75,3.97,6.69);
   box("slate",-65.33,3.63,25.91,9.18,.36,6.96);
   box("red",-65.33,3.54,25.91,9.23,.12,6.98);
+  box("awning",-60.478,3.29,26.19,1.043,.096,6.043);
+  box("awning",-59.948,3.196,26.19,.068,.162,6.043);
+  box("awning",-65.008,3.29,29.646,9.15,.118,.781);
   for(float side:{-1.f,1.f}){
     float z=25.91f+3.58f*side;
-    face("roof",{-70,3.98,z},{-60.59,3.98,z},{-60.59,4.87,25.91},{-70,4.87,25.91});
+    face("roofRose",{-70,3.98,z},{-60.59,3.98,z},{-60.59,4.87,25.91},{-70,4.87,25.91});
     float x=-65.33f+4.37f*side;
     tri("cedar",{x,3.93,22.33},{x,3.93,29.49},{x,4.87,25.91});
     face("red",{-60.595,3.87,z},{-60.595,4.02,z},{-60.595,4.91,25.91},{-60.595,4.76,25.91});
@@ -145,7 +179,12 @@ void library(){
   }
   curtain(Wall({-60.97,0,23.88},{-60.97,0,28.84}),0,4.93,.55,3.25,4,1,.23,false);
   curtain(Wall({-69.56,0,29.29},{-61.25,0,29.29},-1),0,8.29,.71,3.15,7,1,.06,false);
-  for(int i=0;i<3;i++)box("cedar",-60.3-i*.29,0,26.63,.29,.11*(i+1),4.02);
+  for(int i=0;i<3;i++)box("terracotta",-60.3-i*.29,0,26.63,.29,.11*(i+1),4.02);
+  for(int i=0;i<4;i++){
+    float z=23.88+1.2325*i;
+    box("libraryPane",-60.72,.698,z+.618,.033,.59,1.142);
+    box("inox",-60.617,1.293,z+.618,.071,.049,1.192);
+  }
 }
 
 void engineering(){
@@ -237,13 +276,19 @@ void dining(){
       return P{-18.3f-3.57f*cos(a),y,132.25f-2.07f*sin(a)};
     };
     auto a=at(i,6.37),b=at(i+1,6.37);
-    face("slate",a,b,at(i+1,7.12),at(i,7.12));
+    face("inox",a,b,at(i+1,7.12),at(i,7.12));
     tri("inox",a,b,{-18.3,6.37,132.25});
     tri("inox",at(i,7.12),at(i+1,7.12),{-18.3,7.12,132.25});
   }
   front.bar("cast",0,.71,6.99,15.17,.1,.37);
   for(int j=0;j<4;j++){
     front.plane("smokePane",1.1+j*1.4,1.54+j*1.4,12.4,13.99,.23);
+  }
+  // Short tactile strip along the tile court at the stair entrance.
+  for(int i=0;i<11;i++){
+    float x=-25.78f+i*.304f;
+    box("ochre",x,3.103,129.42,.296,.011,.304);
+    for(int k=0;k<4;k++)box("yellow",x,3.114,129.315+.07*k,.264,.007,.019);
   }
   // Raised circular gallery wrapping the northern stair.
   for(int j=15;j<=20;j++){
@@ -268,17 +313,47 @@ void dining(){
 void serviceLane(){
   const auto& s=survey[3].p;
   Wall west(s[5],s[0],-1);
-  for(int j=0;j<4;j++){
-    float y=j*3.7;
-    west.bar("enamel",0,west.l,y,y+.92,.06,.54);
+  // Four rows above the uphill court. Match the upper two rows to the
+  // deep vertical fins, and put a guard across each low window.
+  constexpr float base=3.10f,pitch=2.925f;
+  west.bar("enamel",0,west.l,-.4,base,.012,.28);
+  for(int row=0;row<4;row++){
+    float y=base+row*pitch;
+    west.bar("enamel",0,west.l,y,y+.71,.06,.47);
+    if(row>0)west.bar("enamel",0,west.l,y-.15,y+.22,.153,row==1?.91:1.46);
     for(int k=0;k<12;k++){
-      float a=k*west.l/12,b=(k+1)*west.l/12;
-      west.bar("enamel",a-.083,a+.09,y,y+3.73,.02,j>=2?1.42:.59);
-      west.plane("metal",a+.13,b-.13,y+1.07,y+3.51,.11);
-      west.plane("glass",a+.21,b-.21,y+1.17,y+3.43,.137);
-      west.bar("metal",a+.13,b-.13,y+2.91,y+3.01,.12,.22);
+      float l=west.l*k/12,r=west.l*(k+1)/12;
+      west.bar("enamel",l-.081,l+.081,y,y+pitch,.02,row>=2?1.28:.436);
+      if(!row&&k==11){
+        west.plane("slate",l+.44,r-.55,y+.13,y+2.35,.482);
+        west.plane("inox",l+.49,r-.6,y+.17,y+2.31,.495);
+        west.bar("metal",l+.57,l+.63,y+1.04,y+1.22,.5,.56);
+        continue;
+      }
+      float inset=row==0?.325:.139,depth=row==0?.473:.114;
+      west.plane("metal",l+inset,r-inset,y+.74,y+2.74,depth);
+      west.plane("glass",l+inset+.08,r-inset-.08,y+.82,y+2.66,depth+.021);
+      for(float h:{1.096f,2.31f})west.bar("metal",l+inset,r-inset,y+h,y+h+.078,depth+.023,depth+.094);
+      float mid=(l+r)*.5f;
+      west.bar("metal",mid-.033,mid+.033,y+.77,y+2.711,depth+.03,depth+.102);
+      if(row>=2)west.bar("enamel",mid-.055,mid+.055,y+.19,y+pitch,.072,1.137);
+      if(row==0){
+        west.bar("metal",l+.29,r-.29,y+1.25,y+1.29,.59,.64);
+        for(int j=0;j<10;j++){
+          float u=l+.31+j*.175;
+          west.bar("metal",u,u+.021,y+.69,y+1.28,.58,.628);
+        }
+      }
     }
   }
+  west.bar("enamel",0,west.l,14.71,15.12,.17,1.51);
+  west.bar("enamel",west.l-.24,west.l,base,15.1,.24,1.3);
+  west.bar("inox",15.42,15.64,8.89,15.56,1.41,1.616);
+  west.bar("inox",15.42,15.64,8.84,9.01,.51,1.55);
+  west.bar("inox",15.42,15.64,2.28,8.94,.51,.68);
+  Wall side(s[0],s[1],-1);
+  side.bar("enamel",0,side.l,2.88,8.96,.248,.511);
+  for(float h:{11.63f,14.56f})side.bar("seafoam",.49,8.75,h,h+.074,.29,.91);
   // Stone podium under Myeongjingwan alongside the narrow road.
   Wall retaining({-40.58f,0,55},{-40.58f,0,83.5},-1);
   retaining.bar("granite",-.18,28.69,-2,2.37,-.32,.54);
@@ -291,7 +366,17 @@ void serviceLane(){
       retaining.plane("slate",a+.62,a+2.01,-1,1.69,.61);
     }
   }
-  for(int i=0;i<=55;i++)retaining.bar("metal",i*.517,i*.517+.033,2.51,3.49,.45,.49);
+  for(int i=0;i<=150;i++)retaining.bar("metal",i*.19,i*.19+.022,2.51,3.49,.45,.49);
+  for(float u:{9.39f,13.17f,24.6f}){
+    retaining.bar("inox",u,u+.106,-.96,2.386,.56,.69);
+    retaining.bar("inox",u,u+.106,-.46,-.334,.56,.96);
+  }
+  for(float u:{14.37f,20.93f}){
+    for(float y:{.01f,1.25f}){
+      retaining.plane("metal",u,u+.83,y,y+.55,.569);
+      for(int j=0;j<7;j++)retaining.bar("inox",u,u+.83,y+j*.078,y+j*.078+.034,.57,.618);
+    }
+  }
   for(float y:{2.65f,3.42f})retaining.bar("metal",0,28.53,y,y+.043,.43,.51);
   for(int i=0;i<7;i++)for(int j=0;j<3;j++){
     float z=57.32+i*3.96,y=3.24+j*3.76;
@@ -358,10 +443,104 @@ void parked(float x,float z,float facing,const string& paint){
       face("metal",pt(u,.258,0),pt(u,.258,.663*side),pt(u,.421,.63*side),pt(u,.421,0));
     }
   }
-  obstacles.push_back({x-2.25f,x+2.25f,z-1.02f,z+1.02f});
+  parkedCars.push_back({x-2.25f,x+2.25f,z-1.02f,z+1.02f});
+}
+// The old east polygon is tagged Manhaegwan in the OSM snapshot. Only
+// its plaza face is used for the Law Hall facade seen across the parking row.
+// The other elevations remain simple context, outside the walking boundary.
+void plazaBackdrop(){
+  auto shell=[](int id,int front,float top){
+    const auto& p=survey[id].p;
+    cap(p,top,"roof");
+    for(int j=0;j<int(p.size());j++){
+      Wall w(p[j],p[(j+1)%p.size()],-1);
+      w.plane("panel",0,w.l,-3,top,0);
+      w.bar("sill",0,w.l,top-.14,top+.16,-.21,.29);
+      if(j!=front&&w.l>7){
+        for(float h=2;h<top-2;h+=4){
+          w.plane("smokePane",1,w.l-1,h,h+1.96,.031);
+          for(float x=1;x<w.l-1;x+=2.18)w.bar("panel",x,x+.23,h,h+2,.028,.27);
+        }
+      }
+    }
+    return Wall(p[front],p[front+1],-1);
+  };
+  // White stone piers, blue glazing at the corners and a continuous top band.
+  Wall law=shell(13,8,18.23);
+  curtain(law,2.93,7.36,1.05,16.87,3,10,.095,false);
+  curtain(law,law.l-7.36,law.l-2.93,1.05,16.87,3,10,.095,false);
+  curtain(law,7.36,law.l-7.36,14.23,16.87,34,2,.095,false);
+  curtain(law,8.56,law.l-8.56,10.35,12.73,32,2,.19,false);
+  law.bar("panel",7.36,law.l-7.36,13.02,14.23,.01,.58);
+  const float bay=(law.l-16.38f)/12;
+  for(int j=0;j<12;j++){
+    float l=8.19f+j*bay,r=l+bay;
+    law.bar("panel",l-.23,l+.23,0,13.41,.022,.65);
+    for(float h:{1.96f,6.13f}){
+      law.bar("panel",l,r,h-1.53,h,.04,.58);
+      law.plane("lightPane",l+.19,r-.19,h,h+2.52,.12);
+      law.bar("inox",l+.16,r-.16,h+.42,h+.51,.126,.245);
+      for(int k=1;k<4;k++){
+        float s=l+.19f+(bay-.38f)*k/4;
+        law.bar("inox",s-.044,s+.044,h,h+(k==2?2.52:.45),.16,.25);
+      }
+    }
+  }
+  for(float h:{4.48f,8.65f})law.bar("panel",7.97,law.l-7.97,h,h+.41,.04,.63);
+  law.bar("panel",law.l-8.42,law.l-7.96,0,13.41,.022,.65);
+  law.bar("granite",0,law.l,-.44,1.14,.01,1.5);
+  // Column-supported canopy and broad stone stair inset into the bay rhythm.
+  float c=law.l*.5f;
+  vestibule(law,c,1.14,7.68,.73,6);
+  law.bar("panel",c-5.8,c+5.8,4.54,5.39,.43,4.46);
+  for(float t:{-4.71f,4.71f})law.bar("panel",c+t-.26,c+t+.26,0,4.56,3.23,3.75);
+  for(int k=0;k<7;k++)law.bar("granite",c-4.39,c+4.39,0,1.14f-k*.163f,1.46+k*.36,1.82+k*.36);
+  box("asphalt",46.8,-.12,0,4.11,.113,74);
+  // Dahyang Hall is backed by a slope. Only a low ribbon of windows and
+  // granite courses are visible from the road at the top of the plaza.
+  Wall north=shell(14,6,7.96);
+  for(int i=0;i<12;i++){
+    float l=.87f+i*(north.l-1.74f)/12,r=l+(north.l-1.74f)/12-.56f;
+    north.plane("smokePane",l,r,3.25,5.14,.042);
+    north.bar("inox",l,r,3.72,3.78,.06,.22);
+    north.bar("inox",l,r,5.14,5.28,.03,.37);
+    north.bar("panel",r,r+.56,3.23,5.41,.04,.33);
+    for(int k=1;k<=3;k++)north.bar("inox",l+(r-l)*k/4-.032,l+(r-l)*k/4+.032,3.26,k==2?5.16:3.74,.06,.2);
+  }
+  for(int k=1;k<14;k++)if(k<6||k>9)north.bar("sill",0,north.l,k*.55,k*.55+.032,.001,.113);
+  box("asphalt",0,-.105,-44.46,72,.092,6);
+  box("granite",1.4,0,-46.26,53.33,.34,1.77);
+  box("grass",1.4,.337,-46.26,53.28,.028,1.43);
+  for(int i=0;i<10;i++){
+    float x=-22.23f+i*5.17f;
+    box("chalk",x,-.01,-43.4,.095,.011,2.68);
+    if(i!=4)parked(x+2.54f,-43.43f,-1,i%3==1?"graphite":i%3==0?"pearl":"silverCar");
+  }
 }
 void frontages(){
+  plazaBackdrop();
   library();engineering();dining();serviceLane();
+  // The eastern parking row ends on either side of the plaza's cross-axis.
+  // The number, colours and occupancy of cars are presentation choices.
+  for(float side:{-1.f,1.f}){
+    for(int i=0;i<10;i++){
+      float z=side*(3.2f+2.56f*i);
+      box("chalk",35.11,.001,z,5.15,.009,.084);
+      if(i==9)break;
+      z+=side*1.28f;
+      box("wheelstop",33.13,0,z,.157,.102,1.39);
+      if(i!=2&&i!=6&&i!=0){
+        const string palette[]={"pearl","graphite","silverCar","graphite","pearl"};
+        parked(35.57,z,1,palette[(i+(side>0?3:0))%5]);
+      }
+    }
+    box("chalk",37.645,.001,14.72*side,.094,.011,23.04);
+  }
+  box("yellow",37.66,.001,0,.098,.013,6.37);
+  for(int i=0;i<4;i++){
+    float a= -3.15f+1.52f*i;
+    face("yellow",{32.61,.011,a},{32.61,.011,a+.12f},{37.58,.011,a+1.56f},{37.58,.011,a+1.44f});
+  }
   parked(-53.11,95.34,1,"enamel");
   parked(-53.05,103.38,1,"slate");
   parked(-30.2,100.7,-1,"inox");

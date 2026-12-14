@@ -47,10 +47,10 @@ void main(){
       oc+=(a0+a1)*smoothstep(.013,.087,dz);
       q=mat2(.79,.613,-.613,.79)*q;
     }
-    c*=1.-strength*min(.45,.093*oc);
+    c*=1.-strength*min(.53,.132*oc);
   }
   // Linear to display sRGB, with a gentle vignette.
-  c*=1.-.105*dot(tex-.5,tex-.5);
+  c*=1.-.185*dot(tex-.5,tex-.5);
   c=mix(vec3(luma(c)),c,1.012);
   c=max(vec3(0.),(c-.18)*1.003+.18);
   vec3 rgb=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));

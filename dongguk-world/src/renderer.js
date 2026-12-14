@@ -25,7 +25,7 @@ export async function renderer(gl,mobile){
     if(!t)return 0
     if(!textures.has(t)){
       const index=images.push(t.image)-1
-      textures.set(t,gpu.texture(index,+t.flipY,+(t.wrapS===RepeatWrapping),t.name==='sky'?2:+(t.name==='grass'),+!!t.userData.linear))
+      textures.set(t,gpu.texture(index,+t.flipY,+(t.wrapS===RepeatWrapping),t.name==='groundShade'?3:t.name==='sky'?2:+(t.name==='grass'),+!!t.userData.linear))
     }
     return textures.get(t)
   }
@@ -71,6 +71,7 @@ export async function renderer(gl,mobile){
     load(scene){
       scene.updateMatrixWorld(true)
       upload(scene.environment)
+      upload(scene.userData.groundShade)
       scene.traverse(o=>{if(o.isMesh)add(o)})
       // The GPU now owns all static buffers. Keep only the animated joint tree.
       scene.environment=null

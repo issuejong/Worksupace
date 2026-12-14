@@ -1,5 +1,5 @@
 #pragma once
-// The five OSM footprints retain their native rotations and the irregular rear edges.
+// The OSM footprints retain their native rotations and the irregular rear edges.
 // Paths are walkable estimates. The same deck list drives the GLB and navigation.
 #include <functional>
 #include <utility>
@@ -7,7 +7,7 @@ namespace south {
 vector<Ring> survey;
 struct Deck{float l,r,a,b,y0,y1; int axis,steps; string material;};
 vector<Deck> decks;
-vector<array<float,4>> obstacles;
+vector<array<float,4>> obstacles,parkedCars;
 void load(){
   ifstream in("public/assets/paths.tsv");
   string line;
@@ -19,7 +19,7 @@ void load(){
     float x,z;
     while(row>>x>>z)survey.back().p.push_back({x,0,z});
   }
-  if(survey.size()!=13)throw runtime_error("Missing southern paths");
+  if(survey.size()!=15)throw runtime_error("Missing southern paths");
 }
 template<class List,class Output>
 void arrayJSON(ostream& out,const List& list,Output write){
@@ -37,7 +37,10 @@ void save(){
     out<<"["<<d.l<<","<<d.r<<","<<d.a<<","<<d.b<<","<<d.y0<<","<<d.y1<<","<<d.axis<<","<<d.steps<<","<<quoted(d.material)<<"]";
   });
   out<<",\"obstacles\":";
-  arrayJSON(out,obstacles,[&](const auto& o){arrayJSON(out,o,[&](float x){out<<x;});});
+  auto bounds=[&](const auto& o){arrayJSON(out,o,[&](float x){out<<x;});};
+  arrayJSON(out,obstacles,bounds);
+  out<<",\"parkedCars\":";
+  arrayJSON(out,parkedCars,bounds);
   out<<"}\n";
 }
 struct Wall {
@@ -104,6 +107,11 @@ void deck(float l,float r,float a,float b,float y0,float y1,const string& mat="p
     if(steps){
       float f=y<h?t:u;
       face("sill",corner(f,0,min(y,h)),corner(f,1,min(y,h)),corner(f,1,hi),corner(f,0,hi));
+      if(mat=="pale"){
+        float out=f+(y<h?-1:1)*.018f/(axis==0?b-a:r-l);
+        face("slate",corner(out,0,hi-.041),corner(out,1,hi-.041),corner(out,1,hi-.017),corner(out,0,hi-.017));
+        face("trim",corner(out,0,hi-.017),corner(out,1,hi-.017),corner(f,1,hi),corner(f,0,hi));
+      }
       float edge=f+(y<h?1:-1)*.039f/(axis==0?b-a:r-l);
       face("trim",corner(f,0,hi+.007f),corner(f,1,hi+.007f),corner(edge,1,hi+.007f),corner(edge,0,hi+.007f));
     }
@@ -122,7 +130,7 @@ void rail(P a,P b,int mode=0){
   for(int i=0;i<=count;i++){
     float t=i/float(count),y=a.y+t*(b.y-a.y);
     P p=w.at(w.l*t,y,0);
-    box("metal",p.x,p.y-.14,p.z,.063,h+.16,.063);
+    box(mode==1?"inox":"metal",p.x,p.y-.14,p.z,.063,h+.16,.063);
     box("base",p.x,p.y,p.z,.126,.065,.126);
   }
   for(float offset:{.3f,.57f,h}){
@@ -130,7 +138,7 @@ void rail(P a,P b,int mode=0){
     P A=w.at(0,a.y+offset,-s),B=w.at(w.l,b.y+offset,-s);
     P C=w.at(w.l,b.y+offset,s),D=w.at(0,a.y+offset,s);
     face("aluminum",A,B,C,D);
-    for(float d:{s,-s})face("metal",w.at(0,a.y+offset,d),w.at(w.l,b.y+offset,d),w.at(w.l,b.y+offset-2*s,d),w.at(0,a.y+offset-2*s,d));
+    for(float d:{s,-s})face(mode==1?"inox":"metal",w.at(0,a.y+offset,d),w.at(w.l,b.y+offset,d),w.at(w.l,b.y+offset-2*s,d),w.at(0,a.y+offset-2*s,d));
   }
   obstacles.push_back({min(a.x,b.x)-.036f,max(a.x,b.x)+.036f,min(a.z,b.z)-.036f,max(a.z,b.z)+.036f});
 }
@@ -226,10 +234,10 @@ void paths(){
   }
   rail({-30.47,8.146,169.37},{-27.33,8.146,169.37});
   deck(-51,-28,128,136,3.1,3.1,"asphalt");
-  deck(-28,-22,128,136,3.1,3.1,"pale");
+  deck(-28,-22,128,136,3.1,3.1,"path");
   deck(-40,-28,136,154,3.1,3.1,"asphalt");
   deck(-28,-20,136,154,3.1,3.1,"pale");
-  deck(-22,-11.89,127.05,132.85,3.1,3.1,"pale");
+  deck(-22,-11.89,127.05,132.85,3.1,3.1,"path");
   deck(-40,-20,154,161,3.1,3.1,"path");
   deck(-41,40.5,41.5,42,0,0,"pale");
 }
@@ -303,7 +311,7 @@ void skin(int id,float bottom,int storeys,float pitch,const string& finish,float
     w.bar("trim",-.07,w.l+.07,roof+.11,roof+.38,-.26,.34);
     w.bar("base",0,w.l,bottom-.21,bottom+.58,-.15,.19);
     if(w.l<1.09)continue;
-    if((id==0&&j>=9)||(id==2&&(j==0||j>=15))||(id==3&&j==5))continue;
+    if((id==13&&j==8)||(id==14&&j==6)||(id==0&&j>=9)||(id==2&&(j==0||j>=15))||(id==3&&j==5))continue;
     bool ribbed=id==0&&(j<8),curved=id==2;
     for(int level=0;level<storeys;level++){
       float y=bottom+level*pitch,low=y+.86f,top=y+pitch-.58f;

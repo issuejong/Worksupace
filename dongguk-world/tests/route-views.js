@@ -4,7 +4,7 @@ import {Scene,PerspectiveCamera} from 'three'
 import {world} from '../src/world.js'
 import {renderer} from '../src/renderer.js'
 import {student} from '../src/student.js'
-import {ground,blocked,cameraRoom,stops} from '../src/walk.js'
+import {ground,blocked,cameraRoom,shoulderRatio,stops} from '../src/walk.js'
 const points=[
   stops[0],{x:-1.55,z:5,yaw:-.043,pitch:-.17},
   {x:-46,z:35.3,yaw:-1.18,pitch:-.234},{x:-100,z:33.6,yaw:-1.57,pitch:0},
@@ -29,11 +29,12 @@ for(const [i,p] of points.entries()){
   p.y=ground(p.x,p.z)
   if(blocked(p.x,p.z))throw Error('Blocked view '+i)
   p.facing=p.yaw
-  const f=Math.sin(p.yaw),z=Math.cos(p.yaw),r=cameraRoom(p,f,z,4.45,p.pitch)
+  const f=Math.sin(p.yaw),z=Math.cos(p.yaw),side=shoulderRatio(w/h),r=cameraRoom(p,f,z,4.45,p.pitch,side)
   const eye=r<1.58,d=eye?0:r
   camera.setViewOffset(w,h,0,eye?0:-h*.098,w,h)
-  camera.position.set(p.x-f*d,p.y+(eye?1.62:1.29)+d*Math.tan(p.pitch),p.z-z*d)
-  camera.lookAt(p.x+f,p.y+(eye?1.62:1.29)-Math.tan(p.pitch),p.z+z)
+  const x0=p.x-z*d*side,z0=p.z+f*d*side
+  camera.position.set(x0-f*d,p.y+(eye?1.62:1.29)+d*Math.tan(p.pitch),z0-z*d)
+  camera.lookAt(x0+f,p.y+(eye?1.62:1.29)-Math.tan(p.pitch),z0+z)
   pose(p,.016,3,0,!eye)
   gpu.render(scene,camera,p,!eye)
   const c=document.createElement('canvas')
