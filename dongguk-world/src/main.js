@@ -189,7 +189,7 @@ function input(){
       renderDirty=true;return
     }
     if(drag?.id!==e.pointerId)return
-    const gain=e.pointerType==='touch'?-.007:e.pointerType==='mouse'?.0046:.007
+    const gain=e.pointerType==='mouse' ? -.0046 : e.pointerType==='touch' ? -.007 : .007
     p.yaw+=(e.clientX-drag.x)*gain
     p.pitch=clamp(p.pitch-(e.clientY-drag.y)*gain*.72,first?-1.16:-.87,1.03)
     drag.x=e.clientX;drag.y=e.clientY;renderDirty=true
