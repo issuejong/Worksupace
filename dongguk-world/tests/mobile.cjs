@@ -67,7 +67,7 @@ async function check(){
     await page.waitForFunction(()=>parseFloat(document.querySelector('#headingTo svg').style.transform.slice(7))<-.4)
     assert.ok(Math.abs(await bearing()+82*.007)<.05,'touch drag turns right')
     await tap('#headingTo')
-    // A mouse on a touch-capable device uses the same direction at its own sensitivity.
+    // A mouse on a touch-capable device shares the horizontal direction only.
     await page.mouse.move(161,386)
     await page.mouse.down()
     await page.mouse.move(243,386)
