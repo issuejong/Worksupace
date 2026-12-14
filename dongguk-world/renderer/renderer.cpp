@@ -86,7 +86,7 @@ struct Camera {
 };
 struct {
   Frame scene,wide,near,character,cube,skyline;
-  Texture fallbackCube,white,grass,skyTexture;
+  Texture fallbackCube,white,grass,skyTexture,groundShade;
   Matrix wideLight,nearLight,playerLight;
   V3 sun{},detailOrigin{},probeOrigin{};
   Program lit,cast,post,sky;
@@ -118,7 +118,7 @@ void setupShaders(){
   one(l.slot("image"),0);one(l.slot("turf"),1);
   one(l.slot("region"),2);one(l.slot("detail"),3);
   one(l.slot("person"),4);one(l.slot("probe"),5);
-  one(l.slot("normalMap"),6);one(l.slot("armMap"),7);one(l.slot("canopy"),8);
+  one(l.slot("normalMap"),6);one(l.slot("armMap"),7);one(l.slot("canopy"),8);one(l.slot("groundShade"),9);
   r.ldata=l.slot("surfaceData");
   three(l.slot("sun"),r.sun.x,r.sun.y,r.sun.z);
   two(l.slot("texel"),1.f/r.wide.width,1.f/r.near.width);
@@ -166,7 +166,7 @@ void worldPass(const Camera& camera,bool probe){
   r.wide.depth.activate(2);r.near.depth.activate(3);r.character.depth.activate(4);
   (probe?r.fallbackCube:r.cube.image).activate(5,CUBE);
   int lastKind=-1,lastMap=-1,lastData=-1;
-  r.white.activate(6);r.white.activate(7);r.skyline.depth.activate(8);
+  r.white.activate(6);r.white.activate(7);r.skyline.depth.activate(8);r.groundShade.activate(9);
   bool culled=false;
   // Moving objects and architecture write depth before the overdraw-heavy foliage.
   for(int pass=0;pass<3;pass++){
@@ -175,6 +175,11 @@ void worldPass(const Camera& camera,bool probe){
       if(!m.visible || (probe&&m.dynamic))continue;
       if((m.dynamic?0:m.kind==6?2:1)!=pass)continue;
       if(!m.dynamic&&!frustum.intersects(m.center,m.radius))continue;
+      if(m.kind==27){
+        const auto offset=camera.eye-m.center;
+        const float limit=m.radius+13.f;
+        if(probe||dot(offset,offset)>limit*limit)continue;
+      }
       bool culling=m.dynamic;
       if(culling!=culled){
         if(culling)enable(CULL);else disable(CULL);
@@ -221,19 +226,19 @@ void postPass(){
 }
 } // namespace
 PUBLIC(start) void start(int mobile,int maxTex,int white){
-  r.sun=normalize({-58,74.5f,-34});r.eco=mobile;
+  r.sun=normalize({52,78.f,-47});r.eco=mobile;
   int shadow=maxTex<2048?1024:2048;
   r.wide.init(shadow,shadow,true);
-  int local=mobile?1280:shadow;
+  int local=mobile?1536:shadow;
   if(local>maxTex)local=1024;
   r.near.init(local,local,true);
   r.character.init(384,384,true);
   r.skyline.init(shadow,shadow,true,false,true);
-  int face=mobile?128:256;
+  int face=mobile?192:320;
   r.cube.init(face,face,false,true);
   r.fallbackCube.init(CUBE,LINEAR,false);
   for(int i=0;i<6;i++)allocate(FACE+i,RGBA8,1,1,RGBA,BYTE);
-  r.white={static_cast<ID>(white)};
+  r.white={static_cast<ID>(white)};r.groundShade=r.white;
   enable(DEPTH_TEST);depthFunc(LESS);cullFace(BACK);
   clearColor(.66f,.78f,.89f,1.f);
   setupShaders();
@@ -247,6 +252,7 @@ PUBLIC(texture) ID texture(uint index,int flip,int wrap,int slot,int linear){
   picture(TEX,linear?RGBA8:SRGB8_ALPHA8,index,flip);
   mipmaps(TEX);anisotropy(TEX,4);
   if(slot==1)r.grass=t;
+  if(slot==3)r.groundShade=t;
   if(slot==2){r.skyTexture=t;param(TEX,WRAP_T,CLAMP);}
   return t.handle;
 }
@@ -300,9 +306,9 @@ PUBLIC(frame) void frame(float x,float y,float z,float dx,float dy,float dz,
     depthPass(top,r.skyline,false);
   }
   V3 delta=walker-r.detailOrigin;
-  if(r.initial||dot(delta,delta)>18*18){
+  if(r.initial||dot(delta,delta)>15*15){
     r.detailOrigin=walker;
-    r.nearLight=sunProjection(walker,r.sun,43,210);
+    r.nearLight=sunProjection(walker,r.sun,36,210);
     depthPass(r.nearLight,r.near,false);
   }
   r.playerLight=sunProjection(walker+V3{0,.64f,0},r.sun,2.09f,14);

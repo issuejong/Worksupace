@@ -1,6 +1,7 @@
 import data from './areas.json' with {type:'json'}
 
-export const {outlines,decks,obstacles}=data
+export const {outlines,decks,parkedCars}=data
+export const obstacles=[...data.obstacles,...parkedCars]
 const edges=outlines.filter(a=>a.kind==='building').map(({name,pts})=>{
   const xx=pts.map(p=>p[0]),zz=pts.map(p=>p[1])
   return {name,pts,minX:Math.min(...xx),maxX:Math.max(...xx),minZ:Math.min(...zz),maxZ:Math.max(...zz)}

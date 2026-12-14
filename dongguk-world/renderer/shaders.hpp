@@ -24,9 +24,10 @@ void main(){
   float u=.594970703+atan(sun.x*v.z-sun.z*v.x,dot(sun.xz,v.xz))*.15915494;
   float h=clamp(acos(e)*.63661977,.001,.999);
   vec3 hdr=(exp2(textureLod(skyTexture,vec2(u,h),.13).rgb*6.)-1.)*.125;
-  vec3 c=hdr*vec3(1.88,2.27,2.74);
+  vec3 c=hdr*vec3(1.49,2.37,3.74);
   vec3 cloud=c/(.92+c)*1.32;
-  vec3 sky=mix(vec3(.653,.799,.949),cloud,smoothstep(.0,.22,e));
+  vec3 sky=mix(vec3(.71,.843,.992),cloud,smoothstep(.0,.31,e));
+  sky*=mix(vec3(.9,.96,1.),vec3(.56,.79,1.),smoothstep(.11,.74,e)*(1.-smoothstep(.29,.82,cloud.r)));
   sky+=vec3(1.,.84,.62)*(.115*pow(mu,8.)+.38*pow(mu,550.)+3.7*pow(mu,3200.));
   frag=vec4(sky,1.);
 })";
@@ -77,7 +78,7 @@ out vec4 frag;
 uniform vec3 eye,base,sun,walker;
 uniform mat4 light0,light1,light2;
 uniform sampler2DShadow region,detail,person;
-uniform sampler2D image,turf,normalMap,armMap;
+uniform sampler2D image,turf,normalMap,armMap,groundShade;
 uniform highp sampler2D canopy;
 uniform int surfaceData;
 uniform samplerCube probe;
@@ -107,10 +108,10 @@ vec3 forest(vec3 p,vec3 bark,float d){
 }
 vec3 tone(vec3 x){
   // Preserve chroma and detail in shadowed cloth before rolling off highlights.
-  vec3 a=max(vec3(0.),x*.89);
+  vec3 a=max(vec3(0.),x*.93);
   vec3 mappedColor=a*(1.36*a+.295)/(a*(1.25*a+.71)+.215);
   vec3 t=clamp(mappedColor,0.,1.);
-  return t*.99+vec3(.0032,.0036,.0045);
+  return t*.986+vec3(.0023,.0025,.0032);
 }
 vec3 projected(mat4 light,vec3 point){return (light*vec4(point,1.)).xyz*.5+.5;}
 bool inView(vec3 p){return all(lessThan(abs(p-.5),vec3(.498)));}
@@ -130,7 +131,7 @@ float skylineAO(vec3 p,vec3 n){
     occ+=weight*smoothstep(r*.13,r*1.47,h)*(1.-.64*smoothstep(2.,10.,h));
     q=mat2(-.7374,.6755,-.6755,-.7374)*q;
   }
-  return 1.-.079*occ;
+  return max(.25,1.-.109*occ);
 }
 float sunlit(vec3 p,vec3 n,float ndl){
   float angle=1.-ndl;
@@ -139,7 +140,7 @@ float sunlit(vec3 p,vec3 n,float ndl){
   float light=1.;
   // The second pass covers a neighbourhood around the walker.
   if(inView(p1)){
-    float h=texel.y;
+    float h=texel.y*1.17;
     light=.25*(texture(detail,p1+vec3(.93*h,.31*h,0.))+
                texture(detail,p1+vec3(-.31*h,.93*h,0.))+
                texture(detail,p1+vec3(-.93*h,-.31*h,0.))+
@@ -204,7 +205,10 @@ vec3 room(vec3 view,vec3 n){
   vec3 wall=mix(vec3(.046,.05,.044),vec3(.084,.077,.061),variation);
   wall*=mix(.4,1.,smoothstep(.8,3.,hit.y));
   float row=step(.9,fract(hit.x*1.64))*step(5.89,hit.z);
-  return wall*(1.-.4*row)+lamp*vec3(.47,.45,.38)*step(.3,variation);
+  float blind=step(.61,variation)*smoothstep(.58,.62,p.y/pitch+.41*(variation-.7));
+  float ribs=sin(face.y*112.)*(1.-smoothstep(.012,.059,fwidth(face.y)));
+  vec3 cloth=vec3(.097,.125,.132)*(.91+.18*ribs);
+  return mix(wall*(1.-.4*row)*.56+lamp*vec3(.25,.24,.197)*step(.43,variation),cloth,blind);
 }
 void main(){
   vec3 N=normalize(wn);
@@ -222,44 +226,90 @@ void main(){
   float bump=dot(color,vec3(.3,.6,.1)),amt=.0;
   if(kind==1){
     // Roadside paving and grass lattice. Fade the grid near the sub-pixel limit.
-    vec2 p=uv*2.4,q=p/.235;
+    vec2 p=uv*2.4,q=p/.188;
     vec2 c=abs(fract(q)-.5);
     float m=max(c.x,c.y);
     float aa=clamp(fwidth(m)*.65,.013,.24);
-    float gap=1.-smoothstep(.258-aa,.282+aa,m);
-    float line=smoothstep(.475-aa,.475+aa,m);
-    vec3 lawn=texture(turf,p/4.4).rgb*vec3(.8,1.4,.74);
-    vec3 paver=color*.43+vec3(.17,.178,.17);
-    float rim=smoothstep(18.,21.,max(abs(wpos.x),abs(wpos.z)))*(1.-step(34.,abs(wpos.x)))*(1.-step(35.,abs(wpos.z)));
-    color=mix(color*.8+vec3(.059),mix(paver*(1.-.36*line),lawn,gap),rim);
-    bump=bump*.94-.47*gap*rim;amt=.018;rough=.74;
+    float line=smoothstep(.28-aa,.28+aa,m);
+    vec3 lawn=texture(turf,p/3.75).rgb*vec3(.72,1.25,.61);
+    vec3 paver=color*.31+vec3(.289,.27,.226);
+    vec2 centre=vec2(-2.,15.6);
+    float disk=length(wpos.xz-centre);
+    vec2 edge=abs(wpos.xz);
+    float rim=step(29.,max(edge.x,edge.y))*(1.-step(32.2,edge.x))*(1.-step(34.1,edge.y));
+    // Rectangular slabs, patchy grass cells on approach and the circular
+    // apron are separate finishes. Do not continue the lattice up the hill.
+    vec2 st=wpos.xz;
+    vec2 unit=st.y>125.?vec2(.39,.198):vec2(.62,.42);
+    vec2 grid=st/unit;
+    vec2 cut=abs(fract(grid+.5)-.5)*unit;
+    vec2 filterSize=clamp(fwidth(st)*.45,vec2(.0007),vec2(.055));
+    vec2 lines=1.-smoothstep(vec2(.0045)-filterSize,vec2(.0045)+filterSize,cut);
+    float seam=max(lines.x,lines.y);
+    float slab=hash(floor(grid));
+    vec3 floorColor=mix(vec3(.301,.291,.278),vec3(.469,.448,.422),slab);
+    floorColor*=.722+.212*ridgeNoise(st*1.91)+.265*ridgeNoise(st*53.)+.19*ridgeNoise(st*.53);
+    floorColor=mix(floorColor,vec3(.426,.407,.388),1.-smoothstep(5.89,6.46,disk));
+    floorColor*=1.-.39*seam;
+    // Grass blocks around the circular beds. Keep the diagonal stone
+    // walks intact: quantizing a diagonal boundary creates a sawtooth.
+    float dist=min(disk,length(st+vec2(2.,16.)));
+    float border=step(7.18,dist)*(1.-step(9.45,dist))*step(6.21,abs(st.x+2.));
+    float lattice=max(rim,border);
+    float live=smoothstep(.28,.67,ridgeNoise(st*.82));
+    float grassFill=mix(.33,.99,live);
+    vec3 infill=mix(vec3(.178,.148,.089),lawn,grassFill);
+    float block=(1.-line)*(.75+.25*hash(floor(q)));
+    float cutoff=smoothstep(.28,.83,max(fwidth(q.x),fwidth(q.y)));
+    block=mix(block,.274,cutoff);
+    color=mix(floorColor,mix(infill,paver,block),lattice);
+    bump=mix(.105*slab-.29*seam,bump*.75+.37*block,lattice);
+    amt=.019;rough=.74;
   }else if(kind==2){
-    color=color*.79+vec3(.071,.069,.062);
-    amt=.008;rough=.77;
+    vec2 st=abs(N.x)>.67?wpos.zy:wpos.xy;
+    float joint;
+    float scale=wpos.z>54.&&abs(wpos.x-.38)<5.?.212:.265;
+    vec3 rock=stoneBlocks(color*.82+vec3(.057,.055,.053),st,vec2(1.82,1./scale),.019,.33,joint);
+    float relief=ridgeNoise(st*vec2(14.,33.));
+    float wash=ridgeNoise(st*vec2(2.87,.286));
+    color=rock*(.72+.17*wash+.296*relief);
+    bump+=.19*relief-.27*joint;amt=.022;rough=.81;
   }else if(kind==3){
     amt=.026;rough=.93;
-    color*=mix(.75,1.12,texture(image,uv*.28).g);
+    float wash=ridgeNoise(wpos.xz*.62);
+    float soil=ridgeNoise(wpos.xz*vec2(2.19,1.38));
+    float blade=ridgeNoise(wpos.xz*vec2(87.,48.));
+    color*=vec3(.91,1.,.82)*(.46+.44*wash+.18*soil+.48*blade);
+    float humus=smoothstep(.49,.81,.54*soil+.46*wash);
+    if(wpos.z>42.&&wpos.z<55.)color=mix(color,vec3(.149,.086,.047),humus*.92);
+  }else if(kind==27){
+    if(d>13.)discard;
+    if(N.y<0.)N=-N;
+    color*=.7+.62*ridgeNoise(wpos.xz*.65);
+    rough=.94;
   }else if(kind==4){
-    color=color*.88+.021;amt=.021;rough=.89;
+    float age=ridgeNoise(wpos.xz*.353)*.52+ridgeNoise(wpos.xz*1.19)*.48;
+    color=(color*.89+vec3(.033,.031,.028))*(.716+.53*age);
+    amt=.016;rough=.819;
   }else if(kind==5){
     // Glass colour and Venetian blind variation by pane.
     vec2 pane=abs(N.x)>.6?wpos.zy:wpos.xy;
     float blind=hash(floor(pane*vec2(.83,.27)));
     float slat=.5+.5*sin(70.*pane.y);
-    color=color*.54+vec3(.021,.029,.037)*(1.+blind+slat*.17);
+    color=color*.27+vec3(.009,.013,.017)*(.59+blind+slat*.08);
     // Blue-green coated glass reflects less of the sun than the dark bronze glazing.
     if(base.g>1.34*base.r || base.g>.17){
-      color+=vec3(.012,.064,.058)*(.27+blind);
+      color+=vec3(.007,.032,.024)*(.31+blind);
       metal=.46;rough=.23;
     }else{metal=.76;rough=.18;}
   }else if(kind==6){
     if(map.a<.35)discard;
     // A rounded branch normal helps neighbouring cutouts read as one crown.
     vec2 radial=uv*2.-1.;
-    vec3 bent=mix(vec3(0.,.89,0.),N,.39);
-    N=normalize(bent+vec3(radial.x*.29,radial.y*.26,-radial.x*.34));
-    color=mix(vec3(dot(color,vec3(.28,.57,.15))),color,.81);
-    color*=.89+.13*radial.y+.22*dot(radial,radial);rough=.98;
+    vec3 bent=vec3(radial.x*.13,.83+radial.y*.21,radial.x*-.22);
+    N=normalize(bent+wn*.165);
+    color=mix(vec3(dot(color,vec3(.28,.57,.15))),color,.88);
+    color*=.76+.34*radial.y+.35*dot(radial,radial);rough=.95;
   }else if(kind==7){
     color+=vec3(.028,.022,.019);amt=.016;rough=.93;
   }else if(kind==9){
@@ -336,20 +386,31 @@ void main(){
     float grain=ridgeNoise(wpos.xz*37.);
     color*=.89+.15*grain+.067*ridgeNoise(wpos.xz*1.27);
     bump=grain*.11-joint*.45;rough=.72;amt=.013;
+  }else if(kind==24||kind==26){
+    vec2 st=wpos.xz;
+    float fleck=ridgeNoise(st*74.);
+    float wear=ridgeNoise(st*3.21)*.5+.29*ridgeNoise(st*11.)+.21*fleck;
+    float chip=smoothstep(.57,.737,wear);
+    vec3 paint=color*(.89+.23*fleck);
+    color=mix(paint,vec3(.186,.165,.154),chip*.82);
+    bump=.26*fleck-.31*chip;amt=.011;rough=.87;
+  }else if(kind==25){
+    rough=.238;metal=.416;
   }else if(kind==16){
     vec2 st=abs(N.x)>.7?wpos.zy:wpos.xy;
     float joint;
-    color=stoneBlocks(color,st,vec2(1.52,1.35),.012,.23,joint);
+    color=stoneBlocks(color,st,vec2(1.34,1.282),.0085,.37,joint);
     color*=.947+.092*hash(floor(st*386.));
     rough=.646;
   }
   float fade=1.-smoothstep(11.,48.,d);
   if((surfaceData&1)==1 && baking==0){
     vec3 detailNormal=texture(normalMap,uv).rgb;
-    float weight=kind==2?1.33:(kind==3?.5:.73);
+    float weight=kind==2?1.62:(kind==3?.52:kind==1?.115:.71);
     N=sampleMicroNormal(N,detailNormal,weight*fade);
+    if(kind==1||kind==2)N=roughNormal(N,bump,amt*fade);
   }else if(amt>0.)N=roughNormal(N,bump,amt*fade);
-  if((surfaceData&2)==2){
+  if((surfaceData&2)==2&&kind!=1){
     vec3 orm=texture(armMap,uv).rgb;
     rough=mix(rough,orm.g,.73);
     amb=mix(1.,orm.r,.74);
@@ -365,27 +426,38 @@ void main(){
   float k=(rough+1.)*(rough+1.)*.125;
   float G=.25/max(.002,(NoL*(1.-k)+k)*(NoV*(1.-k)+k));
   vec3 energy=F*G*D;
-  vec3 direct=(color*(1.-metal)*(1.-F)/pi+energy)*vec3(2.85,2.69,2.39)*NoL*sh;
+  vec3 direct=(color*(1.-metal)*(1.-F)/pi+energy)*vec3(3.57,3.32,2.96)*NoL*sh;
   if(baking==0&&d<58.&&kind!=6&&kind!=14&&kind!=5){
     float ao=skylineAO(wpos,N);
     amb*=mix(ao,1.,smoothstep(31.,58.,d));
     direct*=mix(.65,1.,ao);
   }
   float hemi=.5+.5*N.y;
-  vec3 indirect=mix(vec3(.265,.211,.163),vec3(.39,.51,.685),hemi);
-  indirect*=mix(.82,1.05,sh);
+  vec3 indirect=mix(vec3(.279,.219,.179),vec3(.337,.465,.638),hemi);
+  indirect*=mix(.76,1.056,sh);
   vec3 result=direct+color*indirect*amb;
   if(kind==6){
-    result+=color*vec3(.36,.46,.17)*pow(saturate(dot(-V,sun)),2.)*(.3+.7*sh);
+    float through=pow(saturate(dot(-V,sun)),2.);
+    result+=color*vec3(.79,.845,.39)*(.23+through)*(.62+.38*sh);
   }
   if(kind==14)result+=color*.123*pow(1.-NoV,3.);
   if(kind==5 && baking==0){
-    if(abs(N.y)<.14)result+=room(V,N)*.42*(1.-smoothstep(20.,50.,d));
+    if(abs(N.y)<.14)result+=room(V,N)*.61*(1.-smoothstep(23.,58.,d));
     vec3 r=reflect(-V,N);
-    r.y+=.0027*sin(wpos.y*2.)+.0033*sin((wpos.x+wpos.z)*2.8);
-    vec3 skyline=textureLod(probe,r,.42).rgb;
+    vec2 face=abs(N.x)>.7?wpos.zy:wpos.xy;
+    float paneOffset=hash(floor(face/vec2(1.32,1.66)))-.5;
+    r.y+=.0067*sin(wpos.y*2.)+.0048*sin((wpos.x+wpos.z)*2.8)+.021*paneOffset;
+    vec3 skyline=textureLod(probe,r,.135).rgb;
     float fresnel=pow(1.-NoV,3.);
-    result+=skyline*skyline*vec3(.38,.49,.59)*(.61+fresnel);
+    float coating=base.g>.054?.49:.31;
+    if(wpos.z>54.&&wpos.z<60.&&abs(wpos.x)<45.)coating*=.54;
+    result+=skyline*vec3(.33,.471,.532)*(.88+paneOffset*.27)*(coating+fresnel);
+  }else if(kind==25&&baking==0){
+    result+=textureLod(probe,reflect(-V,N),1.26).rgb*(.085+.39*pow(1.-NoV,3.));
+  }
+  if(kind==1||kind==3||kind==4||kind==9||kind==27){
+    float coverage=texture(groundShade,(wpos.xz+vec2(168.,66.))/256.).r;
+    result*=mix(1.,coverage,smoothstep(.48,.85,N.y));
   }
   // Contact softens around the soles as the walker steps off each riser.
   if(baking==0&&kind!=14&&N.y>.67&&d<8.){
@@ -393,7 +465,7 @@ void main(){
     float r2=dot(feet,feet);
     result*=1.-.52*exp(-15.*r2)-.18*exp(-2.3*r2);
   }
-  float fog=1.-exp(-.000014*d*d);
+  float fog=1.-exp(-.0000062*d*d);
   vec3 colorOut=mix(tone(result*1.07),vec3(.677,.783,.92),fog);
   frag=vec4(colorOut,1.);
 })";

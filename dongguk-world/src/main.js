@@ -6,7 +6,7 @@ import {student} from './student.js'
 import {paint,pickSpot} from './map.js'
 import {gunzipSync} from 'three/addons/libs/fflate.module.js'
 import {useGraph,findRoute,follow,remaining,distance} from './route.js'
-import {advance,clamp,ground,cameraRoom,stops,place} from './walk.js'
+import {advance,clamp,ground,cameraRoom,shoulderRatio,stops,place} from './walk.js'
 
 const $=s=>document.querySelector(s)
 const view=$('#view'),hud=$('#hud'),sheet=$('#sheet'),stick=$('#stick'),knob=$('#stick i')
@@ -274,7 +274,8 @@ async function start(){
       }
     }
     p.y+=(ground(p.x,p.z)-p.y)*(1-Math.exp(-dt*26))
-    const d=cameraRoom(p,fx,fz,zoom,p.pitch)
+    const side=shoulderRatio(camera.aspect)
+    const d=cameraRoom(p,fx,fz,zoom,p.pitch,side)
     actual=Math.min(d,actual+(d-actual)*(1-Math.exp(-dt*10)))
     const eye=first||actual<1.58
     const reach=eye?0:actual
@@ -285,8 +286,9 @@ async function start(){
       camera.userData.offset=offset
       camera.setViewOffset(innerWidth,innerHeight,0,-innerHeight*offset,innerWidth,innerHeight)
     }
-    camera.position.set(p.x-fx*reach,p.y+height+reach*Math.tan(p.pitch),p.z-fz*reach)
-    camera.lookAt(p.x+fx,p.y+height-Math.tan(p.pitch),p.z+fz)
+    const x=p.x-fz*reach*side,z=p.z+fx*reach*side
+    camera.position.set(x-fx*reach,p.y+height+reach*Math.tan(p.pitch),z-fz*reach)
+    camera.lookAt(x+fx,p.y+height-Math.tan(p.pitch),z+fz)
     studentPose(p,dt,ms*.001,speed,!eye)
     renderer.render(scene,camera,p,!eye)
     if(route.length)direction()

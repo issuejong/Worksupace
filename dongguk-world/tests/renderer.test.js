@@ -33,12 +33,12 @@ function device(){
   const buf=new Float32Array(gpu.memory.buffer,base,gpu.capacity()/4)
   const indices=new Uint32Array(gpu.memory.buffer,base+3*44,3)
   const identity=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]
-  const add=(actor=0,z=4)=>{
+  const add=(actor=0,z=4,kind=0)=>{
     buf.fill(0,0,55)
     for(let i=0;i<3;i++)buf.set([i-1,i%2,z,0,0,1,0,0,1,1,1],i*11)
     indices.set([0,1,2])
     buf.set([...identity,1,1,1],36)
-    return gpu.mesh(3,3,1,0,0,0,0,actor,1,1,1,1,0,0,z,1)
+    return gpu.mesh(3,3,1,kind,0,0,0,actor,1,1,1,1,0,0,z,1)
   }
   const frame=x=>{
     log.length=0
@@ -60,6 +60,14 @@ test('C++ 렌더러가 첫 프레임에만 6방향 반사를 생성하고 시야
   assert.equal(frame(19),2)
   assert.equal(clears(),2)
   assert.equal(frame(38),8)
+})
+test('근거리 잔디는 가까이 있는 구역만 그린다',()=>{
+  const {gpu,add,frame}=device()
+  add(0,5,27)
+  add(0,15,27)
+  add(0,15,3)
+  frame(0)
+  assert.equal(gpu.triangles(),2)
 })
 test('1인칭에서는 캐릭터 드로우를 생략하고 잘못된 인덱스를 거부한다',()=>{
   const {gpu,frame,add,buf,identity,indices}=device()

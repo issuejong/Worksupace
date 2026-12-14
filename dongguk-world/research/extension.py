@@ -5,7 +5,8 @@ from pyproj import Transformer
 import sys
 
 selected = ('268231333','268231941','270031929','270032326','1346181912',
-            '270031932','272227727','272227728','272259352','272259353','272259519','272259520','272259521')
+            '270031932','272227727','272227728','272259352','272259353','272259519','272259520','272259521',
+            '268231221','270032444')
 doc = ET.parse(sys.argv[1])
 mapper = Transformer.from_crs(4326,5174,always_xy=True,allow_ballpark=False)
 nodes = {n.get('id'): mapper.transform(float(n.get('lon')),float(n.get('lat'))) for n in doc.findall('node')}

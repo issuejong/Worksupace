@@ -24,7 +24,7 @@ void tri(const string &key,P a,P b,P c){
     P n=cross(sub(b,a),sub(c,a));float l=len(n);
     if(l<.00001f) return;
     n={n.x/l,n.y/l,n.z/l};
-    float tile=key=="granite"?3.85f:key=="tile"?4.f:key=="grass"?4.8f:key=="path"?2.4f:7.f;
+    float tile=key=="granite"?2.72f:key=="tile"?4.f:key=="grass"?4.8f:key=="path"?2.4f:7.f;
     for(P p:{a,b,c}){
         float u=abs(n.x)>.7?p.z:p.x, v=abs(n.y)>.7?p.z:p.y;
         meshes[key].push_back({p,n,u/tile,v/tile});
@@ -94,18 +94,22 @@ void survey(){
 }
 // Window frames stand proud of the glass. Lintels and jambs cast real shadows.
 void window(float x,float y,float z,float w,float h,int panes,int seed){
-    box("sill",x,y-.085,z-.08,w+.34,h+.2,.23);
-    box("metal",x,y,z-.2,w+.07,h,.07);
-    for(int d:{-1,1})box("trim",x+d*(w*.5+.056),y-.08,z-.292,.11,h+.2,.29);
+    // Recessed dark sashes between stone jambs. Distinct inner metal
+    // rails and outer reveals catch sunlight at pedestrian viewing angles.
+    box("granite",x,y-.095,z-.05,w+.26,h+.2,.14);
+    box("metal",x,y,z-.165,w+.07,h,.084);
     float dx=w/panes;
     for(int j=0;j<panes;j++){
         float xx=x-w*.5f+(j+.5f)*dx;
-        box((seed+j*7)%5==1?"lit":"glass",xx,y+.05,z-.25,dx-.13,h-.1,.04);
-        if(j)box("trim",xx-dx/2,y,z-.29,.22,h,.35);
+        box((seed+j*7)%5==1?"lit":"glass",xx,y+.078,z-.218,dx-.16,h-.166,.025);
+        for(float t:{.315f,.699f})box("metal",xx,y+h*t,z-.261,dx-.117,.067,.076);
+        for(int d:{-1,1})box("slate",xx+d*(dx*.5-.053),y,z-.238,.048,h,.079);
+        if(j)box("sill",xx-dx/2,y,z-.228,.145,h,.235);
     }
-    box("metal",x,y+h*.66f,z-.286,w,.063,.06);
-    box("trim",x,y+h,z-.292,w+.34,.16,.33);
-    box("trim",x,y-.13,z-.28,w+.4,.14,.5);
+    for(int d:{-1,1})box("sill",x+d*(w*.5+.057),y-.08,z-.214,.108,h+.18,.256);
+    box("sill",x,y+h,z-.212,w+.32,.127,.249);
+    box("sill",x,y-.13,z-.222,w+.374,.124,.368);
+    box("base",x,y-.154,z-.357,w+.32,.035,.093);
 }
 void hall(){
     for(int side:{-1,1}){
@@ -114,13 +118,15 @@ void hall(){
         box("roof",x,14.22,65.85,w+.35,.23,14.55);
         box("trim",x,13.95,58.79,w,.23,.52);
         box("base",x,1,58.72,w,1.52,.45);
-        for(int i=0;i<5;i++){
-            float xx=x-w*.5f+(i+.5f)*w/5;
-            for(int j=0;j<3;j++)window(xx,3.06+j*3.81,58.8,3.21,2.57,3,i+j);
-            box("sill",xx-w/10,2.35,58.7,.36,11.7,.42);
-            box("metal",xx,2.55,72.96,3.5,10,.1);
-            box("base",xx-w/10,2.14,58.56,.53,.39,.43);
-            box("trim",xx-w/10,13.69,58.56,.54,.24,.43);
+        // Narrower paired openings terminate the runs of three.
+        for(int i=0;i<6;i++){
+            float pitch=w/6.f,xx=x-w*.5f+(i+.5f)*pitch;
+            int panes=i==0||i==5?2:3;
+            for(int j=0;j<3;j++)window(xx,3.06+j*3.81,58.8,panes*1.022f,2.5,panes,i+j);
+            if(i==2||i==4){
+                box("inox",xx-pitch/2,2.25,58.54,.109,11.52,.155);
+                for(int k=0;k<7;k++)box("base",xx-pitch/2,2.7+k*1.73,58.54,.137,.04,.189);
+            }
         }
         float end=side<0?-34.95f:38.f, ew=side<0?11.f:12.4f;
         box("granite",end,0,69.25,ew,14.45,28.4);
@@ -147,19 +153,43 @@ void hall(){
         box("granite",.38f+d*2.08f,7.34,55.75,.38,15.32,.8);
         box("glass",.38f+d*.91f,8.47,55.77,1.54,11.37,.22);
         box("metal",.38f+d*.91f,8.67,55.6,.065,10.94,.16);
-        for(int i=0;i<7;i++)box("metal",.38f+d*.91f,9.18+i*1.51,55.59,1.6,.06,.15);
+        for(int i=0;i<13;i++)box("metal",.38f+d*.91f,8.76+i*.883,55.59,1.6,.065,.15);
+        for(int j=0;j<3;j++){
+            float u=.38f+d*(1.73f+j*.094f);
+            box("sill",u,8.41,55.51-j*.036,.086,11.59,.43);
+            box("trim",.38,19.81+.134*j,55.47-j*.049,3.76+.13*j,.114,.47);
+        }
+        // Upper lights in the tower returns, visible from the library.
+        for(int k=0;k<6;k++){
+            if(k==1||k==5)continue;
+            float z=59.2f+k*1.55f,side=.38f+d*4.593f;
+            box("metal",side,16.62,z,.19,2.95,.91);
+            box("glass",side+d*.11,16.714,z,.057,2.74,.785);
+            for(int j=1;j<=2;j++)box("metal",side+d*.17,16.66+j*.93,z,.074,.069,.83);
+            for(int j:{-1,1})box("sill",side+d*.152,16.58,z+.496*j,.208,3.05,.088);
+        }
         box("glass",.38f+d*.94f,2.15,57.04,1.81,3.26,.12);
+        for(int j=0;j<4;j++)box("trim",.38f+d*(2.04f+j*.128f),2.15,55.21f-.04f*j,.12,2.675,.26);
         box("metal",.38f+d*.08f,2.15,56.91,.09,3.24,.12);
         box("brass",.38f+d*.25f,3.1,56.8,.05,.72,.09);
     }
     box("sill",.38,7.22,55.67,4.73,.31,1.11);
     box("sill",.38,8.24,55.67,4.73,.17,1.11);
-    box("sill",.38,8.25,55.54,.29,12.14,.43);
-    for(int i=-2;i<=2;i++)box("granite",.38+i*.77,22.65,56.19,.43,.55,.71);
+    box("sill",.38,7.02,55.54,.253,15.96,.47);
+    for(int j=-3;j<=3;j++){
+        box("sill",.38+j*.59,7.48,55.35,.532,.7,.21);
+        box("trim",.38+j*.59,7.49,55.217,.061,.68,.153);
+    }
+    for(float d:{-1.f,1.f})box("sill",.38+d*.125,7.6,55.21,.049,15.31,.12);
+    for(int j=0;j<4;j++)box(j%2?"sill":"granite",.38,20.64+.23*j,55.69,4.15,.215,.41+j*.093);
+    box("granite",.38,22.62,56.28,4.27,.42,1.16);
+    box("sill",.38,23.028,56.28,4.28,.126,1.23);
     for(int i=0;i<24;i++){
         auto edge=[](int j,float r,float z){
             float a=j*3.14159265f/24;
-            return P{.38f+r*cos(a),5.25f+r*sin(a),z};
+            // Two shoulders rise into a point beneath the central stone rib.
+            float s=sin(a);
+            return P{.38f+r*cos(a),4.81f+r*(s+.23f*s*s*s*s-.147f*abs(cos(a))*s),z};
         };
         P a=edge(i,2.04,55.25),b=edge(i+1,2.04,55.25);
         for(int j=0;j<4;j++){
@@ -170,10 +200,12 @@ void hall(){
         face("granite",a,edge(i,2.04,57.12),edge(i+1,2.04,57.12),b);
         face("granite",a,b,{b.x,7.4f,55.26},{a.x,7.4f,55.26});
     }
+    // Unequal stone courses give the stair nosings and treads separate shadows.
     for(int i=0;i<13;i++){
         float z=41.5f+i*.46f+(i>=7?1.7f:0.f);
         box("tile",.38,0,z+.23f,9.2,2.15*(i+1)/13,.46);
-        box("trim",.38,2.15*(i+1)/13-.04,z,9.2,.045,.075);
+        box("sill",.38,2.15*(i+1)/13-.035,z,9.2,.035,.061);
+        for(int j=-3;j<=3;j++)box("base",.38f+j*1.337f+(i%2)*.38f,2.15*(i+1)/13-.005,z+.216,.012,.008,.447);
     }
     box("tile",.38,0,45.57,9.2,2.15*7/13,1.7);
     box("tile",.38,0,53.34,9.2,2.15,8.34);
@@ -217,6 +249,11 @@ void mainHall(){
         box("metal",-46.17,.6,z,.1,.066,1.33);
         box("brass",-46.08,1.51,z+.43,.075,.86,.054);
     }
+    // Horizontal blades, roof edge and balustrade on the main hall.
+    for(float y:{8.09f,11.98f})for(int j=0;j<3;j++){
+        box("inox",-46.48,y+2.63+j*.185,-10.5,.52,.047,62.21);
+        box("inox",-66.12,y+2.63+j*.185,21.21,38.65,.047,.49);
+    }
     for(int j=0;j<3;j++)box("trim",-46.49,15.9f+.31f*j,-10.5,.08,.042,62.7);
     for(int j=0;j<42;j++)box("metal",-46.49,15.87,-41.f+j*1.5,.045,.67,.045);
     box("sill",-43,4.7,-.4,.38,.15,15.2);
@@ -231,18 +268,24 @@ void landscape(){
     }
     box("asphalt",0,-.08,38.25,99,.08,6.5);
     box("asphalt",-36,-.06,-3,7,.055,76);
-    box("asphalt",36,-.06,-3,7,.055,76);
+    box("asphalt",39,-.06,-3,13,.055,76);
     box("asphalt",0,-.09,-38.25,81,.079,6.5);
     box("path",-43,0-.1,-10.15,7,.1,62.7);
-    for(float x:{-39.22f,-32.8f,32.8f,39.22f})box("yellow",x,.002,0,.095,.008,70);
-    for(float z:{35.32f,41.19f,-35.32f,-41.19f})box("yellow",0,.002,z,65,.008,.11);
+    for(float x:{-39.22f,-32.8f})box("yellow",x,.002,0,.095,.008,70);
+    for(float z:{35.32f,-35.32f,-41.19f})box("yellow",0,.002,z,65,.008,.11);
+    box("chalk",0,.002,41.19,65,.008,.104);
+    for(int d:{-1,1})for(int i=0;i<7;i++){
+        box(i%2?"yellow":"chalk",.38+d*5.42,.011,35.5+i*.91,1.21,.014,.916);
+    }
+    // Crossing outside the library. The plaza edge is the painted red strip.
+    for(int i=0;i<8;i++)box("chalk",-38.94+i*.82,.006,38.24,.408,.014,3.54);
     for(int i=0;i<8;i++){
-        box("trim",.38,.002,35.57+i*.75,5,.01,.39);
+        box("chalk",.38,.01,35.57+i*.75,7.48,.012,.39);
         box("trim",-38.7+i*.75,.004,-.4,.4,.01,4.8);
     }
     for(int d:{-1,1}){
-        box("red",d*31.94,.001,0,1.11,.015,69.94);
-        box("red",0,.001,d*34.5,64,.018,1);
+        if(d<0)box("edgepaint",d*31.94,.001,0,1.11,.015,69.94);
+        box("edgepaint",0,.001,d*34.5,64,.018,1);
     }
     for(auto &p:site)if(p.kind=="grass")for(size_t i=0;i<p.p.size();i++){
         P a=p.p[i],b=p.p[(i+1)%p.p.size()];

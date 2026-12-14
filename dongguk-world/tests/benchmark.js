@@ -3,7 +3,7 @@ import {PerspectiveCamera,Scene} from 'three'
 import {world} from '../src/world.js'
 import {student} from '../src/student.js'
 import {renderer} from '../src/renderer.js'
-import {ground,cameraRoom,stops,advance} from '../src/walk.js'
+import {ground,cameraRoom,shoulderRatio,stops,advance} from '../src/walk.js'
 
 const canvas=document.getElementById('stage'),output=document.getElementById('results')
 const start=performance.now()
@@ -47,11 +47,14 @@ function render(t){
   const yaw=p.yaw+Math.max(0,local-2.9)*2.028
   const fx=Math.sin(yaw),fz=Math.cos(yaw),pitch=p.pitch+.09*Math.sin(t*.0018)
   p.y=ground(p.x,p.z)
-  const r=cameraRoom(p,fx,fz,4.45,pitch)
-  camera.position.set(p.x-r*fx,p.y+1.29+r*Math.tan(pitch),p.z-r*fz)
-  camera.lookAt(p.x,p.y+1.29,p.z)
-  pose(p,dt,sec,local<2.9?1.7:0,true)
-  gpu.render(scene,camera,p,true)
+  const side=shoulderRatio(w/h),r=cameraRoom(p,fx,fz,4.45,pitch,side)
+  const eye=r<1.58,d=eye?0:r,x=p.x-d*fz*side,z=p.z+d*fx*side
+  const y=p.y+(eye?1.62:1.29)
+  camera.setViewOffset(w,h,0,eye?0:-h*.098,w,h)
+  camera.position.set(x-d*fx,y+d*Math.tan(pitch),z-d*fz)
+  camera.lookAt(x+fx,y-Math.tan(pitch),z+fz)
+  pose(p,dt,sec,local<2.9?1.7:0,!eye)
+  gpu.render(scene,camera,p,!eye)
   if(sec>=lastReport){
     const stats=gpu.stats()
     if(stats.error)throw Error('GL '+stats.error)

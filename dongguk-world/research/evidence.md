@@ -105,3 +105,22 @@
 - 잘못 그린 계단 네 구간, 연결로, 부속 난간과 가로등, 근거 없는 방향 표지를 제거했다. [자동 시험](../tests/route.test.js)은 이전 갈림길의 보행면과 충돌, 신공학관에서 상록원·도서관 계단으로 가는 길과 역방향을 검증한다. 지도와 실제 이동에는 동일한 보행면을 사용한다.
 
 실측이나 현재 사진으로 확인되지 않은 신공학관 상부 현관과 건축 세부는 기존 모형의 한계다. 실제 건물의 증거로 사용하지 않는다.
+
+## 2026년 12월 14일 상공 사진과 거리뷰 대조
+
+[네이버 위성지도](https://map.naver.com/p?c=14137513.72,4517150.84,18.24,0,0,2,adh)와 [카카오맵 스카이뷰](https://map.kakao.com/?map_type=TYPE_SKYVIEW&urlLevel=2&q=%EB%8F%99%EA%B5%AD%EB%8C%80%ED%95%99%EA%B5%90%20%ED%8C%94%EC%A0%95%EB%8F%84)에서 광장의 여덟 갈래 길, 조형물과 건물의 상대 위치, 주차열 방향, 도서관 양쪽의 지붕과 보행로를 눈으로 비교했다. 두 화면 모두 국토지리정보원 표기가 있다. 촬영일과 촬영 플랫폼이 확인되지 않아 서로 다른 날짜에 위성이 촬영한 사진 두 장으로 간주할 수 없다. [구글맵 위성 레이어](https://www.google.com/maps/@37.5578434,126.9994465,280m/data=!3m1!1e3?hl=ko)는 이번 환경에서 도로와 지명만 표시돼 대조에서 제외했다.
+
+건물 윤곽에는 공개 OSM 자료를 쓰고, 거리뷰는 재료와 형상을 눈높이에서 확인하는 데 썼다. 아래 지점은 모두 네이버 거리뷰에 2026년 9월로 표시됐다. 사진을 웹에 싣거나 재질·메시 생성에 입력하지 않았다. 광장의 행사 장식과 임시 현수막은 생략했다.
+
+| 관찰 지점 | 모델에 반영한 내용 | 남은 차이 |
+| --- | --- | --- |
+| [팔정도 화단](https://map.naver.com/p/search/%EB%8F%99%EA%B5%AD%EB%8C%80%ED%95%99%EA%B5%90%20%ED%8C%94%EC%A0%95%EB%8F%84?c=17.00,0,0,0,adh&p=taiAO14-JVRer0uRcmAolQ,30,2,59,Float)과 [북쪽에서 본 조형물](https://map.naver.com/p/search/%EB%8F%99%EA%B5%AD%EB%8C%80%ED%95%99%EA%B5%90%20%ED%8C%94%EC%A0%95%EB%8F%84?c=17.00,0,0,0,adh&p=gJW1pWECIWEE6DOvLPguZA,161,3,43,Float) | 낮게 벌어진 소나무 가지, 밝은 활엽수, 석조물의 기둥과 매달린 장식, 코끼리상 둘레의 관목, 잔디 블록과 석판의 구분 | 조각 형상과 녹청, 나무 높이, 수량과 간격은 근사치다. |
+| [명진관 계단](https://map.naver.com/p/search/%EB%8F%99%EA%B5%AD%EB%8C%80%ED%95%99%EA%B5%90%20%ED%8C%94%EC%A0%95%EB%8F%84?c=17.00,0,0,0,adh&p=taiAO14-JVRer0uRcmAolQ,178,16,80,Float) | 석재 줄눈과 창의 세로 분할, 중앙 아치와 기둥, 계단 모서리와 양옆의 식재 | 현수막 뒤 창과 탑 상부, 창 깊이와 단수는 미측량이다. |
+| [법학관 앞](https://map.naver.com/p/search/%EB%8F%99%EA%B5%AD%EB%8C%80%ED%95%99%EA%B5%90%20%ED%8C%94%EC%A0%95%EB%8F%84?c=17.00,0,0,0,adh&p=LpUPip6l3jdNdiczpMHXuA,12,4,80,Float)과 [다향관 쪽 도로](https://map.naver.com/p/search/%EB%8F%99%EA%B5%AD%EB%8C%80%ED%95%99%EA%B5%90%20%ED%8C%94%EC%A0%95%EB%8F%84?c=17.00,0,0,0,adh&p=gJW1pWECIWEE6DOvLPguZA,78,7,80,Float) | 동쪽의 직각 주차면, 북쪽의 평행 주차열, 긴 유리창과 석재 띠, 처마와 기둥 | 차량 대수·색과 상세 치수는 특정 시각의 주차 현황을 재현하지 않는다. |
+| [중앙도서관 정문](https://map.naver.com/p/search/%EB%8F%99%EA%B5%AD%EB%8C%80%ED%95%99%EA%B5%90%20%ED%8C%94%EC%A0%95%EB%8F%84?c=17.00,0,0,0,adh&p=kZWcLhvXi9PbPJf3WAEFjg,-63.05,3.33,80,Float)과 [명진관 옆길](https://map.naver.com/p/search/%EB%8F%99%EA%B5%AD%EB%8C%80%ED%95%99%EA%B5%90%20%ED%8C%94%EC%A0%95%EB%8F%84?c=17.00,0,0,0,adh&p=maXUQj2ZUjJDaqfqp1F1hw,-174.11,-13.94,80,Float) | 원형 천창 아래 유리문의 가로·세로 틀과 청록색 판, 옆 목조 건물의 붉은 차양, 석축의 난간과 배수관 | 유리 안쪽은 반사와 가상 실내로 표현한다. |
+| [신공학관 아래 도로](https://map.naver.com/p/search/%EB%8F%99%EA%B5%AD%EB%8C%80%ED%95%99%EA%B5%90%20%ED%8C%94%EC%A0%95%EB%8F%84?c=17.00,0,0,0,adh&p=FBNFbA-vpWfx1ykcrTMYRA,138.89,59.85,80,Float) | 기존 차양과 기둥의 재질, 상부 보행로에서 보이는 식생과 유리 반사를 조정했다. | 같은 시기의 상부 출입구 정면을 확인하지 못했다. 기존 보행로에 새 갈림길을 추가하지 않았다. |
+| [상록원과 과학관 사이](https://map.naver.com/p/search/%EB%8F%99%EA%B5%AD%EB%8C%80%ED%95%99%EA%B5%90%20%ED%8C%94%EC%A0%95%EB%8F%84?c=17.00,0,0,0,adh&p=j-w9RPRobXlKGSYP2xlPMw,85,10,80,Float) | 곡면 차양과 외부 계단, 앞마당 포장, 과학관의 하부 창살과 상층의 깊은 차양, 배수관 | 두 건물 사이의 폭, 계단의 깊이, 층간 높이는 근사치다. |
+
+[다향관 윤곽](https://www.openstreetmap.org/way/270032444)과 [동쪽 복합 건물의 윤곽](https://www.openstreetmap.org/way/268231221)은 2020년 8월 23일에 수정된 OSM 객체다. 동쪽 객체의 명칭은 만해관이며 네이버 거리뷰에는 광장을 보는 면에 법학관이 표시된다. 원래 이름과 정점은 [배포 자료](../public/assets/paths.tsv)에 보존하고 광장 방향에 관찰한 외관을 적용했다. 전체 건물의 최신 명칭이나 높이를 확정한 것은 아니다. 배경용 건물에 새 출입 동선을 연결하지 않았다.
+
+[남산 디오라마](https://namsan-summit.bouncydell16.chatgpt.site/)의 근경과 [참고 글](https://gall.dcinside.com/mgallery/board/view/?id=ai_utilize&no=236888)에 나온 건물의 입체감은 유리 반사와 음영, 조경 밀도를 조정하는 데 참고했다. 외부 작품의 코드와 모델은 포함하지 않았다. [브라우저 화면과 확인 절차](2026-12-14/realism/README.md)에서 변경 전후를 비교할 수 있다.
