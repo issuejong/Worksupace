@@ -588,10 +588,11 @@ final class ReminderStore {
         return movedComponents
     }
 
-    func delete(_ task: DaymarkTask) async {
+    func delete(_ task: DaymarkTask) async -> Bool {
         if cloudSite != nil {
-            _ = await changeCloud("delete_task", CloudTask(id: task.id))
-            return
+            guard await changeCloud("delete_task", CloudTask(id: task.id)) else { return false }
+            tasks.removeAll { $0.id == task.id }
+            return true
         }
         do {
             let account = try requireAccount()
@@ -599,8 +600,10 @@ final class ReminderStore {
             try eventStore.remove(reminder, commit: true)
             tasks.removeAll { $0.id == task.id }
             reload()
+            return true
         } catch {
             errorMessage = error.localizedDescription
+            return false
         }
     }
 

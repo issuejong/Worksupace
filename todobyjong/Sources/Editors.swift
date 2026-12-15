@@ -9,6 +9,7 @@ struct TaskEditor: View {
     @State private var draft: TaskDraft
     @State private var date: Date
     @State private var hasDate: Bool
+    @State private var confirmingDeletion = false
 
     init(store: ReminderStore, task: DaymarkTask?, date: Date, category: DaymarkCategory) {
         self.store = store
@@ -74,6 +75,10 @@ struct TaskEditor: View {
                             .padding(12)
                             .background(palette.field, in: RoundedRectangle(cornerRadius: 12))
                     }
+                    if task != nil {
+                        Button("할 일 삭제", role: .destructive) { confirmingDeletion = true }
+                            .disabled(store.isSaving)
+                    }
                     if let error = store.errorMessage {
                         Text(error).font(.footnote).foregroundStyle(palette.soft)
                     }
@@ -84,18 +89,38 @@ struct TaskEditor: View {
             Button("취소", role: .cancel) { dismiss() }
                 .keyboardShortcut(.cancelAction)
                 .disabled(store.isSaving)
-            Button("저장") {
+            Button {
                 draft.date = hasDate ? DaymarkDate.day(date) : nil
                 Task { if await store.save(draft, editing: task) { dismiss() } }
+            } label: {
+                Text("저장")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(palette.onTint)
+                    .padding(.horizontal, 18)
+                    .frame(minHeight: 44)
+                    .background(palette.tint, in: RoundedRectangle(cornerRadius: 8))
             }
-            .disabled(store.isSaving || draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.plain)
+            .opacity(canSave ? 1 : 0.55)
+            .disabled(!canSave)
             .keyboardShortcut(.defaultAction)
         }
         .foregroundStyle(palette.ink)
         .tint(palette.tint)
         .background(palette.paper)
         .interactiveDismissDisabled(store.isSaving)
+        .alert("할 일을 삭제할까요?", isPresented: $confirmingDeletion, presenting: task) { task in
+            Button("삭제", role: .destructive) {
+                Task { if await store.delete(task) { dismiss() } }
+            }
+            Button("취소", role: .cancel) {}
+        } message: { task in
+            Text(task.title)
+        }
+    }
+
+    private var canSave: Bool {
+        !store.isSaving && !draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private func editorRow<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
@@ -106,6 +131,37 @@ struct TaskEditor: View {
         }
         .frame(minHeight: 48)
         .overlay(alignment: .bottom) { Rectangle().fill(palette.rule).frame(height: 1) }
+    }
+}
+
+struct TaskDeleteConfirmation: View {
+    let store: ReminderStore
+    let task: DaymarkTask
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        EditorPanel(title: "할 일을 삭제할까요?") {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(task.title)
+                    if let error = store.errorMessage {
+                        Text(error).font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(18)
+            }
+        } actions: {
+            Button("취소", role: .cancel) { dismiss() }
+            Button("삭제", role: .destructive) {
+                Task { if await store.delete(task) { dismiss() } }
+            }
+        }
+        .disabled(store.isSaving)
+        .interactiveDismissDisabled(store.isSaving)
+        #if os(iOS)
+        .presentationDetents([.medium])
+        #endif
     }
 }
 

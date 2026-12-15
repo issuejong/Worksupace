@@ -88,7 +88,6 @@ struct DaymarkView: View {
     @State private var sortingCategoryID: String?
     @AppStorage("plannerCalendarDisplay") private var calendarDisplay = CalendarDisplay.month
     @State private var activeSheet: DeskSheet?
-    @State private var taskToDelete: DaymarkTask?
 
     private let rowControlSize: CGFloat = 44
     private let rowColumnSpacing: CGFloat = 6
@@ -173,6 +172,8 @@ struct DaymarkView: View {
                 if let category = defaultCategory {
                     TaskEditor(store: store, task: task, date: selected, category: category)
                 }
+            case let .deleteTask(task):
+                TaskDeleteConfirmation(store: store, task: task)
             case let .reschedule(task):
                 TaskReschedule(store: store, task: task, date: task.date ?? selected)
             case .calendar:
@@ -211,14 +212,6 @@ struct DaymarkView: View {
                     RoutineEditor(store: store, routine: routine, date: selected, category: category)
                 }
             }
-        }
-        .alert("할 일을 삭제할까요?", isPresented: Binding(
-            get: { taskToDelete != nil }, set: { if !$0 { taskToDelete = nil } }
-        ), presenting: taskToDelete) { task in
-            Button("삭제", role: .destructive) { Task { await store.delete(task) } }
-            Button("취소", role: .cancel) {}
-        } message: { task in
-            Text(task.title)
         }
         .alert("작업을 마치지 못했어요", isPresented: Binding(
             get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } }
@@ -1249,6 +1242,13 @@ struct DaymarkView: View {
                         .strikethrough(task.isComplete)
                         .foregroundStyle(task.isComplete ? palette.soft : palette.ink)
                         .multilineTextAlignment(.leading)
+                    if !task.notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Text(task.notes)
+                            .font(.caption)
+                            .foregroundStyle(palette.soft)
+                            .multilineTextAlignment(.leading)
+                            .lineLimit(2)
+                    }
                     if let date = task.date, showingAll || date != selected {
                         Text(DaymarkDate.label(date, format: "M월 d일"))
                             .font(.caption2)
@@ -1288,7 +1288,7 @@ struct DaymarkView: View {
             }
         }
         Button("할 일 수정") { activeSheet = .task(task) }
-        Button("삭제", role: .destructive) { taskToDelete = task }
+        Button("삭제", role: .destructive) { activeSheet = .deleteTask(task) }
     }
 
     private var setup: some View {
@@ -1389,6 +1389,7 @@ struct DaymarkView: View {
 
 private enum DeskSheet: Identifiable {
     case task(DaymarkTask?)
+    case deleteTask(DaymarkTask)
     case reschedule(DaymarkTask)
     case moveDay(Date)
     case overdue
@@ -1400,6 +1401,7 @@ private enum DeskSheet: Identifiable {
 
     var id: String {
         switch self {
+        case let .deleteTask(task): "delete-task-\(task.id)"
         case let .task(task): "task-\(task?.id ?? "new")"
         case let .reschedule(task): "reschedule-\(task.id)"
         case let .routine(routine): "routine-\(routine.id)"
