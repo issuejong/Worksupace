@@ -63,7 +63,7 @@ public final class MainActivity extends Activity {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEE", Locale.KOREAN);
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final ExecutorService updateWorker = Executors.newSingleThreadExecutor();
-    private boolean updating;
+    private boolean updating, showingReleaseNotes;
     private boolean updateForeground;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable poll = new Runnable() {
@@ -153,7 +153,7 @@ public final class MainActivity extends Activity {
         super.onResume();
         updateForeground = true;
         refreshHolidays();
-        checkUpdate(false);
+        if (planner != null && !showingReleaseNotes) checkUpdate(false);
     }
 
     @Override protected void onPause() {
@@ -191,8 +191,8 @@ public final class MainActivity extends Activity {
                     if (!updateForeground || isDestroyed() || isFinishing()) return;
                     preferences.edit().putLong("checked", System.currentTimeMillis()).apply();
                     if (update != null) {
-                        new AlertDialog.Builder(this).setTitle("todobyjong " + update.version)
-                            .setMessage("새 버전을 설치할까요?")
+                        new AlertDialog.Builder(this).setTitle("업데이트가 있어요")
+                            .setMessage("todobyjong " + update.version + " 버전을 설치할까요?")
                             .setPositiveButton("업데이트", (dialog, which) -> downloadUpdate(update))
                             .setNegativeButton("나중에", null).show();
                     } else if (manual) updateMessage("최신 버전을 사용 중이에요.");
@@ -419,6 +419,28 @@ public final class MainActivity extends Activity {
         scroll.addView(list, new ScrollView.LayoutParams(-1, -2));
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         apply(snapshot, true);
+        showReleaseNotes();
+    }
+
+    private void showReleaseNotes() {
+        var prefs = getSharedPreferences("app-update", MODE_PRIVATE);
+        if (showingReleaseNotes) return;
+        try (var input = new java.util.Scanner(getAssets().open("current.json"), "UTF-8")) {
+            String installed = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            JSONObject release = new JSONObject(input.useDelimiter("\\A").next());
+            if (installed.equals(release.getString("version")) && !installed.equals(prefs.getString("seen", ""))) {
+                var changes = release.getJSONArray("changes");
+                StringBuilder message = new StringBuilder("todobyjong ").append(installed);
+                for (int i = 0; i < changes.length(); i++) message.append("\n\n").append(changes.getString(i));
+                new AlertDialog.Builder(this).setTitle("업데이트 소식")
+                        .setMessage(message.toString()).setPositiveButton("확인", null)
+                        .setOnDismissListener(dialog -> showingReleaseNotes = false).show();
+                showingReleaseNotes = true;
+                prefs.edit().putString("seen", installed).apply();
+                return;
+            }
+        } catch (Exception ignored) { /* 안내 자료가 없어도 업데이트 확인은 계속한다. */ }
+        if (updateForeground) checkUpdate(false);
     }
 
     private void screen() {

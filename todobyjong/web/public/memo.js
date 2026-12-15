@@ -124,6 +124,7 @@ export function setupMemo() {
       feedback();
     },
     refresh,
+    hasDraft() { return current?.draft !== undefined; },
     flush() { return save(current); },
   };
 }

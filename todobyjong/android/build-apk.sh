@@ -25,7 +25,7 @@ trap 'rm -rf "$staging"' EXIT
 mkdir -p "$staging/generated" "$staging/classes" "$staging/dex"
 
 "$tools/aapt2" compile --dir "$project_dir/res" -o "$staging/resources.zip"
-"$tools/aapt2" link -A "$project_dir/../web/public/calendar" -I "$platform" --manifest "$project_dir/AndroidManifest.xml" \
+"$tools/aapt2" link -A "$project_dir/../web/public/calendar" -A "$project_dir/../web/public/release" -I "$platform" --manifest "$project_dir/AndroidManifest.xml" \
   --java "$staging/generated" -o "$staging/unsigned.apk" "$staging/resources.zip"
 
 sources=()
