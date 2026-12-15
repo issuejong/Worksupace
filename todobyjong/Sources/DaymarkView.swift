@@ -1251,11 +1251,26 @@ struct DaymarkView: View {
             #if os(macOS)
             .opacity(hoveredTaskID == task.id || focusedTaskActionID == task.id || taskOptionsID == task.id ? 1 : 0)
             #endif
-            .confirmationDialog(task.title, isPresented: Binding(
+            .popover(isPresented: Binding(
                 get: { taskOptionsID == task.id },
                 set: { if !$0 && taskOptionsID == task.id { taskOptionsID = nil } }
-            ), titleVisibility: .visible) {
-                taskActions(task, peers: peers)
+            )) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(task.title).font(.headline).lineLimit(2)
+                        Text(task.date.map { DaymarkDate.label($0, format: "yyyy년 M월 d일") } ?? "날짜 미정")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Divider()
+                        taskActions(task, peers: peers)
+                            .buttonStyle(.bordered)
+                            .controlSize(.large)
+                        Button("닫기", role: .cancel) { taskOptionsID = nil }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
+                }
+                .frame(width: 280, height: 380)
+                .presentationCompactAdaptation(.popover)
             }
         }
         .font(.body)
@@ -1310,23 +1325,23 @@ struct DaymarkView: View {
 
     @ViewBuilder private func taskActions(_ task: DaymarkTask, peers: [DaymarkTask]) -> some View {
         if task.date != today {
-            Button("오늘로 옮기기") { Task { await store.move(task, to: today) } }
+            Button("오늘로 옮기기") { taskOptionsID = nil; Task { await store.move(task, to: today) } }
         }
         let tomorrow = DaymarkDate.offset(today, by: 1)
         if task.date != tomorrow {
-            Button("내일로 옮기기") { Task { await store.move(task, to: tomorrow) } }
+            Button("내일로 옮기기") { taskOptionsID = nil; Task { await store.move(task, to: tomorrow) } }
         }
-        Button("다른 날짜로 옮기기") { activeSheet = .reschedule(task) }
+        Button("다른 날짜로 옮기기") { taskOptionsID = nil; activeSheet = .reschedule(task) }
         if let index = peers.firstIndex(where: { $0.id == task.id }) {
             if index > 0 {
-                Button("위로 옮기기") { Task { await store.reorderTask(task, relativeTo: peers[index - 1], before: true) } }
+                Button("위로 옮기기") { taskOptionsID = nil; Task { await store.reorderTask(task, relativeTo: peers[index - 1], before: true) } }
             }
             if index + 1 < peers.count {
-                Button("아래로 옮기기") { Task { await store.reorderTask(task, relativeTo: peers[index + 1], before: false) } }
+                Button("아래로 옮기기") { taskOptionsID = nil; Task { await store.reorderTask(task, relativeTo: peers[index + 1], before: false) } }
             }
         }
-        Button("할 일 수정") { activeSheet = .task(task) }
-        Button("삭제", role: .destructive) { activeSheet = .deleteTask(task) }
+        Button("할 일 수정") { taskOptionsID = nil; activeSheet = .task(task) }
+        Button("삭제", role: .destructive) { taskOptionsID = nil; activeSheet = .deleteTask(task) }
     }
 
     private var setup: some View {
