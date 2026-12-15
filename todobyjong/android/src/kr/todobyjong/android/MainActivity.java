@@ -76,7 +76,9 @@ public final class MainActivity extends Activity {
     private CloudClient cloud;
     private LinearLayout root, week, list;
     private ScrollView scroll;
-    private TextView status, dateTitle, daySummary;
+    private TextView status, dateTitle, daySummary, holidayTitle;
+    private JSONObject holidays = new JSONObject();
+    private long holidayRefresh;
     private ProgressBar progress, completion;
     private TextView completionPercent;
     private boolean busy;
@@ -105,6 +107,10 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        try (java.util.Scanner input = new java.util.Scanner(getAssets().open("holidays.json"), "UTF-8")) {
+            holidays = new JSONObject(input.useDelimiter("\\A").next());
+            mergeHolidays(new JSONObject(getSharedPreferences("calendar", MODE_PRIVATE).getString("days", "{}")));
+        } catch (Exception ignored) { /* 기본 자료가 없어도 온라인 갱신을 시도한다. */ }
         updateSystemBarAppearance();
         if (state != null && state.getString("selected_day") != null) {
             selected = LocalDate.parse(state.getString("selected_day"));
@@ -146,6 +152,7 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         updateForeground = true;
+        refreshHolidays();
         checkUpdate(false);
     }
 
@@ -359,6 +366,8 @@ public final class MainActivity extends Activity {
         today.setOnClickListener(view -> chooseDate(LocalDate.now()));
         dateBar.addView(today);
         add(root, dateBar, 12);
+        holidayTitle = label("", 15, R.color.error_text, true);
+        add(root, holidayTitle, 2);
 
         LinearLayout calendarPanel = column();
         HorizontalScrollView calendar = new HorizontalScrollView(this);
@@ -452,7 +461,43 @@ public final class MainActivity extends Activity {
         scroll.scrollTo(0, 0);
     }
 
-    private void render() {
+    private void mergeHolidays(JSONObject updates) throws org.json.JSONException {
+        java.util.Set<String> years = new java.util.HashSet<>();
+        for (var keys = updates.keys(); keys.hasNext();) years.add(keys.next().substring(0, 4));
+        JSONObject merged = new JSONObject();
+        for (var keys = holidays.keys(); keys.hasNext();) {
+            String day = keys.next();
+            if (!years.contains(day.substring(0, 4))) merged.put(day, holidays.getString(day));
+        }
+        for (var keys = updates.keys(); keys.hasNext();) {
+            String day = keys.next();
+            merged.put(day, updates.getString(day));
+        }
+        holidays = merged;
+    }
+
+    private void refreshHolidays() {
+        if (System.currentTimeMillis() < holidayRefresh) return;
+        holidayRefresh = System.currentTimeMillis() + 3600000L;
+        updateWorker.execute(() -> {
+            try {
+                JSONObject days = CloudClient.holidays();
+                handler.post(() -> {
+                    if (isDestroyed() || days.length() == 0) return;
+                    try {
+                        mergeHolidays(days);
+                        getSharedPreferences("calendar", MODE_PRIVATE).edit().putString("days", holidays.toString()).apply();
+                        if (planner != null && week != null) renderCalendar();
+                    } catch (org.json.JSONException ignored) { }
+                });
+            } catch (Exception ignored) { /* 마지막으로 받은 공휴일을 유지한다. */ }
+        });
+    }
+
+    private void renderCalendar() {
+        String name = holidays.optString(selected.toString());
+        holidayTitle.setText(name);
+        holidayTitle.setVisibility(name.isEmpty() ? View.GONE : View.VISIBLE);
         dateTitle.setText(DATE.format(selected));
         dateTitle.setContentDescription(DATE.format(selected) + ", 달력 열기");
         week.removeAllViews();
@@ -468,11 +513,17 @@ public final class MainActivity extends Activity {
             cell.setMinWidth(dp(48));
             cell.setMinHeight(dp(64));
             cell.setSelected(active);
-            cell.setContentDescription(DATE.format(date) + ", 남은 할 일 " + progress.remaining() + "개");
+            String holiday = holidays.optString(date.toString());
+            if (!active && !holiday.isEmpty()) cell.setTextColor(color(R.color.error_text));
+            cell.setContentDescription(DATE.format(date) + (holiday.isEmpty() ? "" : ", " + holiday) + ", 남은 할 일 " + progress.remaining() + "개");
             cell.setOnClickListener(view -> chooseDate(date));
             week.addView(cell, new LinearLayout.LayoutParams(dp(48), -2, 1));
         }
 
+    }
+
+    private void render() {
+        renderCalendar();
         Planner.DayProgress selectedProgress = planner.progressFor(selected);
         daySummary.setText(selectedProgress.total > 0 && selectedProgress.remaining() == 0
                 ? "모두 완료" : "남은 할 일 " + selectedProgress.remaining() + "개");

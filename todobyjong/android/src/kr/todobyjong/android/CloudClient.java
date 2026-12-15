@@ -220,6 +220,10 @@ final class CloudClient {
         }
     }
 
+    static JSONObject holidays() throws Exception {
+        return request(SITE + "/api/holidays", null, null, null);
+    }
+
     static JSONObject data(Object... pairs) {
         JSONObject data = new JSONObject();
         try {
