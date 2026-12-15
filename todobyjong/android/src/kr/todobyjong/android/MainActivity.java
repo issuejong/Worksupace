@@ -68,12 +68,14 @@ public final class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable poll = new Runnable() {
         @Override public void run() {
-            if (planner != null && !busy) load(true);
+            if (planner != null && shared == null && !busy) load(true);
             if (pinnedMemoEditor != null && pinnedMemoEditor.input.isShown()) pinnedMemoEditor.read();
             handler.postDelayed(this, 30000);
         }
     };
     private CloudClient cloud;
+    private PlannerWebView shared;
+    private boolean sharedReady;
     private LinearLayout root, week, list;
     private ScrollView scroll;
     private TextView status, dateTitle, daySummary;
@@ -145,7 +147,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onStart() {
         super.onStart();
-        if (planner != null && !busy) load(true);
+        if (planner != null && shared == null && !busy) load(true);
         handler.postDelayed(poll, 30000);
     }
 
@@ -153,7 +155,7 @@ public final class MainActivity extends Activity {
         super.onResume();
         updateForeground = true;
         refreshHolidays();
-        if (planner != null && !showingReleaseNotes) checkUpdate(false);
+        if (planner != null && (shared == null || sharedReady) && !showingReleaseNotes) checkUpdate(false);
     }
 
     @Override protected void onPause() {
@@ -173,6 +175,7 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        closeShared();
         worker.shutdown();
         updateWorker.shutdown();
         super.onDestroy();
@@ -328,7 +331,72 @@ public final class MainActivity extends Activity {
         if (!message.isEmpty()) showStatus(message, true);
     }
 
+    private void closeShared() {
+        if (shared == null) return;
+        root.removeView(shared);
+        shared.destroy();
+        shared = null;
+        sharedReady = false;
+    }
+
     private void plannerScreen(Snapshot snapshot) {
+        account = snapshot.account;
+        planner = snapshot.planner;
+        screen();
+        status = null;
+        progress.setVisibility(View.VISIBLE);
+        try {
+            shared = new PlannerWebView(this, worker, cloud, new PlannerWebView.Host() {
+                public JSONObject holidays() { return holidays; }
+                public void action(String command, String value) {
+                    if (shared == null || isDestroyed()) return;
+                    switch (command) {
+                        case "ready":
+                            progress.setVisibility(View.GONE);
+                            sharedReady = true;
+                            showReleaseNotes();
+                            break;
+                        case "theme":
+                            if (value.matches("light|dark|system")) {
+                                getSharedPreferences("appearance", MODE_PRIVATE).edit().putString("theme", value).apply();
+                            }
+                            break;
+                        case "settings": checkUpdate(true); break;
+                        case "expired":
+                        case "logout":
+                            closeShared();
+                            planner = null;
+                            lastSnapshot = "";
+                            loginScreen(command.equals("expired") ? "로그인이 만료됐어요. 다시 로그인해 주세요." : "");
+                            break;
+                        case "fallback":
+                            closeShared();
+                            nativePlannerScreen(snapshot);
+                            break;
+                    }
+                }
+            });
+            root.addView(shared, new LinearLayout.LayoutParams(-1, 0, 1));
+            PlannerWebView view = shared;
+            handler.postDelayed(() -> {
+                if (!isDestroyed() && shared == view && !sharedReady) {
+                    closeShared();
+                    nativePlannerScreen(snapshot);
+                }
+            }, 30000);
+        } catch (Exception failure) {
+            closeShared();
+            nativePlannerScreen(snapshot);
+        }
+    }
+
+    @Override public void onBackPressed() {
+        if (shared == null) { super.onBackPressed(); return; }
+        shared.evaluateJavascript("(() => { const dialog = Array.from(document.querySelectorAll('dialog[open]')).pop(); if (dialog) dialog.close(); return !!dialog; })()",
+            handled -> { if ("false".equals(handled)) moveTaskToBack(true); });
+    }
+
+    private void nativePlannerScreen(Snapshot snapshot) {
         screen();
         LinearLayout header = row();
         TextView title = label("todobyjong", 19, R.color.ink, true);
@@ -458,7 +526,8 @@ public final class MainActivity extends Activity {
                 left = insets.getSystemWindowInsetLeft(); top = insets.getSystemWindowInsetTop();
                 right = insets.getSystemWindowInsetRight(); bottom = insets.getSystemWindowInsetBottom();
             }
-            view.setPadding(left + dp(16), top, right + dp(16), bottom + dp(8));
+            if (shared != null) view.setPadding(left, top, right, bottom);
+            else view.setPadding(left + dp(16), top, right + dp(16), bottom + dp(8));
             return insets;
         });
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
@@ -507,7 +576,8 @@ public final class MainActivity extends Activity {
                     try {
                         mergeHolidays(days);
                         getSharedPreferences("calendar", MODE_PRIVATE).edit().putString("days", holidays.toString()).apply();
-                        if (planner != null && week != null) renderCalendar();
+                        if (shared != null) shared.evaluateJavascript("refreshHolidays()", null);
+                        else if (planner != null && week != null) renderCalendar();
                     } catch (org.json.JSONException ignored) { }
                 });
             } catch (Exception ignored) { /* 마지막으로 받은 공휴일을 유지한다. */ }

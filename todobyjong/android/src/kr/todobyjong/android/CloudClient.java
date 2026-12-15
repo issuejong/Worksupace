@@ -63,6 +63,32 @@ final class CloudClient {
         }
     }
 
+    String accountID() {
+        JSONObject user = session == null ? null : session.optJSONObject("user");
+        return user == null ? "" : user.optString("id");
+    }
+
+    Object plannerRequest(JSONObject input) throws Exception {
+        String path = input.getString("path");
+        String method = input.getString("method");
+        boolean procedure = method.equals("POST") && path.matches(
+                "rpc/todo_(snapshot_v2|snapshot|change|save_routine|drop_task_category|planner_change|pinned_memo|list_action|task_layout_change)");
+        boolean social = path.matches("todo_(profiles|friendships|messages|posts)") && method.matches("GET|POST|PATCH|DELETE");
+        if (!procedure && !social && !(path.equals("todo_tasks") && method.equals("PATCH"))) {
+            throw new IOException("Invalid planner request");
+        }
+        Uri.Builder target = Uri.parse(path).buildUpon();
+        JSONObject filters = input.getJSONObject("filters");
+        for (var keys = filters.keys(); keys.hasNext();) {
+            String name = keys.next();
+            target.appendQueryParameter(name, filters.getString(name));
+        }
+        JSONObject result = authenticated(target.toString(), method, input.optJSONObject("body"));
+        if (result.has("_rows")) return result.getJSONArray("_rows");
+        if (path.equals("todo_tasks")) return new org.json.JSONArray().put(result);
+        return result;
+    }
+
     JSONObject snapshot() throws Exception {
         try {
             return rpc("todo_snapshot_v2", new JSONObject());
@@ -207,7 +233,8 @@ final class CloudClient {
                 }
                 String text = new String(bytes.toByteArray(), StandardCharsets.UTF_8);
                 try {
-                    result = text.isEmpty() ? new JSONObject() : new JSONObject(text);
+                    if (text.startsWith("[")) result = data("_rows", new org.json.JSONArray(text));
+                    else result = text.isEmpty() || "null".equals(text) ? new JSONObject() : new JSONObject(text);
                 } catch (JSONException error) {
                     if (successful) throw error;
                     result = new JSONObject();
