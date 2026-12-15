@@ -1,3 +1,4 @@
+import { loadHolidays } from './holidays.js';
 import { setupMemo } from './memo.js';
 import { setupSidebarResize } from './sidebar-resize.js';
 import { connectCloud, SessionExpired } from './cloud.js';
@@ -34,6 +35,7 @@ const dayHeading = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numer
 let cloud;
 let snapshot = { categories: [], tasks: [] };
 let selected = new Date();
+let holidays = {};
 const savedCalendarView = localStorage.getItem('todobyjong-calendar-view');
 let calendarView = savedCalendarView === 'week' ? 'week' : 'month';
 let showAllTasks = false;
@@ -123,8 +125,12 @@ function dateButton(date, today, monthly) {
     selectDay(date);
     if (calendarDialog.open) calendarDialog.close();
   });
+  if (holidays[day]) {
+    button.title = holidays[day];
+    button.classList.add('holiday');
+  }
   button.dataset.focus = `${monthly ? 'month' : 'week'}-${day}`;
-  button.setAttribute('aria-label', `${fullDate.format(date)}, 할 일 ${tasks.length}개, 고정 일정 ${routines.length}개, 남은 할 일 ${remaining}개`);
+  button.setAttribute('aria-label', `${fullDate.format(date)}${holidays[day] ? ', ' + holidays[day] : ''}, 할 일 ${tasks.length}개, 고정 일정 ${routines.length}개, 남은 할 일 ${remaining}개`);
   button.setAttribute('aria-pressed', String(!showAllTasks && day === dateKey(selected)));
   if (day === today) {
     button.classList.add('today');
@@ -149,7 +155,10 @@ function renderCalendar(today) {
   const grid = element('calendar-grid');
   grid.className = monthly ? 'month-grid' : 'week';
   element('full-date').hidden = showAllTasks;
-  element('full-date').textContent = `${selected.getFullYear()}년`;
+  const context = element('full-date');
+  context.textContent = `${selected.getFullYear()}년`;
+  const holiday = holidays[dateKey(selected)];
+  if (holiday) context.append(node('span', 'holiday-name', ` · ${holiday}`));
   element('day-heading').textContent = showAllTasks ? '전체 할 일' : dayHeading.format(selected);
   element('month-label').textContent = longMonth.format(selected);
   element('calendar-weekdays').hidden = !monthly;
@@ -1351,3 +1360,12 @@ document.addEventListener('visibilitychange', () => void refresh());
 window.addEventListener('focus', () => { void refresh(); void memo.refresh(); });
 window.setInterval(() => { void refresh(); if (!document.hidden) void memo.refresh(); }, 30000);
 void connect();
+
+function refreshHolidays() {
+  void loadHolidays(days => {
+    holidays = days;
+    if (!workspace.hidden) renderCalendar(dateKey(new Date()));
+  });
+}
+refreshHolidays();
+window.setInterval(refreshHolidays, 24 * 60 * 60 * 1000);

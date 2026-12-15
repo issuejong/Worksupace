@@ -487,3 +487,8 @@ dialog::backdrop { background: var(--backdrop); }
   .header-tools .calendar-open { width: 2.75rem; padding-inline: 0; }
   .header-tools .calendar-open span { display: none; }
 }
+
+.holiday-name, #calendar-grid button.holiday:not([aria-pressed="true"]) strong {
+  color: var(--danger);
+  font-weight: 650;
+}
