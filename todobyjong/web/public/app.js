@@ -580,10 +580,17 @@ document.addEventListener('click', (event) => {
 function section(tasks, context, title, routines = []) {
   const panel = node('section', context === 'selected' ? '' : 'task-section');
   if (title) panel.append(node('h2', '', title));
-  const byCategory = Map.groupBy(tasks, (task) => task.category_id);
+  const byCategory = new Map();
+  for (const task of tasks) {
+    if (!byCategory.has(task.category_id)) byCategory.set(task.category_id, []);
+    byCategory.get(task.category_id).push(task);
+  }
   for (const category of snapshot.categories) {
     const grouped = byCategory.get(category.id) ?? [];
     if (context === 'selected' ? !visibleCategory(category.id) : !grouped.length) continue;
+    const entries = context === 'selected' ? routines.filter(({ routine }) => routine.category_id === category.id) : [];
+    const count = grouped.length + entries.filter(({ routine, status }) =>
+      status !== 'skipped' && (!routine.manual_add || status)).length;
     const group = node('div', 'task-group');
     const heading = node('h3');
     if (context === 'selected') {
@@ -596,7 +603,7 @@ function section(tasks, context, title, routines = []) {
       });
       toggle.dataset.focus = `group-${category.id}`;
       toggle.setAttribute('aria-expanded', String(!collapsed));
-      toggle.append(dot(category.color), node('span', '', category.title), node('small', 'muted', grouped.length));
+      toggle.append(dot(category.color), node('span', '', category.title), node('small', 'muted', count));
       const add = control('icon-button category-quick-add', '+', () => {
         const day = dateKey(selected);
         if (inlineDraft?.category !== category.id || inlineDraft.day !== day) {
@@ -633,9 +640,6 @@ function section(tasks, context, title, routines = []) {
     if (!heading.parentElement) group.append(heading);
     if (context !== 'selected' || !collapsedCategories.has(category.id)) {
       const list = node('ul', context === 'selected' ? 'task-list scheduled-tasks' : 'task-list');
-      const entries = context === 'selected'
-        ? routines.filter(({ routine }) => routine.category_id === category.id)
-        : [];
       for (const complete of [false, true]) {
         const peers = grouped.filter((task) => task.is_complete === complete);
         list.append(...peers.map((task) => taskRow(task, context, peers, category)));
@@ -676,7 +680,7 @@ function render() {
   if (showAllTasks) {
     element('tasks-left').textContent = `할 일 ${tasks.length}개`;
     element('progress').textContent = '';
-    const sorted = tasks.toSorted((a, b) => (b.due_date ?? '').localeCompare(a.due_date ?? ''));
+    const sorted = [...tasks].sort((a, b) => (b.due_date ?? '').localeCompare(a.due_date ?? ''));
     element('lists').replaceChildren(sorted.length ? section(sorted, 'all') : node('p', 'empty', '등록된 할 일이 없어요.'));
     if (focused) activeScope.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
     return;
@@ -715,6 +719,7 @@ function errorMessage(error) {
 }
 
 function showLogin(content = '') {
+  if (window.nativePlanner) return void window.nativePlanner.fallback();
   memo.disconnect();
   ++loadVersion;
   for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
@@ -751,14 +756,15 @@ async function refresh(manual = false) {
 }
 
 async function enterWorkspace() {
-  await cloud.change('bootstrap');
+  if (!window.nativePlanner) await cloud.change('bootstrap');
   snapshot = await cloud.snapshot();
   account.hidden = true;
   workspace.hidden = false;
   element('account-label').textContent = cloud.accountLabel;
   render();
   memo.connect(cloud);
-  void checkRelease();
+  if (window.nativePlanner) void window.nativePlanner.ready();
+  else void checkRelease();
 }
 
 async function connect() {
@@ -766,10 +772,11 @@ async function connect() {
   retry.hidden = true;
   message(element('login-status'), '연결을 확인하는 중…');
   try {
-    cloud = await connectCloud();
+    cloud = await (window.nativePlanner?.connect() ?? connectCloud());
     if (cloud.signedIn) await enterWorkspace();
     else showLogin();
   } catch (error) {
+    if (window.nativePlanner) return void window.nativePlanner.fallback();
     if (error instanceof SessionExpired) showLogin(error.message);
     else {
       loginForm.hidden = true;
@@ -807,6 +814,11 @@ async function write(kind, payload, status, button, planner = false) {
   } finally {
     if (button) button.disabled = false;
     pendingWrite = false;
+  }
+  if (kind === 'delete_task' || (planner === 'list' && kind === 'delete')) {
+    const removed = new Set(kind === 'delete_task' ? [payload.id] : payload.ids);
+    snapshot.tasks = snapshot.tasks.filter(task => !removed.has(task.id));
+    render();
   }
   try { await readLatest(); }
   catch (error) {
@@ -890,7 +902,7 @@ function openTaskActions(task) {
 
 function taskOrderNeighbor(task, offset) {
   if (!snapshot.task_layout_version || task.due_date !== dateKey(selected)) return;
-  const rows = snapshot.tasks.filter((row) => row.due_date === task.due_date && row.category_id === task.category_id);
+  const rows = snapshot.tasks.filter((row) => row.due_date === task.due_date && row.category_id === task.category_id && row.is_complete === task.is_complete);
   const index = rows.findIndex(({ id }) => id === task.id);
   return index < 0 ? undefined : rows[index + offset];
 }
@@ -988,7 +1000,7 @@ function openRoutine(routine) {
 function confirmDelete(item, planner) {
   deletingItem = { item, planner };
   element('delete-heading').textContent = planner ? '고정 일정을 삭제할까요?' : '이 할 일을 삭제할까요?';
-  element('delete-label').textContent = planner ? `${item.title}의 반복 일정과 완료 기록이 삭제돼요.` : item.title;
+  element('delete-label').textContent = planner ? `${item.title}의 반복 일정과 완료 기록이 삭제돼요.` : [item.title, item.due_date ?? "날짜 미정"].join(" · ");
   message(deleteDialog.querySelector('[data-error]'), '');
   deleteDialog.showModal();
 }
@@ -1116,8 +1128,11 @@ function runListAction(kind, tasks, button) {
   const status = element('bulk-status');
   if (!tasks.length) return message(status, '할 일을 선택해 주세요.');
   if (kind === 'delete') {
-    if (!window.confirm(`선택한 날짜의 할 일 ${tasks.length}개를 삭제할까요?`)) return;
-    void listWrite(kind, tasks, null, status, button).then((saved) => { if (saved) listActions.close(); });
+    deletingItem = { tasks, source: listSource };
+    element('delete-heading').textContent = '할 일 ' + tasks.length + '개를 삭제할까요?';
+    element('delete-label').textContent = listSource + ' · ' + tasks.map(task => task.title).join(', ');
+    message(deleteDialog.querySelector('[data-error]'), '');
+    deleteDialog.showModal();
     return;
   }
   listActions.close();
@@ -1186,7 +1201,14 @@ element('delete-task').addEventListener('click', () => {
 element('delete-routine').addEventListener('click', () => confirmDelete(editingRoutine, true));
 element('delete-form').addEventListener('submit', async (event) => {
   event.preventDefault();
-  const { item, planner } = deletingItem;
+  const { item, planner, tasks, source } = deletingItem;
+  if (tasks) {
+    if (source === listSource && await listWrite('delete', tasks, null, deleteDialog.querySelector('[data-error]'), event.submitter)) {
+      deleteDialog.close();
+      listActions.close();
+    }
+    return;
+  }
   if (await write(planner ? 'delete_routine' : 'delete_task', { id: item.id }, deleteDialog.querySelector('[data-error]'), event.submitter, planner)) {
     deleteDialog.close();
     if (planner) routineDialog.close();
@@ -1247,7 +1269,7 @@ for (const button of sortDialog.querySelectorAll('[data-sort]')) {
   button.addEventListener('click', async () => {
     if (!sortingCategory) return;
     const { category, grouped, day } = sortingCategory;
-    const rows = grouped.toSorted(button.dataset.sort === 'name'
+    const rows = [...grouped].sort(button.dataset.sort === 'name'
       ? (a, b) => a.title.localeCompare(b.title, 'ko')
       : (a, b) => Number(a.is_complete) - Number(b.is_complete));
     if (await write('sort', { source_day: day, category_id: category.id, ids: rows.map(({ id }) => id) },
@@ -1327,6 +1349,7 @@ function updateTheme() {
 if (['light', 'system'].includes(savedTheme)) themePicker.querySelector(`input[value="${savedTheme}"]`).checked = true;
 themePicker.addEventListener('change', () => {
   localStorage.setItem('todobyjong-theme', themePreference());
+  if (window.nativePlanner) void window.nativePlanner.theme(themePreference());
   updateTheme();
 });
 themeToggle.addEventListener('click', () => {
@@ -1343,7 +1366,7 @@ element('logout').addEventListener('click', async () => {
   if (pendingWrite) return;
   button.disabled = true;
   try { await memo.flush(); await cloud.logout(); } catch { /* The local session was cleared. */ }
-  finally { button.disabled = false; showLogin(); }
+  finally { button.disabled = false; if (!window.nativePlanner) showLogin(); }
 });
 for (const button of document.querySelectorAll('[data-close]')) button.addEventListener('click', () => button.closest('dialog').close());
 for (const button of document.querySelectorAll('[data-period]')) button.addEventListener('click', () => {
@@ -1378,7 +1401,7 @@ let dismissedVersion;
 let seenVersion = localStorage.getItem('todobyjong-release-seen');
 
 async function checkRelease() {
-  if (workspace.hidden || document.hidden) return;
+  if (window.nativePlanner || workspace.hidden || document.hidden) return;
   try {
     const response = await fetch('/release/current.json', { cache: 'no-store' });
     if (!response.ok) return;

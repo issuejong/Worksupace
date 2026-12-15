@@ -1,0 +1,145 @@
+// node web/tests/planner-ui.cjs — Playwright와 Chrome 필요. 외부 네트워크와 실제 계정은 사용하지 않는다.
+const { chromium } = require('playwright');
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const directory = path.resolve(__dirname, '../public');
+const html = execFileSync('python3', [path.resolve(__dirname, '../../Scripts/bundle-planner.py')], { encoding: 'utf8' });
+
+async function check(browser, platform, width) {
+  const page = await browser.newPage({ viewport: { width, height: 800 }, hasTouch: width < 500 });
+  page.setDefaultTimeout(4500);
+  const errors = [];
+  page.on('pageerror', error => { errors.push(error); console.error(error); });
+  page.on('console', item => { if (item.type() === 'error') console.error(item.text().slice(0, 200)); });
+  await page.clock.setFixedTime(new Date('2026-12-16T12:00:00'));
+  const data = { categories: [{ id: 'c', title: '할 일', color: 'pine' }], routines: [], task_layout_version: 1,
+    tasks: ['2026-12-15', '2026-12-16', '2026-12-18', null].map((due_date, i) => ({
+      id: String(i), title: '검증' + i, due_date, is_complete: i === 0, notes: '메모' + i, category_id: 'c', repeat_rule: 'never',
+    })) };
+  const deleted = [];
+  function rpc(target, body) {
+    if (body?.kind === 'add_task') {
+      data.tasks.push({ ...body.payload, notes: '', repeat_rule: 'never', is_complete: false });
+    }
+    if (body?.kind === 'edit_task') Object.assign(data.tasks.find(task => task.id === body.payload.id), body.payload);
+    if (body?.kind === 'delete') {
+      assert.deepEqual(body.payload.ids, ['1']);
+      assert.equal(body.payload.source_day, '2026-12-16');
+      data.tasks = data.tasks.filter(task => !body.payload.ids.includes(task.id));
+    }
+    if (body?.kind === 'delete_task') {
+      deleted.push(body.payload.id);
+      data.tasks = data.tasks.filter(task => task.id !== body.payload.id);
+    }
+    if (target.includes('snapshot')) return data;
+    if (target.includes('memo')) return { revision: 1, body: '' };
+    return target.startsWith('rpc/') ? {} : [];
+  }
+  if (platform !== 'web') {
+    await page.exposeFunction('dispatchTest', request => {
+      switch (request.command) {
+        case 'account': return { value: { id: 'test', label: '테스트', theme: 'light' } };
+        case 'request': return { value: rpc(request.path, request.body) };
+        case 'holidays': return { value: {} };
+        case 'fallback': errors.push('fallback');
+      }
+      return {};
+    });
+    await page.addInitScript(platform => {
+      if (platform === 'android') {
+        window.AndroidPlanner = { postMessage(raw) {
+          const message = JSON.parse(raw);
+          window.dispatchTest(message).then(result => window.receivePlannerResponse(message.id, result));
+        } };
+      } else window.webkit = { messageHandlers: { planner: { postMessage: window.dispatchTest } } };
+    }, platform);
+  } else {
+    await page.addInitScript(() => sessionStorage.setItem('todobyjong-session:https://test.supabase.co',
+      JSON.stringify({ refresh_token: 'test', expires_at: 9999999999, user: { id: 'test' } })));
+  }
+  await page.route('**/*', route => {
+    const req = route.request(), url = new URL(req.url());
+    if (platform !== 'web') return url.pathname === '/' ? route.fulfill({ contentType: 'text/html', body: html }) : route.abort();
+    if (url.pathname === '/api/config') return route.fulfill({ json: { url: 'https://test.supabase.co', key: 'sb_publishable_test' } });
+    if (url.pathname === '/api/holidays') return route.fulfill({ json: {} });
+    if (url.hostname === 'test.supabase.co') return route.fulfill({ json: rpc(url.pathname.slice(9), req.postDataJSON()) });
+    const file = directory + (url.pathname === '/' ? '/index.html' : url.pathname);
+    return fs.existsSync(file) ? route.fulfill({ path: file }) : route.abort();
+  });
+  await page.goto('https://planner.invalid/');
+  const click = selector => page.locator(selector).click();
+  if (platform === 'web') await click('#release-notes button');
+  await page.locator('#workspace').waitFor();
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  for (const [menu, dialog] of [['settings-open','settings-dialog'],['history-open','history-dialog'],['social-open','social-dialog'],['routines-open','routines-dialog']]) {
+    await click('#' + menu);
+    await page.locator('#' + dialog + '[open]').waitFor();
+    await page.keyboard.press('Escape');
+  }
+  await click('[data-day-offset="-1"]');
+  async function remove(index) {
+    await click('[data-focus="edit-' + index + '"]');
+    await click('#task-actions-delete');
+    assert.match(await page.locator('#delete-label').textContent(), new RegExp('검증' + index));
+    await click('#delete-dialog [data-close]');
+    await click('[data-focus="edit-' + index + '"]');
+    await click('#task-open-editor');
+    assert.equal(await page.locator('#task-form [name=notes]').inputValue(), '메모' + index);
+    await click('#delete-task');
+    await click('#delete-form [type=submit]');
+    await page.locator('[data-focus="edit-' + index + '"]').waitFor({ state: 'detached' });
+  }
+  await remove(0);
+  await click('#today-button');
+  await click('[data-day-offset="1"]');
+  await click('[data-day-offset="1"]');
+  await click('[data-focus="edit-2"]');
+  await click('#task-choose-date');
+  await page.locator('#move-calendar[open]').waitFor();
+  await page.keyboard.press('Escape');
+  await remove(2);
+  await click('#nav-all');
+  await remove(3);
+  assert.deepEqual(deleted, ['0', '2', '3']);
+  assert.deepEqual(data.tasks.map(task => task.id), ['1']);
+  await click('#nav-today');
+  if (width < 1120) await click('#calendar-open');
+  await click('[data-calendar-view="week"]');
+  assert.equal(await page.locator('#calendar-grid button').count(), 7);
+  await click('[data-calendar-view="month"]');
+  assert(await page.locator('#calendar-grid button').count() >= 28);
+  if (width < 1120) await page.keyboard.press('Escape');
+  await click('#theme-toggle');
+  await click(width < 760 ? '#memo-open' : '#memo-expand');
+  await click('#memo-close');
+  await click('[data-focus="add-c"]');
+  await page.fill('.inline-task-entry input', '새 일정');
+  await click('.inline-task-entry .primary');
+  await page.getByText('새 일정', {exact:true}).first().click();
+  await click('#task-open-notes');
+  await page.fill('#task-form textarea', '수정 확인');
+  await click('#task-form .primary');
+  await page.getByText('수정 확인', {exact:true}).first().click();
+  await click('#task-actions-delete');
+  await click('#delete-form [type=submit]');
+  await click('#list-actions-open');
+  await click('#list-menu-choices input[value="delete"]');
+  await click('#bulk-submit');
+  await click('#delete-form [type=submit]');
+  await page.locator('#list-actions').waitFor({state:'hidden'});
+  assert.equal(data.tasks.length, 0);
+  assert.deepEqual(errors, []);
+  console.log(platform, width, 'OK');
+  await page.close();
+}
+
+(async () => {
+  const browser = await chromium.launch({ channel: 'chrome', headless: true });
+  try {
+    for (const [platform, width] of [['mac', 1440], ['ios', 390], ['android', 360], ['web', 1280], ['web', 320]]) {
+      await check(browser, platform, width);
+    }
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });
