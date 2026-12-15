@@ -7,6 +7,10 @@ export function replaceYears(previous, updates) {
 }
 
 export async function loadHolidays(display) {
+  if (window.nativePlanner) {
+    display(await window.nativePlanner.holidays());
+    return;
+  }
   let cached = {};
   try { cached = JSON.parse(localStorage.getItem(key)) || {}; } catch {}
   let bundled = {};
