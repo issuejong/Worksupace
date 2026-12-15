@@ -4,6 +4,9 @@
 	classes = {};
 	objectVersion = 56;
 	objects = {
+		000000000000000000000051 = {isa = PBXFileReference; lastKnownFileType = text.json; path = web/public/calendar/holidays.json; sourceTree = SOURCE_ROOT; };
+		000000000000000000000052 = {isa = PBXBuildFile; fileRef = 000000000000000000000051; };
+		000000000000000000000053 = {isa = PBXBuildFile; fileRef = 000000000000000000000051; };
 		000000000000000000000040 = {
 			isa = PBXFileReference;
 			lastKnownFileType = sourcecode.swift;
@@ -171,6 +174,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				000000000000000000000016,
+				000000000000000000000052,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -303,6 +307,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				000000000000000000000025,
+				000000000000000000000053,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -391,6 +396,7 @@
 				00000000000000000000000D,
 				00000000000000000000000E,
 				00000000000000000000002D,
+				000000000000000000000051,
 			);
 			sourceTree = "<group>";
 		};

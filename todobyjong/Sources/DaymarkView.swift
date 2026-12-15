@@ -5,6 +5,7 @@ import AppKit
 
 struct DeskPalette {
     let scheme: ColorScheme
+    var holiday: Color { color(0xffaba0, 0x9d382b) }
     var paper: Color { color(0x000000, 0xffffff) }
     var indexPage: Color { color(0x101010, 0xf5f5f5) }
     var cover: Color { indexPage }
@@ -86,6 +87,7 @@ struct DaymarkView: View {
     @State private var collapsedCategories: Set<String> = []
     @AppStorage("plannerAppearance") private var appearance = PlannerAppearance.dark
     @State private var sortingCategoryID: String?
+    @State private var holidays = KoreanHolidays.saved()
     @AppStorage("plannerCalendarDisplay") private var calendarDisplay = CalendarDisplay.month
     @State private var activeSheet: DeskSheet?
 
@@ -157,6 +159,9 @@ struct DaymarkView: View {
         .onChange(of: store.cloudSite) { _, _ in
             categoryFilter = nil
             clearInlineEntry()
+        }
+        .task(id: today) {
+            if let refreshed = await KoreanHolidays.refresh() { holidays = refreshed }
         }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
@@ -553,6 +558,9 @@ struct DaymarkView: View {
                     Text("할 일 \(tasks.count)개").foregroundStyle(palette.soft)
                     if tasks.isEmpty { emptyTasks } else { taskGroups(tasks) }
                 } else {
+                    if let name = holidayName(selected) {
+                        Text(name).font(.subheadline.weight(.semibold)).foregroundStyle(palette.holiday)
+                    }
                     daySummary
                     if store.categories.isEmpty {
                         if store.isLoading {
@@ -689,7 +697,12 @@ struct DaymarkView: View {
         .help(label)
     }
 
+    private func holidayName(_ date: Date) -> String? {
+        holidays[DaymarkDate.label(date, format: "yyyy-MM-dd")]
+    }
+
     private func dayCell(_ date: Date, monthly: Bool = false) -> some View {
+        let holiday = holidayName(date)
         let current = selected == date
         let dayTasks = store.tasks.filter { $0.date == date && showsCategory($0.categoryID) }
         let dayRoutines = store.routineOccurrences(on: date).filter {
@@ -713,7 +726,7 @@ struct DaymarkView: View {
                 Text(DaymarkDate.label(date, format: "d"))
                     .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
-                    .foregroundStyle(current ? palette.onTint : (outside ? palette.soft : palette.ink))
+                    .foregroundStyle(current ? palette.onTint : (holiday != nil ? palette.holiday : (outside ? palette.soft : palette.ink)))
                 Group {
                     if remaining > 0 {
                         Text(remaining, format: .number).monospacedDigit()
@@ -737,7 +750,8 @@ struct DaymarkView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(DaymarkDate.label(date, format: "M월 d일 EEEE"))
+        .help(holiday ?? DaymarkDate.label(date, format: "M월 d일 EEEE"))
+        .accessibilityLabel(DaymarkDate.label(date, format: "M월 d일 EEEE") + (holiday.map { ", " + $0 } ?? ""))
         .accessibilityValue("할 일 \(dayTasks.count)개, 고정 일정 \(dayRoutines.count)개, 남은 할 일 \(remaining)개")
         .accessibilityAddTraits(current ? .isSelected : [])
     }

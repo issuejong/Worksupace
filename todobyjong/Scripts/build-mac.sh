@@ -9,6 +9,7 @@ trap 'rm -rf "$staging"' EXIT
 
 app="$staging/todobyjong.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp -X "$project_dir/web/public/calendar/holidays.json" "$app/Contents/Resources/"
 cp -X "$project_dir/Config/Mac-Info.plist" "$app/Contents/Info.plist"
 if [[ -f "$project_dir/Config/AppIcon.icns" ]]; then
     cp -X "$project_dir/Config/AppIcon.icns" "$app/Contents/Resources/"
