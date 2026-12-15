@@ -1,4 +1,6 @@
 <resources>
+    <color name="holiday">#CE172B</color>
+    <color name="holiday_selected">#FF8585</color>
     <color name="paper">#FFFFFF</color>
     <color name="surface">#FFFFFF</color>
     <color name="ink">#171717</color>

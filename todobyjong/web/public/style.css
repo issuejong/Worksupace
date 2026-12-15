@@ -488,7 +488,9 @@ dialog::backdrop { background: var(--backdrop); }
   .header-tools .calendar-open span { display: none; }
 }
 
-.holiday-name, #calendar-grid button.holiday:not([aria-pressed="true"]) strong {
-  color: var(--danger);
-  font-weight: 650;
-}
+:root { --holiday: #ff7777; --holiday-selected: #ba1024; }
+:root[data-theme="light"] { --holiday: #ce172b; --holiday-selected: #ff8585; }
+#day-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: .2em .36em; word-break: keep-all; }
+.holiday-name { font-size: .7em; line-height: 1.25; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.holiday-name, #calendar-grid button.holiday strong { color: var(--holiday); font-weight: 750; }
+#calendar-grid button.holiday[aria-pressed="true"] strong { color: var(--holiday-selected); }
