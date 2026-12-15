@@ -5,7 +5,8 @@ import AppKit
 
 struct DeskPalette {
     let scheme: ColorScheme
-    var holiday: Color { color(0xffaba0, 0x9d382b) }
+    var holiday: Color { color(0xff7777, 0xce172b) }
+    var selectedHoliday: Color { color(0xba1024, 0xff8585) }
     var paper: Color { color(0x000000, 0xffffff) }
     var indexPage: Color { color(0x101010, 0xf5f5f5) }
     var cover: Color { indexPage }
@@ -558,9 +559,6 @@ struct DaymarkView: View {
                     Text("할 일 \(tasks.count)개").foregroundStyle(palette.soft)
                     if tasks.isEmpty { emptyTasks } else { taskGroups(tasks) }
                 } else {
-                    if let name = holidayName(selected) {
-                        Text(name).font(.subheadline.weight(.semibold)).foregroundStyle(palette.holiday)
-                    }
                     daySummary
                     if store.categories.isEmpty {
                         if store.isLoading {
@@ -724,9 +722,10 @@ struct DaymarkView: View {
                         .foregroundStyle(current ? palette.onTint : palette.soft)
                 }
                 Text(DaymarkDate.label(date, format: "d"))
-                    .font(.subheadline.weight(.semibold))
+                    .font(.subheadline.weight(holiday == nil ? .semibold : .bold))
                     .monospacedDigit()
-                    .foregroundStyle(current ? palette.onTint : (holiday != nil ? palette.holiday : (outside ? palette.soft : palette.ink)))
+                    .foregroundStyle(holiday != nil ? (current ? palette.selectedHoliday : palette.holiday)
+                        : (current ? palette.onTint : (outside ? palette.soft : palette.ink)))
                 Group {
                     if remaining > 0 {
                         Text(remaining, format: .number).monospacedDigit()
@@ -789,19 +788,44 @@ struct DaymarkView: View {
     }
 
     private var taskHeader: some View {
-        HStack(alignment: .center, spacing: 6) {
-            VStack(alignment: .leading, spacing: 4) {
-                if !showingAll {
-                    Text(DaymarkDate.label(selected, format: "yyyy년"))
-                        .font(.subheadline).foregroundStyle(palette.soft)
-                }
-                Text(showingAll ? "전체 할 일" : DaymarkDate.label(selected, format: "M월 d일 EEEE"))
-                    .font(.largeTitle.weight(.bold))
-                    .accessibilityAddTraits(.isHeader)
-            }
-            Spacer(minLength: 4)
+        let name = showingAll ? nil : holidayName(selected)
+        let title = showingAll ? "전체 할 일" : DaymarkDate.label(selected, format: "M월 d일 EEEE")
+        let heading = Text(title).font(.largeTitle.bold())
+        let actions = HStack(spacing: 6) {
             themeButton
             if !showingAll { taskListMenu }
+        }
+        let year = Text(DaymarkDate.label(selected, format: "yyyy년"))
+            .font(.subheadline).foregroundStyle(palette.soft)
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 4) {
+                    if !showingAll { year }
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        heading
+                        if let name { Text(name).font(.title2.bold()).foregroundStyle(palette.holiday) }
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                    .accessibilityAddTraits(.isHeader)
+                }
+                Spacer(minLength: 0)
+                actions
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                HStack { if !showingAll { year }; Spacer(); actions }
+                if let name {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(title).font(.title.bold())
+                            Text(name).font(.title3.bold()).foregroundStyle(palette.holiday)
+                        }.fixedSize(horizontal: true, vertical: false)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(title).font(.title.bold())
+                            Text(name).font(.title3.bold()).foregroundStyle(palette.holiday)
+                        }
+                    }.accessibilityAddTraits(.isHeader)
+                } else { heading.accessibilityAddTraits(.isHeader) }
+            }
         }
     }
 

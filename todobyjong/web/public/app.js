@@ -158,8 +158,9 @@ function renderCalendar(today) {
   const context = element('full-date');
   context.textContent = `${selected.getFullYear()}년`;
   const holiday = holidays[dateKey(selected)];
-  if (holiday) context.append(node('span', 'holiday-name', ` · ${holiday}`));
-  element('day-heading').textContent = showAllTasks ? '전체 할 일' : dayHeading.format(selected);
+  const heading = element('day-heading');
+  heading.textContent = showAllTasks ? '전체 할 일' : dayHeading.format(selected);
+  if (!showAllTasks && holiday) heading.append(node('span', 'holiday-name', holiday));
   element('month-label').textContent = longMonth.format(selected);
   element('calendar-weekdays').hidden = !monthly;
   for (const button of document.querySelectorAll('[data-calendar-view]')) {

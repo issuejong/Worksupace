@@ -76,7 +76,7 @@ public final class MainActivity extends Activity {
     private CloudClient cloud;
     private LinearLayout root, week, list;
     private ScrollView scroll;
-    private TextView status, dateTitle, daySummary, holidayTitle;
+    private TextView status, dateTitle, daySummary;
     private JSONObject holidays = new JSONObject();
     private long holidayRefresh;
     private ProgressBar progress, completion;
@@ -366,8 +366,6 @@ public final class MainActivity extends Activity {
         today.setOnClickListener(view -> chooseDate(LocalDate.now()));
         dateBar.addView(today);
         add(root, dateBar, 12);
-        holidayTitle = label("", 15, R.color.error_text, true);
-        add(root, holidayTitle, 2);
 
         LinearLayout calendarPanel = column();
         HorizontalScrollView calendar = new HorizontalScrollView(this);
@@ -496,10 +494,16 @@ public final class MainActivity extends Activity {
 
     private void renderCalendar() {
         String name = holidays.optString(selected.toString());
-        holidayTitle.setText(name);
-        holidayTitle.setVisibility(name.isEmpty() ? View.GONE : View.VISIBLE);
-        dateTitle.setText(DATE.format(selected));
-        dateTitle.setContentDescription(DATE.format(selected) + ", 달력 열기");
+        android.text.SpannableStringBuilder heading = new android.text.SpannableStringBuilder(DATE.format(selected));
+        if (!name.isEmpty()) {
+            heading.append("  ");
+            int start = heading.length();
+            heading.append(name);
+            heading.setSpan(new android.text.style.RelativeSizeSpan(0.75f), start, heading.length(), 0);
+            heading.setSpan(new android.text.style.ForegroundColorSpan(color(R.color.holiday)), start, heading.length(), 0);
+        }
+        dateTitle.setText(heading);
+        dateTitle.setContentDescription(heading + ", 달력 열기");
         week.removeAllViews();
         LocalDate monday = Planner.monday(selected);
         for (int day = 0; day < 7; day++) {
@@ -514,7 +518,7 @@ public final class MainActivity extends Activity {
             cell.setMinHeight(dp(64));
             cell.setSelected(active);
             String holiday = holidays.optString(date.toString());
-            if (!active && !holiday.isEmpty()) cell.setTextColor(color(R.color.error_text));
+            if (!holiday.isEmpty()) cell.setTextColor(color(active ? R.color.holiday_selected : R.color.holiday));
             cell.setContentDescription(DATE.format(date) + (holiday.isEmpty() ? "" : ", " + holiday) + ", 남은 할 일 " + progress.remaining() + "개");
             cell.setOnClickListener(view -> chooseDate(date));
             week.addView(cell, new LinearLayout.LayoutParams(dp(48), -2, 1));
