@@ -199,7 +199,8 @@ final class CloudTodoClient {
                                                          options: .regularExpression) != nil,
                   configuration.key.hasPrefix("sb_publishable_") else { throw CloudError.unavailable }
             let client = CloudTodoClient(site: site, configuration: configuration)
-            if let data = try client.readSession() {
+            let account = configuration.url.absoluteString
+            if let data = try await Task.detached(operation: { try Self.readSession(account) }).value {
                 client.session = try? JSONDecoder().decode(Session.self, from: data)
             }
             return client
@@ -427,15 +428,15 @@ final class CloudTodoClient {
         return data
     }
 
-    private var sessionQuery: [String: Any] {
+    nonisolated private static func sessionQuery(_ account: String) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
          kSecAttrService as String: "kr.daymark.personal.cloud",
-         kSecAttrAccount as String: configuration.url.absoluteString]
+         kSecAttrAccount as String: account]
     }
 
-    private func readSession() throws -> Data? {
+    nonisolated private static func readSession(_ account: String) throws -> Data? {
         var item: CFTypeRef?
-        var query = sessionQuery
+        var query = sessionQuery(account)
         query[kSecReturnData as String] = true
         let status = SecItemCopyMatching(query as CFDictionary, &item)
         if status == errSecItemNotFound { return nil }
@@ -444,7 +445,7 @@ final class CloudTodoClient {
     }
 
     private func store(_ session: Session?) throws {
-        let query = sessionQuery
+        let query = Self.sessionQuery(configuration.url.absoluteString)
         guard let session else {
             self.session = nil
             SecItemDelete(query as CFDictionary)
@@ -463,5 +464,34 @@ final class CloudTodoClient {
             throw CloudError.unavailable
         }
         self.session = session
+    }
+}
+
+extension CloudTodoClient {
+    var plannerAccountID: String { session?.user.id ?? "" }
+
+    // 공통 화면에는 요청 결과만 반환하고 토큰은 키체인에 유지한다.
+    func plannerRequest(_ input: [String: Any]) async throws -> [String: Any] {
+        guard let path = input["path"] as? String, let method = input["method"] as? String else {
+            throw CloudError.requestFailed
+        }
+        let procedures = ["todo_snapshot_v2", "todo_snapshot", "todo_change", "todo_save_routine",
+                          "todo_drop_task_category", "todo_planner_change", "todo_pinned_memo",
+                          "todo_list_action", "todo_task_layout_change"]
+        let tables = ["todo_profiles", "todo_friendships", "todo_messages", "todo_posts"]
+        guard (method == "POST" && procedures.contains(where: { path == "rpc/" + $0 })) ||
+              (tables.contains(path) && ["GET", "POST", "PATCH", "DELETE"].contains(method)) ||
+              (path == "todo_tasks" && method == "PATCH") else { throw CloudError.requestFailed }
+        let filters = (input["filters"] as? [String: String]) ?? [:]
+        let body = try (input["body"] as? [String: Any]).map { try JSONSerialization.data(withJSONObject: $0) }
+        do {
+            let data = try await rest(path: path, method: method, filters: filters, body: body,
+                                      prefer: path == "todo_tasks" ? "return=representation" : nil)
+            if data.isEmpty { return ["value": NSNull()] }
+            return ["value": try JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)]
+        } catch let error as HTTPError {
+            return ["error": CloudError.requestFailed.localizedDescription, "status": error.status,
+                    "code": error.code ?? "", "expired": error.status == 401]
+        }
     }
 }

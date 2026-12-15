@@ -57,6 +57,8 @@ struct DeskActionFeedback: ViewModifier {
 struct DaymarkView: View {
     let store: ReminderStore
     var compact = false
+    @State private var useFallback = false
+    @State private var plannerReady = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
@@ -127,7 +129,24 @@ struct DaymarkView: View {
     var body: some View {
         VStack(spacing: 0) {
             if store.ready {
-                planner.modifier(ReleaseNotice(enabled: !compact && activeSheet == nil && store.errorMessage == nil))
+                Group {
+                    if !compact, !useFallback, let client = store.socialClient {
+                        SharedPlanner(store: store, client: client, settings: showSettings,
+                                      fallback: { useFallback = true }, ready: { plannerReady = true })
+                            .id(ObjectIdentifier(client))
+                            .overlay {
+                                if !plannerReady { ZStack { palette.paper; ProgressView() } }
+                            }
+                            .task {
+                                try? await Task.sleep(for: .seconds(18))
+                                if !Task.isCancelled && !plannerReady { useFallback = true }
+                            }
+                    } else {
+                        planner
+                    }
+                }
+                .modifier(ReleaseNotice(enabled: !compact && activeSheet == nil && store.errorMessage == nil
+                    && (plannerReady || useFallback || store.cloudAccount == nil)))
             } else {
                 top
                 setup
@@ -157,6 +176,10 @@ struct DaymarkView: View {
             categoryFilter = nil
             clearInlineEntry()
         }
+        .onChange(of: store.cloudAccount) { _, _ in
+            useFallback = false
+            plannerReady = false
+        }
         .onChange(of: store.cloudSite) { _, _ in
             categoryFilter = nil
             clearInlineEntry()
@@ -168,7 +191,7 @@ struct DaymarkView: View {
             guard scenePhase == .active else { return }
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(30)) } catch { return }
-                if store.cloudSite != nil { store.reload() }
+                if store.cloudSite != nil && (compact || !plannerReady || useFallback) { store.reload() }
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in updateToday() }
