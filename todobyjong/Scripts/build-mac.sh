@@ -9,6 +9,7 @@ trap 'rm -rf "$staging"' EXIT
 
 app="$staging/todobyjong.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+python3 "$project_dir/Scripts/bundle-planner.py" "$app/Contents/Resources/planner.html"
 cp -X "$project_dir/web/public/release/current.json" "$app/Contents/Resources/"
 cp -X "$project_dir/web/public/calendar/holidays.json" "$app/Contents/Resources/"
 cp -X "$project_dir/Config/Mac-Info.plist" "$app/Contents/Info.plist"
