@@ -255,3 +255,33 @@ struct TaskListPayload: Encodable {
     let category_id: String?
     let ids: [String]
 }
+
+enum KoreanHolidays {
+    private static let key = "koreanHolidayUpdates"
+    private static let bundled: [String: String] = {
+        guard let url = Bundle.main.url(forResource: "holidays", withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { return [:] }
+        return (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
+    }()
+
+    static func replacingYears(in old: [String: String], with updates: [String: String]) -> [String: String] {
+        let years = Set(updates.keys.map { $0.prefix(4) })
+        return old.filter { !years.contains($0.key.prefix(4)) }.merging(updates) { _, new in new }
+    }
+
+    static func saved() -> [String: String] {
+        replacingYears(in: bundled, with: UserDefaults.standard.dictionary(forKey: key) as? [String: String] ?? [:])
+    }
+
+    static func refresh() async -> [String: String]? {
+        guard let url = URL(string: "https://todobyjong.vercel.app/api/holidays"),
+              let (data, response) = try? await URLSession.shared.data(from: url),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let updates = try? JSONDecoder().decode([String: String].self, from: data),
+              !updates.isEmpty else { return nil }
+        let defaults = UserDefaults.standard
+        let cached = defaults.dictionary(forKey: key) as? [String: String] ?? [:]
+        defaults.set(replacingYears(in: cached, with: updates), forKey: key)
+        return saved()
+    }
+}
