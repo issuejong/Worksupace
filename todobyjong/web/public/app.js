@@ -574,7 +574,7 @@ function closeInlineEntry() {
 }
 
 document.addEventListener('click', (event) => {
-  if (inlineDraft && !event.target.closest('.inline-task-entry, .category-quick-add')) closeInlineEntry();
+  if (inlineDraft && !event.target.closest('.inline-task-entry, .category-quick-add, #release-offer')) closeInlineEntry();
 });
 
 function section(tasks, context, title, routines = []) {
@@ -758,6 +758,7 @@ async function enterWorkspace() {
   element('account-label').textContent = cloud.accountLabel;
   render();
   memo.connect(cloud);
+  void checkRelease();
 }
 
 async function connect() {
@@ -1370,3 +1371,47 @@ function refreshHolidays() {
 }
 refreshHolidays();
 window.setInterval(refreshHolidays, 24 * 60 * 60 * 1000);
+
+const version = document.querySelector('meta[name="app-version"]').content;
+const offer = element('release-offer');
+let dismissedVersion;
+let seenVersion = localStorage.getItem('todobyjong-release-seen');
+
+async function checkRelease() {
+  if (workspace.hidden || document.hidden) return;
+  try {
+    const response = await fetch('/release/current.json', { cache: 'no-store' });
+    if (!response.ok) return;
+    const release = await response.json();
+    if (workspace.hidden || document.hidden) return;
+    if (release.version.localeCompare(version, 'en', { numeric: true }) > 0) {
+      offer.dataset.version = release.version;
+      offer.hidden = dismissedVersion === release.version;
+    } else if (release.version === version && seenVersion !== version && !document.querySelector('dialog[open]')) {
+      element('release-title').textContent = `업데이트 소식 · ${version}`;
+      element('release-changes').replaceChildren(...release.changes.map(text => node('p', '', text)));
+      element('release-notes').showModal();
+      seenVersion = version;
+      localStorage.setItem('todobyjong-release-seen', version);
+    }
+  } catch { /* 연결이 복구되면 다음 확인 시 다시 시도한다. */ }
+}
+
+element('release-later').onclick = () => {
+  dismissedVersion = offer.dataset.version;
+  offer.hidden = true;
+};
+element('release-reload').onclick = async () => {
+  if (pendingWrite || inlineDraft) {
+    message(element('workspace-status'), '작성 중인 할 일을 저장한 뒤 다시 눌러 주세요.');
+    return;
+  }
+  await memo.flush();
+  if (memo.hasDraft() || pendingWrite || inlineDraft || document.querySelector('dialog[open]')) {
+    message(element('workspace-status'), '저장 중인 내용을 확인하고 다시 눌러 주세요.');
+    return;
+  }
+  location.reload();
+};
+document.addEventListener('visibilitychange', () => void checkRelease());
+window.setInterval(checkRelease, 10 * 60 * 1000);

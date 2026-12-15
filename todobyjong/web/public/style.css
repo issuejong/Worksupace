@@ -494,3 +494,10 @@ dialog::backdrop { background: var(--backdrop); }
 .holiday-name { font-size: .7em; line-height: 1.25; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .holiday-name, #calendar-grid button.holiday strong { color: var(--holiday); font-weight: 750; }
 #calendar-grid button.holiday[aria-pressed="true"] strong { color: var(--holiday-selected); }
+
+#release-offer:not([hidden]) {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .5rem;
+  background: var(--tint); border-radius: .65rem; padding: .75rem; margin-bottom: 1rem;
+}
+#release-offer strong { margin-right: auto; }
+#release-changes { display: grid; gap: .8rem; word-break: keep-all; }

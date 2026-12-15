@@ -127,7 +127,7 @@ struct DaymarkView: View {
     var body: some View {
         VStack(spacing: 0) {
             if store.ready {
-                planner
+                planner.modifier(ReleaseNotice(enabled: !compact && activeSheet == nil && store.errorMessage == nil))
             } else {
                 top
                 setup
@@ -1461,3 +1461,57 @@ private enum DeskSheet: Identifiable {
 }
 
 private enum CalendarDisplay: String { case week, month }
+
+private struct ReleaseNotice: ViewModifier {
+    private struct Release: Decodable {
+        let version: String
+        let changes: [String]
+    }
+
+    let enabled: Bool
+    @Environment(\.scenePhase) private var phase
+    @AppStorage("seenReleaseNotes") private var seen = ""
+    @AppStorage("lastUpdateOffer") private var offered = ""
+    @State private var notice: Release?
+    @State private var checkedAt = Date.distantPast
+    private let installed = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+
+    func body(content: Content) -> some View {
+        content
+            .task(id: enabled && phase == .active) {
+                guard enabled, phase == .active, notice == nil, !installed.isEmpty else { return }
+                if seen != installed, let url = Bundle.main.url(forResource: "current", withExtension: "json"),
+                   let data = try? Data(contentsOf: url),
+                   let local = try? JSONDecoder().decode(Release.self, from: data), local.version == installed {
+                    notice = local
+                    seen = installed
+                    return
+                }
+                guard Date.now.timeIntervalSince(checkedAt) > 3600,
+                      let url = URL(string: "https://todobyjong.vercel.app/release/current.json"),
+                      let (data, _) = try? await URLSession.shared.data(from: url),
+                      !Task.isCancelled,
+                      let latest = try? JSONDecoder().decode(Release.self, from: data) else { return }
+                checkedAt = .now
+                guard latest.version.compare(installed, options: .numeric) == .orderedDescending,
+                      offered != latest.version else { return }
+                notice = latest
+                offered = latest.version
+            }
+            .alert(notice?.version == installed ? "업데이트 소식" : "업데이트가 있어요",
+                   isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } }),
+                   presenting: notice) { _ in
+                Button("확인") { notice = nil }
+            } message: { release in
+                if release.version == installed {
+                    Text("todobyjong \(release.version)\n\n" + release.changes.joined(separator: "\n\n"))
+                } else {
+                    #if os(iOS)
+                    Text("todobyjong \(release.version) 버전이 나왔어요. 맥에서 Xcode로 새 버전을 설치해 주세요.")
+                    #else
+                    Text("todobyjong \(release.version) 버전이 나왔어요. 맥 앱을 최신 빌드로 업데이트해 주세요.")
+                    #endif
+                }
+            }
+    }
+}
