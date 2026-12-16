@@ -4,6 +4,7 @@
 
 | 프로젝트 | 설명 | 문서 |
 |---|---|---|
+| **동국대 서울캠퍼스 산책** | 스마트폰과 PC에서 팔정도·중앙도서관·신공학관·상록원을 걸어 보는 3D 웹 | [바로 걷기](https://dongguk-world.vercel.app/) · [조작과 실행 방법](dongguk-world/README.md) |
 | **UMC Night** | 동국대학교 UMC MT를 위한 팀 대항 실시간 퀴즈·타자 릴레이 웹사이트 | [프로젝트 소개와 실행 방법](umc-night/README.md) |
 | **Afterfolio** | AFPK 영 플래너 챌린지의 가상 고객 사례를 바탕으로 만드는 은퇴자금 시뮬레이터 | [프로젝트 소개와 실행 방법](afterfolio/README.md) |
 | **todobyjong** | 맥 메뉴 막대, 아이폰 앱, 윈도우 웹에서 같은 할 일을 관리하는 개인용 플래너 | [프로젝트 소개와 설치 방법](todobyjong/README.md) |
