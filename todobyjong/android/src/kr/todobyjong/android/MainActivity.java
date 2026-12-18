@@ -702,7 +702,7 @@ public final class MainActivity extends Activity {
                 if (action == MotionEvent.ACTION_DOWN) {
                     x = event.getX();
                     y = event.getY();
-                    view.postDelayed(lift, 1000);
+                    view.postDelayed(lift, 500);
                 } else if (action != MotionEvent.ACTION_MOVE || Math.hypot(event.getX() - x, event.getY() - y) > dp(8)) {
                     view.removeCallbacks(lift);
                 }

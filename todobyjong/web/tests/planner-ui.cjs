@@ -89,20 +89,26 @@ async function check(browser, platform, width) {
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x, y + 20);
-  assert.equal(await preview.count(), 0);
+  assert.equal(await preview.count(), 1);
   await page.mouse.up();
-  const touch = width < 500 ? await page.context().newCDPSession(page) : null;
-  if (touch) await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y}]});
-  else {
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-  }
-  await page.waitForTimeout(750);
-  assert.equal(await preview.count(), 0);
-  await preview.waitFor({state: 'visible', timeout: 900});
-  if (touch) await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
-  else await page.mouse.up();
   await preview.waitFor({state: 'detached'});
+  if (width < 500) {
+    const touch = await page.context().newCDPSession(page);
+    const send = (type, touchPoints) => touch.send('Input.dispatchTouchEvent', {type, touchPoints});
+    await send('touchStart', [{x, y}]);
+    await send('touchMove', [{x, y: y + 20}]);
+    await page.waitForTimeout(550);
+    assert.equal(await preview.count(), 0);
+    await send('touchEnd', []);
+    await task.scrollIntoViewIfNeeded();
+    const pos = await task.boundingBox();
+    await send('touchStart', [{x: pos.x + 10, y: pos.y + 10}]);
+    await page.waitForTimeout(320);
+    assert.equal(await preview.count(), 0);
+    await preview.waitFor({state: 'visible', timeout: 450});
+    await send('touchEnd', []);
+    await preview.waitFor({state: 'detached'});
+  }
   for (const [menu, dialog] of [['settings-open','settings-dialog'],['history-open','history-dialog'],['social-open','social-dialog'],['routines-open','routines-dialog']]) {
     await click('#' + menu);
     await page.locator('#' + dialog + '[open]').waitFor();
