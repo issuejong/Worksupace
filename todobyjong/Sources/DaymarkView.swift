@@ -1241,15 +1241,12 @@ struct DaymarkView: View {
             if draggable {
                 #if os(macOS)
                 title.onDrag {
-                    guard CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown) >= 1 else {
-                        return NSItemProvider()
-                    }
                     draggedTaskID = task.id
                     return NSItemProvider(object: "task:\(task.id)" as NSString)
                 } preview: { dragPreview(task.title, color: category.color) }
                 #else
                 title.simultaneousGesture(
-                    LongPressGesture(minimumDuration: 1, maximumDistance: 8)
+                    LongPressGesture(minimumDuration: 0.5, maximumDistance: 8)
                         .sequenced(before: DragGesture(minimumDistance: 0))
                         .updating($heldTaskID) { phase, held, _ in
                             if case .second(true, _) = phase { held = task.id }
@@ -1350,7 +1347,7 @@ struct DaymarkView: View {
         }
         .buttonStyle(.plain)
         .disabled(store.isSaving)
-        .accessibilityHint(draggable ? "누르면 메뉴가 열리고, 1초간 누른 뒤 끌면 순서를 바꿉니다" : "할 일 메뉴 열기")
+        .accessibilityHint(draggable ? "누르면 메뉴가 열리고, 끌면 순서를 바꿉니다" : "할 일 메뉴 열기")
     }
 
     @ViewBuilder private func taskActions(_ task: DaymarkTask, peers: [DaymarkTask]) -> some View {
