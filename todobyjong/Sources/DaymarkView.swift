@@ -82,6 +82,7 @@ struct DaymarkView: View {
     @State private var hoveredTaskID: String?
     @FocusState private var focusedTaskActionID: String?
     @State private var dropTargetID: String?
+    @GestureState private var heldTaskID: String?
     @State private var draggedTaskID: String?
     @State private var taskRowHeights: [String: CGFloat] = [:]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1038,12 +1039,7 @@ struct DaymarkView: View {
             .buttonStyle(.plain)
             .accessibilityValue(collapsed ? "접힘" : "펼침")
         return HStack(spacing: 0) {
-            if canAdd, store.plannerAvailable, categoryFilter == nil, store.categories.count > 1 {
-                heading.onDrag {
-                    draggedTaskID = nil
-                    return NSItemProvider(object: "category:\(category.id)" as NSString)
-                } preview: { dragPreview(category.title, color: category.color) }
-            } else { heading }
+            heading
             if canAdd, store.taskLayoutAvailable, count > 1 {
                 Button { sortingCategoryID = category.id } label: {
                     Image(systemName: "arrow.up.arrow.down")
@@ -1152,12 +1148,6 @@ struct DaymarkView: View {
 
     private func drop(_ items: [String], category: DaymarkCategory, anchor: DaymarkTask? = nil, before: Bool) -> Bool {
         guard !store.isSaving, items.count == 1, let payload = items.first else { return false }
-        if payload.hasPrefix("category:"), store.plannerAvailable, categoryFilter == nil,
-           let source = store.categories.first(where: { "category:\($0.id)" == payload }), source != category {
-            clearInlineEntry()
-            Task { await store.moveCategory(source, relativeTo: category, before: before) }
-            return true
-        }
         guard let source = dateTasks.first(where: { "task:\($0.id)" == payload }) else { return false }
         if source.categoryID != category.id {
             clearInlineEntry()
@@ -1249,7 +1239,14 @@ struct DaymarkView: View {
 
             let title = taskTitleButton(task, draggable: draggable)
             if draggable {
-                title.onDrag {
+                title.simultaneousGesture(
+                    LongPressGesture(minimumDuration: 1, maximumDistance: 8)
+                        .sequenced(before: DragGesture(minimumDistance: 0))
+                        .updating($heldTaskID) { phase, held, _ in
+                            if case .second(true, _) = phase { held = task.id }
+                        }
+                ).onDrag {
+                    guard heldTaskID == task.id else { return NSItemProvider() }
                     draggedTaskID = task.id
                     return NSItemProvider(object: "task:\(task.id)" as NSString)
                 } preview: { dragPreview(task.title, color: category.color) }
@@ -1343,7 +1340,7 @@ struct DaymarkView: View {
         }
         .buttonStyle(.plain)
         .disabled(store.isSaving)
-        .accessibilityHint(draggable ? "누르면 메뉴가 열리고, 끌면 순서를 바꿉니다" : "할 일 메뉴 열기")
+        .accessibilityHint(draggable ? "누르면 메뉴가 열리고, 1초간 누른 뒤 끌면 순서를 바꿉니다" : "할 일 메뉴 열기")
     }
 
     @ViewBuilder private func taskActions(_ task: DaymarkTask, peers: [DaymarkTask]) -> some View {

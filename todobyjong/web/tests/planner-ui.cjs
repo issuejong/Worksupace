@@ -14,7 +14,7 @@ async function check(browser, platform, width) {
   page.on('pageerror', error => { errors.push(error); console.error(error); });
   page.on('console', item => { if (item.type() === 'error') console.error(item.text().slice(0, 200)); });
   await page.clock.setFixedTime(new Date('2026-12-16T12:00:00'));
-  const data = { categories: [{ id: 'c', title: '할 일', color: 'pine' }], routines: [], task_layout_version: 1,
+  const data = { categories: [{ id: 'c', title: '할 일', color: 'pine' }, { id: 'd', title: '기타', color: 'pine' }], routines: [], task_layout_version: 1,
     tasks: ['2026-12-15', '2026-12-16', '2026-12-18', null].map((due_date, i) => ({
       id: String(i), title: '검증' + i, due_date, is_complete: i === 0, notes: '메모' + i, category_id: 'c', repeat_rule: 'never',
     })) };
@@ -73,6 +73,29 @@ async function check(browser, platform, width) {
   if (platform === 'web') await click('#release-notes button');
   await page.locator('#workspace').waitFor();
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.equal(await page.locator('[data-task-category] h3 .task-draggable').count(), 0);
+  const task = page.locator('[data-focus="edit-1"].task-draggable');
+  await task.scrollIntoViewIfNeeded();
+  const box = await task.boundingBox();
+  const x = box.x + 10, y = box.y + 10;
+  const preview = page.locator('.drag-preview');
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 20);
+  assert.equal(await preview.count(), 0);
+  await page.mouse.up();
+  const touch = width < 500 ? await page.context().newCDPSession(page) : null;
+  if (touch) await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x, y}]});
+  else {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+  }
+  await page.waitForTimeout(750);
+  assert.equal(await preview.count(), 0);
+  await preview.waitFor({state: 'visible', timeout: 900});
+  if (touch) await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+  else await page.mouse.up();
+  await preview.waitFor({state: 'detached'});
   for (const [menu, dialog] of [['settings-open','settings-dialog'],['history-open','history-dialog'],['social-open','social-dialog'],['routines-open','routines-dialog']]) {
     await click('#' + menu);
     await page.locator('#' + dialog + '[open]').waitFor();

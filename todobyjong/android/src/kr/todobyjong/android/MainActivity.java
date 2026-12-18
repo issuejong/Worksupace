@@ -687,20 +687,40 @@ public final class MainActivity extends Activity {
         if (!rowViews.isEmpty()) list.addView(dropRoom, new LinearLayout.LayoutParams(-1, 0));
     }
 
-    private void enableDrag(View handle, View row, Object item) {
-        handle.setOnLongClickListener(view -> {
-            if (busy) return false;
-            View.DragShadowBuilder preview = new View.DragShadowBuilder(row) {
-                @Override public void onDrawShadow(Canvas canvas) {
-                    Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                    paint.setColor(color(R.color.paper));
-                    canvas.drawRoundRect(0, 0, row.getWidth(), row.getHeight(), dp(12), dp(12), paint);
-                    super.onDrawShadow(canvas);
+    private void enableDrag(View handle, View row, Planner.Task task) {
+        handle.setOnTouchListener(new View.OnTouchListener() {
+            float x, y;
+            final Runnable lift = () -> {
+                if (handle.isPressed() && handle.isAttachedToWindow() && !busy) {
+                    handle.cancelLongPress();
+                    if (startTaskDrag(handle, row, task)) handle.setPressed(false);
                 }
             };
-            Object payload = item instanceof Planner.Task ? new TaskDrag((Planner.Task) item, row.getHeight()) : item;
-            return view.startDragAndDrop(null, preview, payload, 0);
+
+            @Override public boolean onTouch(View view, MotionEvent event) {
+                int action = event.getActionMasked();
+                if (action == MotionEvent.ACTION_DOWN) {
+                    x = event.getX();
+                    y = event.getY();
+                    view.postDelayed(lift, 1000);
+                } else if (action != MotionEvent.ACTION_MOVE || Math.hypot(event.getX() - x, event.getY() - y) > dp(8)) {
+                    view.removeCallbacks(lift);
+                }
+                return false;
+            }
         });
+    }
+
+    private boolean startTaskDrag(View view, View row, Planner.Task task) {
+        View.DragShadowBuilder preview = new View.DragShadowBuilder(row) {
+            @Override public void onDrawShadow(Canvas canvas) {
+                Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                paint.setColor(color(R.color.paper));
+                canvas.drawRoundRect(0, 0, row.getWidth(), row.getHeight(), dp(12), dp(12), paint);
+                super.onDrawShadow(canvas);
+            }
+        };
+        return view.startDragAndDrop(null, preview, new TaskDrag(task, row.getHeight()), 0);
     }
 
     private static final class TaskDrag {
@@ -718,7 +738,7 @@ public final class MainActivity extends Activity {
             if (drag != null) {
                 if (!selected.equals(drag.task.date) || drag.task == anchor) return false;
                 if (!crossCategory && (anchor == null || !planner.taskLayoutAvailable || drag.task.done != anchor.done)) return false;
-            } else if (!(item instanceof Planner.Category) || item == category) return false;
+            } else return false;
 
             switch (event.getAction()) {
                 case DragEvent.ACTION_DRAG_STARTED:
@@ -742,8 +762,7 @@ public final class MainActivity extends Activity {
                     if (busy) return false;
                     closeInlineEntry();
                     boolean before = event.getY() < view.getHeight() / 2f;
-                    if (item instanceof Planner.Category) reorderCategory((Planner.Category) item, category, before);
-                    else if (!crossCategory) reorderTask(drag.task, anchor, before);
+                    if (!crossCategory) reorderTask(drag.task, anchor, before);
                     else mutateTaskPosition(() -> { cloud.moveTaskCategory(drag.task, category, anchor, true); return null; });
                     return true;
                 default:
@@ -1018,7 +1037,6 @@ public final class MainActivity extends Activity {
             });
             heading.addView(plus, new LinearLayout.LayoutParams(dp(48), -2));
             if (planner.categories.size() > 1) {
-                if (planner.taskLayoutAvailable) enableDrag(text, heading, category);
                 enableDrop(heading, category, null, java.util.Collections.emptyList(), null);
             }
         }

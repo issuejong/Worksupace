@@ -280,10 +280,10 @@ function enableRowReorder(row, label, task, peers, color) {
     }
   }, ({ element: anchor, category, placement }) => category
     ? write('move_task_category', { task, category, anchor: anchor.dataset.taskId, placement }, status, label)
-    : reorder(anchor.dataset.taskId, placement));
+    : reorder(anchor.dataset.taskId, placement), 1000);
 }
 
-function enableDrag(source, label, title, color, findTarget, commit) {
+function enableDrag(source, label, title, color, findTarget, commit, holdMs = 0) {
   label.classList.add('task-draggable');
   let origin;
   let target;
@@ -413,21 +413,26 @@ function enableDrag(source, label, title, color, findTarget, commit) {
     suppressClick = false;
     origin = { x: event.clientX, y: event.clientY };
     label.setPointerCapture(event.pointerId);
+    if (holdMs) hold = setTimeout(startDrag, holdMs);
   });
   label.addEventListener('pointermove', (event) => {
     if (!label.hasPointerCapture(event.pointerId) || origin === undefined) return;
-    if (!previewCard && Math.abs(event.clientY - origin.y) >= 5) startDrag();
+    if (!previewCard && holdMs && Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > 8) {
+      suppressClick = true;
+      return finish(false);
+    }
+    if (!previewCard && !holdMs && Math.abs(event.clientY - origin.y) >= 5) startDrag();
     if (previewCard) preview(event.clientX, event.clientY);
   });
   label.addEventListener('pointerup', (event) => { if (event.pointerType !== 'touch') finish(true); });
   label.addEventListener('lostpointercapture', (event) => { if (event.pointerType !== 'touch' && !settling) finish(false); });
 
   label.addEventListener('touchstart', (event) => {
-    if (event.touches.length !== 1 || pendingWrite) return;
+    if (event.touches.length !== 1 || pendingWrite) return finish(false);
     suppressClick = false;
     const { clientX, clientY } = event.touches[0];
     origin = { x: clientX, y: clientY };
-    hold = setTimeout(startDrag, 300);
+    hold = setTimeout(startDrag, holdMs || 300);
   }, { passive: true });
   label.addEventListener('touchmove', (event) => {
     if (!origin || event.touches.length !== 1) return finish(false);
@@ -443,7 +448,7 @@ function enableDrag(source, label, title, color, findTarget, commit) {
     finish(true);
   }, { passive: false });
   label.addEventListener('touchcancel', () => finish(false));
-  label.addEventListener('contextmenu', (event) => { if (previewCard) event.preventDefault(); });
+  label.addEventListener('contextmenu', (event) => { if (origin || previewCard) event.preventDefault(); });
 }
 
 function taskRow(task, context, peers, category) {
@@ -633,9 +638,6 @@ function section(tasks, context, title, routines = []) {
       }
       heading.append(add);
       group.append(heading);
-      if (!categoryFilter && canReorderCategories()) {
-        enableCategoryReorder(heading, toggle, category, '[data-task-category]');
-      }
     } else heading.append(dot(category.color), category.title);
     if (!heading.parentElement) group.append(heading);
     if (context !== 'selected' || !collapsedCategories.has(category.id)) {
