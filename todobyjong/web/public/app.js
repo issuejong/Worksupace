@@ -276,7 +276,9 @@ function enableRowReorder(row, label, task, peers, color) {
       return { element: next ?? group.querySelector('h3'), category: group.dataset.taskCategory, list, placement };
     }
     if (snapshot.task_layout_version && anchor && anchor !== row) {
-      return { element: anchor, placement: dropPosition(anchor, y) };
+      const step = rows.indexOf(anchor) - rows.indexOf(row);
+      const placement = step === 1 ? 'after' : step === -1 ? 'before' : dropPosition(anchor, y);
+      return { element: anchor, placement };
     }
   }, ({ element: anchor, category, placement }) => category
     ? write('move_task_category', { task, category, anchor: anchor.dataset.taskId, placement }, status, label)
@@ -377,7 +379,7 @@ function enableDrag(source, label, title, color, findTarget, commit, holdMs = 0)
     suppressClick = true;
     source.dataset.dragging = '';
     cancelActiveDrag = () => finish(false);
-    preview(origin.x, origin.y);
+    preview(point.x, point.y);
     scrollFrame = requestAnimationFrame(scrollNearEdge);
   }
   function finish(drop) {
@@ -411,7 +413,7 @@ function enableDrag(source, label, title, color, findTarget, commit, holdMs = 0)
   label.addEventListener('pointerdown', (event) => {
     if (event.pointerType === 'touch' || event.button !== 0 || pendingWrite || settling) return;
     suppressClick = false;
-    origin = { x: event.clientX, y: event.clientY };
+    origin = point = { x: event.clientX, y: event.clientY };
     label.setPointerCapture(event.pointerId);
     if (holdMs) hold = setTimeout(startDrag, holdMs);
   });
@@ -419,8 +421,9 @@ function enableDrag(source, label, title, color, findTarget, commit, holdMs = 0)
     if (!label.hasPointerCapture(event.pointerId) || origin === undefined) return;
     if (!previewCard && holdMs && Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > 8) {
       suppressClick = true;
-      return finish(false);
+      if (event.pointerType !== 'mouse') return finish(false);
     }
+    point = { x: event.clientX, y: event.clientY };
     if (!previewCard && !holdMs && Math.abs(event.clientY - origin.y) >= 5) startDrag();
     if (previewCard) preview(event.clientX, event.clientY);
   });
@@ -431,7 +434,7 @@ function enableDrag(source, label, title, color, findTarget, commit, holdMs = 0)
     if (event.touches.length !== 1 || pendingWrite) return finish(false);
     suppressClick = false;
     const { clientX, clientY } = event.touches[0];
-    origin = { x: clientX, y: clientY };
+    origin = point = { x: clientX, y: clientY };
     hold = setTimeout(startDrag, holdMs || 300);
   }, { passive: true });
   label.addEventListener('touchmove', (event) => {

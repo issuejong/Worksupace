@@ -1239,6 +1239,15 @@ struct DaymarkView: View {
 
             let title = taskTitleButton(task, draggable: draggable)
             if draggable {
+                #if os(macOS)
+                title.onDrag {
+                    guard CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown) >= 1 else {
+                        return NSItemProvider()
+                    }
+                    draggedTaskID = task.id
+                    return NSItemProvider(object: "task:\(task.id)" as NSString)
+                } preview: { dragPreview(task.title, color: category.color) }
+                #else
                 title.simultaneousGesture(
                     LongPressGesture(minimumDuration: 1, maximumDistance: 8)
                         .sequenced(before: DragGesture(minimumDistance: 0))
@@ -1250,6 +1259,7 @@ struct DaymarkView: View {
                     draggedTaskID = task.id
                     return NSItemProvider(object: "task:\(task.id)" as NSString)
                 } preview: { dragPreview(task.title, color: category.color) }
+                #endif
             } else { title }
 
             Button { taskOptionsID = task.id } label: {

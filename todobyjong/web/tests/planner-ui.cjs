@@ -19,7 +19,14 @@ async function check(browser, platform, width) {
       id: String(i), title: '검증' + i, due_date, is_complete: i === 0, notes: '메모' + i, category_id: 'c', repeat_rule: 'never',
     })) };
   const deleted = [];
+  const moves = [];
   function rpc(target, body) {
+    if (body?.kind === 'reorder_task') {
+      moves.push(body.payload);
+      const { id, anchor_id, placement } = body.payload;
+      const [task] = data.tasks.splice(data.tasks.findIndex(t => t.id === id), 1);
+      data.tasks.splice(data.tasks.findIndex(t => t.id === anchor_id) + Number(placement === 'after'), 0, task);
+    }
     if (body?.kind === 'add_task') {
       data.tasks.push({ ...body.payload, notes: '', repeat_rule: 'never', is_complete: false });
     }
@@ -140,6 +147,21 @@ async function check(browser, platform, width) {
   await click('[data-focus="add-c"]');
   await page.fill('.inline-task-entry input', '새 일정');
   await click('.inline-task-entry .primary');
+  if (platform === 'mac' || width === 1280) {
+    const rows = page.locator('.scheduled-tasks [data-task-id]');
+    await rows.nth(1).waitFor();
+    const first = await task.boundingBox();
+    const second = await rows.nth(1).boundingBox();
+    await page.mouse.move(first.x + 15, first.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(first.x + 15, second.y + 8, {steps: 5});
+    await preview.waitFor({state: 'visible'});
+    await page.mouse.up();
+    await page.waitForFunction(() => document.querySelector('.scheduled-tasks [data-task-id]')?.textContent.includes('새 일정'));
+    assert.equal(moves.length, 1);
+    assert.equal(moves[0].id, '1');
+    assert.equal(moves[0].placement, 'after');
+  }
   await page.getByText('새 일정', {exact:true}).first().click();
   await click('#task-open-notes');
   await page.fill('#task-form textarea', '수정 확인');
