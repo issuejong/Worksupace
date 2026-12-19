@@ -31,14 +31,24 @@ void main(){
   sky+=vec3(1.,.84,.62)*(.115*pow(mu,8.)+.38*pow(mu,550.)+3.7*pow(mu,3200.));
   frag=vec4(sky,1.);
 })";
+// Unbound attributes default to (0,0,0,1). Weighted vertices are sorted
+// with their strongest joint first, so static geometry skips all bone reads.
+#define STUDENT_SKIN "layout(location=9) in vec4 joints; layout(location=10) in vec4 weights;" \
+ "uniform mat4 bones[52]; mat4 skin(){ivec4 j=ivec4(joints);" \
+ "return weights.x*bones[j.x]+weights.y*bones[j.y]+weights.z*bones[j.z]+weights.w*bones[j.w];}"
 constexpr auto SHADOW_V=R"(#version 300 es
 precision highp float;
 layout(location=0) in vec3 pos;
 layout(location=2) in vec2 UV;
 layout(location=4) in mat4 instance;
 uniform mat4 vp,model;
+)" STUDENT_SKIN R"(
 out vec2 uv;
-void main(){uv=UV;gl_Position=vp*model*instance*vec4(pos,1.);}
+void main(){
+  vec4 p=vec4(pos,1.);
+  if(weights.x>0.)p=skin()*p;
+  uv=UV;gl_Position=vp*model*instance*p;
+}
 )";
 constexpr auto SHADOW_F=R"(#version 300 es
 precision highp float;
@@ -57,10 +67,12 @@ layout(location=4) in mat4 instance;
 layout(location=8) in vec3 instanceColor;
 out vec3 local;
 uniform mat4 vp,model;
+)" STUDENT_SKIN R"(
 out vec3 wpos,wn,albedo;
 out vec2 uv;
 void main(){
   mat4 m=model*instance;
+  if(weights.x>0.)m=m*skin();
   vec4 v=m*vec4(pos,1.);
   mat3 a=mat3(m);
   // Inverse transpose for the orthogonal, non-uniformly scaled instances.
@@ -69,6 +81,7 @@ void main(){
   local=pos;uv=UV;wpos=v.xyz;albedo=tint*instanceColor;
   gl_Position=vp*v;
 })";
+#undef STUDENT_SKIN
 constexpr auto LIT_F=R"(#version 300 es
 precision highp float;
 precision highp sampler2DShadow;
@@ -328,6 +341,7 @@ void main(){
     if(map.a<.45)discard;
     frag=vec4(color,1.);return;
   }else if(kind==14){
+    if(map.a<.35)discard;
     float h=hash(floor((local.xy+local.z*vec2(.37,-.43))*438.));
     float crease=sin(local.y*89.+13.*sin(local.x*9.+local.z*6.));
     color*=.934+.131*h+.041*crease;

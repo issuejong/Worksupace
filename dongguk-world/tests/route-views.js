@@ -22,7 +22,7 @@ const gl=stage.getContext('webgl2',{alpha:false,antialias:false})
 const gpu=await renderer(gl,true)
 gpu.setSize(w,h)
 await world(scene,()=>{})
-const pose=student(scene)
+const pose=await student(scene)
 gpu.load(scene)
 const camera=new PerspectiveCamera(60,w/h,.075,565)
 for(const [i,p] of points.entries()){

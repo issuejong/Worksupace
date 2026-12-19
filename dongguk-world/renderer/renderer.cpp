@@ -63,6 +63,7 @@ struct Program {
 };
 struct Mesh {
   ID vao=0;
+  uint vertices=0;
   int count=0,instances=0;
   int kind=0;
   Texture texture,normal,arm;
@@ -90,7 +91,7 @@ struct {
   Matrix wideLight,nearLight,playerLight;
   V3 sun{},detailOrigin{},probeOrigin{};
   Program lit,cast,post,sky;
-  int svp,smodel,scut;
+  int svp,smodel,scut,sbones,lbones;
   int lvp,lmodel,leye,lwalker,lbase,lkind,lmap,l0,l1,l2,lbake,ldata;
   int skyF,skyR,skyU,skyP,pixel,strength;
   bool initial=true,eco=false;
@@ -108,10 +109,12 @@ void setupShaders(){
   three(sky.slot("sun"),r.sun.x,r.sun.y,r.sun.z);
   auto& s=r.cast;
   s.start(gpu::SHADOW_V,gpu::SHADOW_F);
+  r.sbones=s.slot("bones[0]");
   r.svp=s.slot("vp");r.smodel=s.slot("model");r.scut=s.slot("cutout");
   one(s.slot("image"),0);
   auto& l=r.lit;
   l.start(gpu::LIT_V,gpu::LIT_F);
+  r.lbones=l.slot("bones[0]");
   r.lvp=l.slot("vp");r.lmodel=l.slot("model");r.leye=l.slot("eye");r.lwalker=l.slot("walker");r.lbase=l.slot("base");
   r.lkind=l.slot("kind");r.lmap=l.slot("mapped");r.lbake=l.slot("baking");
   r.l0=l.slot("light0");r.l1=l.slot("light1");r.l2=l.slot("light2");
@@ -267,6 +270,7 @@ PUBLIC(mesh) int mesh(uint verts,uint indices,int copies,int kind,ID tex,ID norm
   const auto* index=reinterpret_cast<const uint*>(scratch+vbytes);
   for(uint i=0;i<indices;i++)if(index[i]>=verts)return -1;
   Mesh& m=r.meshes[r.total];
+  m.vertices=verts;
   m.vao=newArray();bindArray(m.vao);
   m.kind=kind;m.texture={tex};m.normal={normal};m.arm={arm};m.count=indices;m.instances=copies;
   m.model=Matrix::identity();m.dynamic=dynamic;m.shadow=shadow;
@@ -283,6 +287,23 @@ PUBLIC(mesh) int mesh(uint verts,uint indices,int copies,int kind,ID tex,ID norm
   attr(8,3,FLOAT,76,64,1);
   bindArray(0);
   return int(r.total++);
+}
+// JOINTS_0 and WEIGHTS_0 are stored only on the student's two meshes.
+PUBLIC(skin) int skin(uint id,uint count){
+  if(id>=r.total||!r.meshes[id].dynamic||r.meshes[id].vertices!=count||count>CAPACITY/32)return 0;
+  bindArray(r.meshes[id].vao);
+  buffer(VERTEX,newBuffer());
+  data(VERTEX,count*32,scratch,STATIC);
+  attr(9,4,FLOAT,32,0,0);attr(10,4,FLOAT,32,16,0);
+  bindArray(0);
+  return 1;
+}
+PUBLIC(joints) int joints(uint count){
+  if(!count||count>52)return 0;
+  const auto* poses=reinterpret_cast<const float*>(scratch);
+  r.cast.enable();palette(r.sbones,poses,count);
+  r.lit.enable();palette(r.lbones,poses,count);
+  return 1;
 }
 PUBLIC(pose) void pose(uint id,int visible){
   if(id>=r.total)return;

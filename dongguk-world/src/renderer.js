@@ -60,9 +60,17 @@ export async function renderer(gl,mobile){
     const kind=mat.userData.kind??(mat.alphaTest>0?6:mat.isMeshBasicMaterial?8:types[o.name]??types[mat.map?.name]??0)
     const texture=upload(mat.map),normalTex=upload(mat.userData.detail),arm=upload(mat.userData.arm)
     const c=mat.color
-    const id=gpu.mesh(vertices,num,copies,kind,texture,normalTex,arm,+dynamic,+(o.castShadow||dynamic),c.r,c.g,c.b,center.x,center.y,center.z,radius)
+    const id=gpu.mesh(vertices,num,copies,kind,texture,normalTex,arm,+dynamic,+o.castShadow,c.r,c.g,c.b,center.x,center.y,center.z,radius)
     if(id<0)throw Error('Upload failed for '+o.name)
-    if(dynamic)actors.push([o,id])
+    if(dynamic){
+      const {skinIndex,skinWeight}=g.attributes
+      for(let i=0;i<vertices;i++)for(let j=0;j<4;j++){
+        staging[i*8+j]=skinIndex.getComponent(i,j)
+        staging[i*8+4+j]=skinWeight.getComponent(i,j)
+      }
+      if(!gpu.skin(id,vertices))throw Error('Invalid student skin')
+      actors.push([o,id])
+    }
     else{staging.set(o.matrixWorld.elements);gpu.pose(id,1)}
   }
   let pixelRatio=1,loop,token
@@ -91,6 +99,11 @@ export async function renderer(gl,mobile){
       if(cb)token=requestAnimationFrame(tick)
     },
     render(scene,camera,p,showActor){
+      if(showActor&&actors.length){
+        const pose=actors[0][0].userData.palette
+        staging.set(pose)
+        if(!gpu.joints(pose.length/16))throw Error('Invalid joint count')
+      }
       for(const [o,id] of actors){
         if(showActor){o.updateWorldMatrix(true,false);staging.set(o.matrixWorld.elements)}
         gpu.pose(id,+showActor)

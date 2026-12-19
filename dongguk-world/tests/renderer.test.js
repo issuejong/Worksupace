@@ -1,3 +1,4 @@
+import {decodeStudent} from '../src/student.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -85,20 +86,75 @@ test('1인칭에서는 캐릭터 드로우를 생략하고 잘못된 인덱스�
   assert.equal(gpu.mesh(3,3,1,0,0,0,0,0,1,1,1,1,0,0,0,1),-1)
   assert.equal(gpu.mesh(0xffffffff,3,1,0,0,0,0,0,1,1,1,1,0,0,0,1),-1)
 })
-test('걷기와 달리기 모두 도서관 계단을 오르내릴 때 발목과 무릎 각도가 유효하다',()=>{
+test('관절 행렬을 캐릭터와 그림자에 공유하고 잘못된 크기를 거부한다',()=>{
+  const {gpu,add,log}=device()
+  const city=add(),actor=add(1)
+  assert.equal(gpu.skin(city,3),0)
+  assert.equal(gpu.skin(actor,4),0)
+  assert.equal(gpu.skin(actor,3),1)
+  assert.equal(gpu.joints(0),0)
+  assert.equal(gpu.joints(53),0)
+  assert.equal(gpu.joints(52),1)
+  const poses=log.filter(m=>m.name==='palette')
+  assert.equal(poses.length,2)
+  assert.deepEqual(poses[0].args.slice(1),poses[1].args.slice(1))
+})
+
+const student=decodeStudent(readFileSync('public/assets/student.bin'))
+test('과잠과 몸의 모든 정점이 유효한 관절을 사용하고 세 보행 클립을 읽는다',()=>{
+  const {geometries,joints,clips}=student
+  assert.equal(geometries.length,2)
+  assert.equal(joints.length,52)
+  for(const g of geometries){
+    const {skinWeight,skinIndex}=g.attributes
+    for(let i=0;i<skinWeight.count;i++){
+      let sum=0
+      for(let j=0;j<4;j++){
+        const k=skinIndex.getComponent(i,j)
+        assert.ok(Number.isInteger(k)&&k>=0&&k<joints.length)
+        sum+=skinWeight.getComponent(i,j)
+      }
+      assert.ok(skinWeight.getX(i)>0&&Math.abs(sum-1)<.001)
+    }
+  }
+  for(const k of ['idle','walk','run']){
+    const {frames,samples}=clips[k]
+    assert.equal(samples.length,frames*(5+joints.length*4))
+    assert.ok(frames>1&&samples.every(Number.isFinite))
+  }
+})
+
+test('대기에서 걷기와 달리기로 전환하면 발이 교대로 들리고 멈추면 양발이 내려온다',()=>{
+  const {update,pos}=gait(student.joints,student.clips)
+  const p={x:0,z:0,y:0,facing:0}
+  let tick=0
+  for(const speed of [0,2.05,4.85,0]){
+    let left=0,right=0
+    for(let i=0;i<130;i++){
+      update(p,1/60,tick++/60,speed)
+      if(i<50)continue
+      left=Math.max(left,pos[12].y-pos[20].y)
+      right=Math.max(right,pos[20].y-pos[12].y)
+    }
+    const min=speed>3?.26:.09
+    assert.ok(speed?left>min&&right>min:left<.01&&right<.01)
+  }
+})
+
+test('도서관 계단 양방향에서 보행 속도별로 지면에 적응하고 뼈 길이를 보존한다',()=>{
   for(const pace of [2.05,4.85])for(const dir of [1,-1]){
-    const animate=gait()
+    const {update,pos,legs,palette}=gait(student.joints,student.clips)
     const p={facing:dir*Math.PI/2,z:109}
     let adjusted=0
     for(let t=0;t<20/pace;t+=1/60){
       p.x=(dir===1?-74:-54)+pace*t*dir
       p.y=ground(p.x,p.z)
-      const {feet,hipHeight}=animate(p,1/60,t,pace)
-      assert.ok(hipHeight>=.71&&hipHeight<=.935)
-      for(const foot of feet){
-        assert.ok(foot.knee>=0&&foot.knee<=Math.PI)
-        assert.ok(Math.abs(foot.hip+foot.knee+foot.ankle-foot.roll)<1e-6)
-        if(Math.abs(foot.y)>.06)adjusted++
+      update(p,1/60,t,pace)
+      assert.ok(palette.every(Number.isFinite))
+      for(const {hip,lower,upper,floor} of legs){
+        assert.ok(Math.abs(pos[hip].distanceTo(pos[hip+1])-upper)<1e-5)
+        assert.ok(Math.abs(pos[hip+1].distanceTo(pos[hip+2])-lower)<1e-5)
+        if(Math.abs(floor)>.06)adjusted++
       }
     }
     assert.ok(adjusted>10)

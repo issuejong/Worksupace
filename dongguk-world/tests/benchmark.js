@@ -16,7 +16,7 @@ const gpu=await renderer(context,mobile)
 gpu.setPixelRatio(ratio);gpu.setSize(w,h)
 const scene=new Scene(),camera=new PerspectiveCamera(64,w/h,.075,565)
 await world(scene,()=>{})
-const pose=student(scene)
+const pose=await student(scene)
 gpu.load(scene)
 const marks=[],durations=[],byStop=stops.map(()=>[])
 let previous,firstFrame,origin,which=-1

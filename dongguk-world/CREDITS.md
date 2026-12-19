@@ -19,10 +19,15 @@
 | [Asphalt 02](https://polyhaven.com/a/asphalt_02), [Bark Brown 01](https://polyhaven.com/a/bark_brown_01), [Red Brick 03](https://polyhaven.com/a/red_brick_03) | Rob Tuytel | 도로, 나무껍질과 벽돌 외벽 |
 | [Kloofendal 48d Partly Cloudy](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | Greg Zaal, Jarod Guest | HDR 상반구를 로그 인코딩하고 일광 방위에 맞춰 배경과 유리에 반영 |
 
+## 학생 캐릭터
+
+- 제공받은 `boy character 3d model.zip`의 모델과 재질을 사용했다. 과잠 등판은 제공받은 예시를 바탕으로 DONGGUK, UNIV., Since 1906을 직접 그려 별도 메시로 붙였다.
+- Kevin Iglesias의 Human Mega Animations Pack에서 제공받은 남성용 Idle01, Walk01_Forward, Run01_Forward를 캐릭터 체형에 맞춰 변환했다. 원본 아카이브, FBX, Unity 프로젝트 파일은 배포물에 포함하지 않았다.
+
 ## 웹 인터페이스와 소프트웨어
 
 - [Apple 디자인 참고 문서](https://github.com/VoltAgent/awesome-design-md/blob/main/design-md/apple/DESIGN.md)를 [프로젝트 내 문서](APPLE-DESIGN.md)로 보관했다. 시스템 서체와 파란색 강조, 여백 기준을 적용했다.
 - 21st.dev 공개 페이지의 [Bottom Sheet](https://21st.dev/@f0rextasy/components/bottom-sheet), [Button Group](https://21st.dev/@clevision/components/button-group/button-group-zoom)에서 하단 패널 손잡이와 시점 조작 버튼 묶음을 참고했다. 전용 MCP와 로그인 검색 결과는 사용하지 않았다.
 - [Component Gallery](https://component.gallery/components/modal/)의 모달 동작을 참고해 기본 dialog로 초점 이동과 Escape 닫기를 처리했다. [Kinetics](https://kinetics.colorion.co/)를 참고해 하단 패널에 짧은 상하 이동과 투명도 전환을 넣었다. 움직임 줄이기 설정을 지원한다.
-- [Three.js](public/three-license.txt)와 [fflate](public/fflate-license.txt)는 MIT 라이선스로 사용한다. 렌더러의 C++ 코드와 GLSL, 캐릭터와 수목 생성 코드는 프로젝트에서 작성했다.
+- [Three.js](public/three-license.txt)와 [fflate](public/fflate-license.txt)는 MIT 라이선스로 사용한다. 렌더러의 C++ 코드와 GLSL, 캐릭터 변환 및 보행 처리 코드와 수목 생성 코드는 프로젝트에서 작성했다.
 - [Vercel Web Analytics](https://vercel.com/docs/analytics/quickstart)의 [공식 클라이언트 패키지](public/vercel-analytics-license.txt)를 사용해 운영 사이트 방문과 유입 경로를 집계한다.

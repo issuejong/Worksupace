@@ -230,12 +230,11 @@ async function start(){
   progress.value=0
   const linked=stops[slugs.indexOf(location.hash.slice(1))]
   if(linked)$('#loading p').textContent=linked.title+' 주변을 불러오고 있어요'
-  await Promise.all([world(scene,(amount=1,total)=>{if(total)progress.max=total;progress.value+=amount}),
+  const [studentPose]=await Promise.all([student(scene),world(scene,(amount=1,total)=>{if(total)progress.max=total;progress.value+=amount}),
     fetch('/assets/paths.bin').then(async response=>{
       if(!response.ok)throw Error('Navigation HTTP '+response.status)
       useGraph(gunzipSync(new Uint8Array(await response.arrayBuffer())))
     }).catch(e=>console.warn('경로를 직접 계산합니다.',e.message))])
-  const studentPose=student(scene)
   renderer.load(scene)
   const fromLink=()=>go(Math.max(0,slugs.indexOf(location.hash.slice(1))),false)
   fromLink();input()
