@@ -1,47 +1,97 @@
+import {Matrix4,Quaternion,Vector3} from 'three'
 import {clamp,ground} from './walk.js'
 
-const TAU=Math.PI*2
-const limb=.415,sole=.079
-const sin=Math.sin,cos=Math.cos
-// The planted part of the gait travels backwards by the actual distance covered.
-// A two-link solve reaches the next step even when the hips are still below it.
-export function gait(){
-  let phase=0,motion=0,pace=0
-  const feet=[{d:-1,y:0},{d:1,y:0}]
-  return (p,dt,t,speed)=>{
-    pace+=(speed-pace)*(1-Math.exp(-dt*12))
-    const run=clamp((pace-2.15)/2.29,0,1)
-    const stride=1.49+.71*run
-    const contact=.512-.176*run
-    phase=(phase+dt*speed/stride)%1
-    motion+=(Math.min(1,pace/1.48)-motion)*(1-Math.exp(-dt*21))
-    const swing=cos(phase*TAU)*motion
-    let hipHeight=.892-.026*motion-.027*motion*cos(phase*TAU*2)+.031*run
-    for(const foot of feet){
-      const d=foot.d
-      const f=(phase+(d<0?.5:0))%1
-      const swingTime=clamp((f-contact)/(1-contact),0,1)
-      const l=sin(swingTime*Math.PI)
-      const z=(f<contact?(contact*.5-f)*stride:-cos(swingTime*Math.PI)*stride*contact*.5)*motion
-      const s=sin(p.facing),c=cos(p.facing),x=.096*d
-      const y=ground(p.x+x*c+z*s,p.z-x*s+z*c)-p.y
-      const target=Math.abs(y)>.34?0:y
-      foot.y+=(target-foot.y)*(1-Math.exp(-dt*35))
-      foot.lift=l*motion
-      foot.along=z
-      foot.height=sole+foot.y+(l*(.122+.136*run)+.05*sin(swingTime*TAU))*motion
-      foot.roll=(.27+.67*run)*l*motion-swing*.103*d
-      const reach=Math.sqrt(4*limb*limb-z*z-.002)
-      hipHeight=Math.min(hipHeight,foot.height+reach)
+// Each in-place sample holds pelvis displacement, two foot clearances and
+// rest-relative, model-space joint rotations. A shared phase keeps the left
+// and right contacts aligned while switching between the two moving clips.
+function sampler(clip,count){
+  const stride=5+count*4
+  const samples=Float32Array.from(clip.samples,v=>v/32767)
+  const result={values:new Float32Array(5),rotations:Array.from({length:count},()=>new Quaternion())}
+  const next=new Quaternion()
+  return phase=>{
+    const f=phase*clip.frames,first=Math.floor(f),t=f-first
+    let a=(first%clip.frames)*stride,b=((first+1)%clip.frames)*stride
+    for(let i=0;i<5;i++)result.values[i]=samples[a++]*(1-t)+samples[b++]*t
+    for(const q of result.rotations){
+      q.fromArray(samples,a).normalize().slerp(next.fromArray(samples,b).normalize(),t)
+      a+=4;b+=4
     }
-    hipHeight=clamp(hipHeight,.71,.935)
-    for(const foot of feet){
-      const y=hipHeight-foot.height
-      const bend=Math.acos(clamp(Math.hypot(y,foot.along)/(2*limb),0,.99998))
-      foot.hip=-Math.atan2(foot.along,y)-bend
-      foot.knee=2*bend
-      foot.ankle=foot.roll-foot.hip-foot.knee
-    }
-    return {feet,hipHeight,swing,run,motion,tilt:sin(phase*TAU)*motion,breath:sin(t*2.29)}
+    return result
   }
+}
+
+export function gait(joints,clips){
+  const rest=joints.map(j=>new Vector3(...j.pos))
+  const offset=joints.map(({parent},i)=>parent<0?rest[i]:rest[i].clone().sub(rest[parent]))
+  const pos=rest.map(v=>v.clone()),rot=rest.map(()=>new Quaternion())
+  const palette=new Float32Array(joints.length*16)
+  const legs=['Left','Right'].map(side=>{
+    const hip=joints.findIndex(j=>j.name===side+'_UpperLeg')
+    return {hip,upper:offset[hip+1].length(),lower:offset[hip+2].length(),target:new Vector3(),floor:0}
+  })
+  const [idle,walk,run]=[clips.idle,clips.walk,clips.run].map(c=>sampler(c,joints.length))
+  const axis=new Vector3(),pole=new Vector3(),delta=new Vector3(),tip=new Vector3()
+  const matrix=new Matrix4(),turn=new Quaternion(),unit=new Vector3(1,1,1)
+  let phase=0,moving=0,running=0
+  function placeChild(i){
+    const parent=joints[i].parent
+    pos[i].copy(offset[i]).applyQuaternion(rot[parent]).add(pos[parent])
+  }
+  function aim(i,direction){
+    axis.copy(offset[i+1]).normalize().applyQuaternion(rot[i])
+    rot[i].premultiply(turn.setFromUnitVectors(axis,direction.normalize()))
+    placeChild(i+1)
+  }
+  function plant({hip,upper,lower,target}){
+    const start=pos[hip]
+    axis.subVectors(target,start)
+    const reach=clamp(axis.length(),Math.abs(upper-lower)+.001,upper+lower-.0001)
+    axis.normalize()
+    const along=(upper*upper+reach*reach-lower*lower)/(2*reach)
+    // Project the animated knee onto the plane normal to the hip-to-foot line.
+    pole.subVectors(pos[hip+1],start)
+    pole.addScaledVector(axis,-pole.dot(axis))
+    if(pole.lengthSq()<.0001||pole.z<0)pole.set(0,0,1).addScaledVector(axis,-axis.z)
+    delta.copy(axis).multiplyScalar(along).addScaledVector(pole.normalize(),Math.sqrt(Math.max(0,upper*upper-along*along)))
+    aim(hip,delta)
+    aim(hip+1,delta.subVectors(target,pos[hip+1]))
+    placeChild(hip+3)
+  }
+  function update(p,dt,time,speed){
+    moving+=(clamp(speed/.85,0,1)-moving)*(1-Math.exp(-dt*15))
+    running+=(clamp((speed-2.1)/2.45,0,1)-running)*(1-Math.exp(-dt*12))
+    phase=(phase+dt*speed/(1.51+running*1.25))%1
+    const a=idle(time/clips.idle.duration%1),b=walk(phase),c=run(phase)
+    const value=i=>a.values[i]*(1-moving)+moving*(b.values[i]*(1-running)+c.values[i]*running)
+    pos[0].copy(rest[0]).add(delta.set(value(0),value(1),value(2)))
+    for(let i=0;i<rot.length;i++){
+      rot[i].copy(b.rotations[i]).slerp(c.rotations[i],running).slerp(a.rotations[i],1-moving)
+      if(i)placeChild(i)
+    }
+    const sin=Math.sin(p.facing),cos=Math.cos(p.facing)
+    let drop=0
+    for(let i=0;i<2;i++){
+      const leg=legs[i],{target,hip,upper,lower}=leg,ankle=hip+2
+      target.copy(pos[ankle])
+      const x=p.x+target.x*cos+target.z*sin,z=p.z-target.x*sin+target.z*cos
+      const h=ground(x,z)-p.y
+      leg.floor+=((Math.abs(h)<.38?h:0)-leg.floor)*(1-Math.exp(-dt*42))
+      // Account for heel lift and toe flex rather than pinning the ankle.
+      const heel=tip.set(0,-.102,-.067).applyQuaternion(rot[ankle]).y
+      const ball=tip.set(0,-.103,.13).applyQuaternion(rot[ankle]).y
+      const toe=tip.set(0,-.034,.092).applyQuaternion(rot[ankle+1]).y+pos[ankle+1].y-target.y
+      target.y=leg.floor+value(3+i)-Math.min(heel,ball,toe)
+      delta.subVectors(target,pos[hip])
+      const span=(upper+lower-.001)**2-delta.x**2-delta.z**2
+      drop=Math.max(drop,-delta.y-Math.sqrt(Math.max(0,span)))
+    }
+    for(const v of pos)v.y-=Math.min(.21,drop)
+    for(const leg of legs)plant(leg)
+    for(let i=0;i<joints.length;i++){
+      delta.copy(rest[i]).applyQuaternion(rot[i]).negate().add(pos[i])
+      matrix.compose(delta,rot[i],unit).toArray(palette,i*16)
+    }
+  }
+  return {palette,update,legs,pos}
 }

@@ -4,11 +4,11 @@
 
 스마트폰 브라우저에서 서울캠퍼스의 야외 구간을 3인칭 또는 1인칭으로 걷는 비공식 3D 웹이다. 설치나 회원가입 없이 WebGL 2와 WebAssembly가 지원되는 브라우저에서 실행할 수 있다. 학교 현황을 일부 반영한 모형이며 실제 이동과 접근성 판단에는 [학교 안내도](https://www.dongguk.edu/campus/map/seoul)를 확인한다. 건물 내부는 탐색 범위에 포함되지 않는다.
 
-![팔정도에서 명진관을 바라보는 3인칭 화면](research/2026-12-14/realism/plaza.jpg)
+![팔정도에서 명진관을 바라보는 3인칭 화면](research/student/plaza.jpg)
 
 | [중앙도서관으로 이동](https://dongguk-world.vercel.app/#library) | [신공학관으로 이동](https://dongguk-world.vercel.app/#engineering) | [상록원으로 이동](https://dongguk-world.vercel.app/#sangnokwon) |
 | --- | --- | --- |
-| ![중앙도서관 산책 화면](research/2026-12-14/realism/library.jpg) | ![신공학관 산책 화면](research/2026-12-14/realism/engineering.jpg) | ![상록원 산책 화면](research/2026-12-14/realism/sangnokwon.jpg) |
+| ![중앙도서관 산책 화면](research/student/library.jpg) | ![신공학관 산책 화면](research/student/engineering.jpg) | ![상록원 산책 화면](research/student/sangnokwon.jpg) |
 
 [건물과 조경의 변경 전후 비교](research/2026-12-14/realism/README.md) · [상공 사진과 거리뷰에서 확인한 내용](research/evidence.md#2026년-12월-14일-상공-사진과-거리뷰-대조)
 
@@ -67,6 +67,19 @@ npm run dev
 2. C++17 컴파일러를 준비하고 `npm run model`을 실행한다. [팔정도와 건축물](modeling/campus.cpp), [남서쪽 보행면과 건물](modeling/south.hpp), [세부 입면과 가로 시설물](modeling/frontages.hpp)이 모델, 경로 입력, 압축 파일을 만든다. 이동·충돌 코드만 바꿔도 `npm run paths`를 실행해 경로와 검증용 해시를 갱신한다.
 3. [WASI SDK](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-35) 35.0 기준으로 `WASI_SDK_PATH=/path/to/wasi-sdk npm run renderer`를 실행하면 [C++ 렌더러](renderer/renderer.cpp)가 `public/assets/walk.wasm`으로 빌드된다. [구현과 성능 제한](renderer/README.md)을 참고한다.
 4. 재질을 다시 압축할 때는 `python3 modeling/materials.py`로 원본을 받고 Poly Haven 체크섬을 대조한다. 이후 `npm install --prefix modeling`과 `npm run materials`를 실행한다. 원본 재질 폴더와 압축 전 GLB는 Git에서 제외한다. [출처와 변경 사항](CREDITS.md)을 확인한다.
+
+## 학생 캐릭터
+
+과잠 등판의 DONGGUK, UNIV., Since 1906은 상체와 같은 관절을 따라 움직인다. [동작 처리](src/gait.js)는 실제 이동 거리에 맞춰 걸음 주기를 조절하고 대기·걷기·달리기를 섞는다. 계단에서는 양발 위치의 지면 높이를 따로 읽고 무릎과 골반을 보정한다. 1인칭에서는 캐릭터와 인물 그림자 그리기를 생략한다.
+
+배포용 모델과 동작은 `public/assets/student.bin`에 포함돼 있어 일반 빌드에는 원본이 필요 없다. 모델을 다시 변환할 때만 [변환 스크립트](modeling/student.mjs)와 별도 보관한 과잠 GLB, Human Mega Animations Pack의 남성용 제자리 동작 세 개가 필요하다. 같은 폴더에 `HumanM@Idle01.fbx`, `HumanM@Walk01_Forward.fbx`, `HumanM@Run01_Forward.fbx`를 준비한다.
+
+```sh
+npm install --prefix modeling
+node modeling/student.mjs /path/to/DONGGUK-UNIV.glb /path/to/motions
+npm test
+npm run build
+```
 
 ## 운영
 

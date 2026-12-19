@@ -15,6 +15,7 @@ extern "C" {
   void  three(int,float,float,float) GLIMPORT(three);
   void  four(int,float,float,float,float) GLIMPORT(four);
   void  transform(int,const float*) GLIMPORT(transform);
+  void  palette(int,const float*,uint) GLIMPORT(palette);
   ID    newArray() GLIMPORT(newArray);
   void  bindArray(ID) GLIMPORT(bindArray);
   ID    newBuffer() GLIMPORT(newBuffer);

@@ -35,6 +35,7 @@ export function host(gl,images){
     three:(i,x,y,z)=>gl.uniform3f(table[i],x,y,z),
     four:(i,x,y,z,w)=>gl.uniform4f(table[i],x,y,z,w),
     transform:(i,p)=>gl.uniformMatrix4fv(table[i],false,new Float32Array(memory.buffer,p,16)),
+    palette:(i,p,n)=>gl.uniformMatrix4fv(table[i],false,new Float32Array(memory.buffer,p,16*n)),
     newArray:()=>id(gl.createVertexArray()),
     bindArray:i=>gl.bindVertexArray(table[i]),
     newBuffer:()=>id(gl.createBuffer()),
