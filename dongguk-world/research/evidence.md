@@ -124,3 +124,29 @@
 [다향관 윤곽](https://www.openstreetmap.org/way/270032444)과 [동쪽 복합 건물의 윤곽](https://www.openstreetmap.org/way/268231221)은 2020년 8월 23일에 수정된 OSM 객체다. 동쪽 객체의 명칭은 만해관이며 네이버 거리뷰에는 광장을 보는 면에 법학관이 표시된다. 원래 이름과 정점은 [배포 자료](../public/assets/paths.tsv)에 보존하고 광장 방향에 관찰한 외관을 적용했다. 전체 건물의 최신 명칭이나 높이를 확정한 것은 아니다. 배경용 건물에 새 출입 동선을 연결하지 않았다.
 
 [남산 디오라마](https://namsan-summit.bouncydell16.chatgpt.site/)의 근경과 [참고 글](https://gall.dcinside.com/mgallery/board/view/?id=ai_utilize&no=236888)에 나온 건물의 입체감은 유리 반사와 음영, 조경 밀도를 조정하는 데 참고했다. 외부 작품의 코드와 모델은 포함하지 않았다. [브라우저 화면과 확인 절차](2026-12-14/realism/README.md)에서 변경 전후를 비교할 수 있다.
+
+## 정보문화관과 학생회관
+
+### 상공 사진과 거리뷰
+
+[네이버 위성지도](https://map.naver.com/p/search/동국대학교%20정보문화관?c=18.00,0,0,2,adh)에서 본관·다향관 사이부터 만해광장 옆 굴곡, 원흥관 뒤편, P동과 Q동의 간격, 학생회관 앞마당까지 이어서 확인했다. 상공 사진의 촬영일과 촬영 플랫폼은 확인되지 않았다. 아래 거리뷰 링크는 각 지점에서 최신으로 표시된 **2026년 9월** 촬영분이다. 학교 사진과 지도의 영상은 형태를 비교할 때만 사용했다.
+
+| 관찰 자료 | 모델에 반영한 내용 |
+| --- | --- |
+| [만해광장 쪽 횡단보도](https://map.naver.com/p/search/동국대학교%20정보문화관?c=18.00,0,0,2,adh&p=6VpFX4a-p4jrmcQ9bd1IMA,-64.08,5.7,80,Float)와 [원흥관 쪽 갈림길](https://map.naver.com/p/search/동국대학교%20정보문화관?c=18.00,0,0,2,adh&p=y-HFB_i-1HKhmPULLUPXXQ,-175.14,10,80,Float) | 내리막 가장자리 포장과 횡단보도, 가로수, 원흥관 쪽 목재 계단과 난간을 구성했다. |
+| [정보문화관 곡면](https://map.naver.com/p/search/동국대학교%20정보문화관?c=18.00,0,0,2,adh&p=lgvVUhUsTeN1GbJlaRF7nQ,-101.99,10,80,Float)과 [P동 현관](https://map.naver.com/p/search/동국대학교%20정보문화관?c=18.00,0,0,2,adh&p=VYp_GS4K2NmsQ1sHoaCBkw,-111.58,-0.97,80,Float) | 붉은 벽돌 외벽을 따라 좁은 세로창, 띠창과 민트색 차양을 배치했다. 콘크리트 벽면과 기둥, 카페의 노란 차양을 구별했다. |
+| [두 건물 사이](https://map.naver.com/p/search/동국대학교%20정보문화관?c=18.00,0,0,2,adh&p=VYp_GS4K2NmsQ1sHoaCBkw,-60.06,25.22,80,Float), [학생회관 정면](https://map.naver.com/p/search/동국대학교%20정보문화관?c=18.00,0,0,2,adh&p=VYp_GS4K2NmsQ1sHoaCBkw,-33.97,5.83,80,Float)과 [주차 구역](https://map.naver.com/p/search/동국대학교%20정보문화관?c=18.00,0,0,2,adh&p=bmvJZoKiR8zgR_SsK4xtVg,-175.14,10,80,Float) | 학생회관의 분홍빛 다각형 계단탑, 세로 유리창, 정면 창 두 묶음과 현관 차양, 게시판 및 주차면을 만들었다. |
+| [동국대 서울캠퍼스맵](https://www.dongguk.edu/campus/map/seoul)의 학생회관(19), 정보문화관 Q(20)·P(21), 원흥관1 | P동 옥상 식재와 원흥관 창의 반복을 참고했다. Q동은 학교 사진을 보고 노출 콘크리트 문틀과 유리문, Q 글자와 안내판을 만들었다. **Q동 현관 정면은 이번 거리뷰에서 확인하지 못했다. 학교 사진의 촬영일과 보행로를 따라 잰 출입문 위치는 미확인이다.** |
+
+### 경로와 높이
+
+- [팔정도에서 내려오는 도로](https://www.openstreetmap.org/way/268230312)와 [학생회관 방향 도로](https://www.openstreetmap.org/way/268230313)의 연결 구간을 사용했다. [P동](https://www.openstreetmap.org/way/268230579), [Q동](https://www.openstreetmap.org/way/270032530), [학생회관](https://www.openstreetmap.org/way/270032386), [원흥관](https://www.openstreetmap.org/way/270032663), [만해광장 운동장](https://www.openstreetmap.org/way/783740004) 윤곽을 같은 좌표계로 변환했다.
+- Q동 접근로는 [268230578](https://www.openstreetmap.org/way/268230578) → [272227616 일부](https://www.openstreetmap.org/way/272227616) → [272228599](https://www.openstreetmap.org/way/272228599) → [272228598 일부](https://www.openstreetmap.org/way/272228598)를 따른다. P동 건물을 가로지르는 연결은 만들지 않았다. [배포한 도형](../public/assets/paths.tsv)의 날짜는 OSM 객체 수정일이다. 지도에 남은 도로 전부를 보행 구간으로 열지는 않았다.
+- [서울시 2023년 등고선과 표고점](https://data.seoul.go.kr/dataList/OA-22241/F/1/datasetView.do)을 [기존 검증](checks.md)과 같은 기준으로 읽었다. 팔정도 표고점 82.39 m를 기준으로 본관 옆 82.19 m, 만해광장 옆 굴곡 부근 72.09 m, 학생회관 앞 61.89 m를 대조했다. 진입로의 80·75·70·65 m 등고선 교차와 Q동 쪽 60 m 등고선을 참고해 중간 높이를 보간했다.
+- 보도 폭, 경사 전환 위치, 계단 단수, 건물 높이와 창호 치수, 조경과 주차 대수는 근사치다. 현장 측량값이나 실제 통행 가능 여부를 보장하지 않는다. 위성지도 타일, 거리뷰 파노라마와 학교 사진은 재배포하지 않았다.
+
+[경로 시험](../tests/route.test.js)에서 13곳 사이의 156개 방향별 경로를 보행 함수로 확인한다. [보행면 시험](../tests/walk.test.js)에서 화면에 그리는 각 삼각형과 캐릭터 발밑의 높이를 대조하고 가로수가 보행로에 놓이지 않았는지 검사한다.
+
+### 브라우저 검증
+
+Chrome 159, Mac M4의 Metal에서 [테스트 페이지](../tests/benchmark.js)를 `?seconds=79&mobile=1`로 실행했다. 390 × 844 화면, 585 × 1266 렌더 버퍼로 13개 출발점에서 약 6초씩 걷고 회전했다. 4,709개 프레임 간격의 중앙값과 95백분위가 모두 16.7 ms였고 99백분위는 16.8 ms였다. 검사한 시점에 WebGL 오류는 없었다. 모바일 화면 비율과 입력을 시험한 결과로 실제 스마트폰의 프레임 속도, 발열이나 장시간 안정성을 나타내지 않는다.

@@ -132,14 +132,14 @@ bool inView(vec3 p){return all(lessThan(abs(p-.5),vec3(.498)));}
 // give footpaths contact shade at trunks and planter edges without screen halos.
 float skylineAO(vec3 p,vec3 n){
   vec3 surface=p+n*.157;
-  vec2 cell=vec2(surface.x+54.,61.-surface.z)/262.+.5;
+  vec2 cell=vec2(surface.x+90.,4.-surface.z)/400.+.5;
   if(any(greaterThan(abs(cell-.5),vec2(.489))))return 1.;
   vec2 q=vec2(.947,.322);
   float occ=0.;
   for(int k=0;k<8;k++){
     float r=k<4?.35:1.24;
     vec2 d=q*r;
-    float h=(.5-texture(canopy,cell+d/262.).r)*180.-surface.y;
+    float h=(.5-texture(canopy,cell+d/400.).r)*180.-surface.y;
     float weight=saturate(.78*n.y+dot(q,n.xz*vec2(1.,-1.))+.27);
     occ+=weight*smoothstep(r*.13,r*1.47,h)*(1.-.64*smoothstep(2.,10.,h));
     q=mat2(-.7374,.6755,-.6755,-.7374)*q;
@@ -470,7 +470,7 @@ void main(){
     result+=textureLod(probe,reflect(-V,N),1.26).rgb*(.085+.39*pow(1.-NoV,3.));
   }
   if(kind==1||kind==3||kind==4||kind==9||kind==27){
-    float coverage=texture(groundShade,(wpos.xz+vec2(168.,66.))/256.).r;
+    float coverage=texture(groundShade,(wpos.xz+vec2(260.,205.))/400.).r;
     result*=mix(1.,coverage,smoothstep(.48,.85,N.y));
   }
   // Contact softens around the soles as the walker steps off each riser.

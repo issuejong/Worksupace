@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'three/addons/libs/fflate.module.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {stops,advance,place,blocked,ground,cameraRoom,shoulderRatio,treesOnSite} from '../src/walk.js'
-import {parkedCars,outlines} from '../src/paths.js'
+import {parkedCars,outlines,roads,grove,deckY} from '../src/paths.js'
 import survey from '../src/survey.json' with {type:'json'}
 
 test('웹에 제공하는 모델과 지도 윤곽',async()=>{
@@ -13,7 +13,7 @@ test('웹에 제공하는 모델과 지도 윤곽',async()=>{
   assert.equal(new Set(scene.children.map(o=>o.name)).size,scene.children.length)
   for(const name of ['grass','granite','glass','path','tile','asphalt','retaining','cast','fluted','ochre','seafoam','smokePane','libraryPane','chalk','pearl','graphite','silverCar','awning'])assert.ok(scene.getObjectByName(name))
   const rows=readFileSync('public/assets/paths.tsv','utf8').trimEnd().split('\n').filter(row=>!row.startsWith('#'))
-  for(const id of ['268231221','270032444']){
+  for(const id of ['268231221','270032444','268230579','270032530','270032386','270032663']){
     const [,kind,name,,coords]=rows.find(row=>row.startsWith(id+'\t')).split('\t')
     assert.equal(kind,'building')
     assert.deepEqual(outlines.find(b=>b.name===name).pts.flat(),coords.split(' ').map(Number))
@@ -94,6 +94,18 @@ test('다양한 연속 이동 중 보행 영역 유지',()=>{
       advance(p,Math.sin(i*.096+s.yaw)*.9,Math.cos(i*.073-s.yaw)*.82)
       assert.ok(!blocked(p.x,p.z))
       assert.ok(Number.isFinite(ground(p.x,p.z)))
+    }
+  }
+})
+
+test('내리막의 보행면은 모델의 삼각형을 따르고 가로수는 경로 밖에 있다',()=>{
+  for(const [x,,z] of grove)assert.equal(deckY(x,z),null)
+  for(const [a,b,c,d] of roads){
+    for(const [l,m,r] of [[a,b,c],[a,c,d]]){
+      const [x,y,z]=l.map((v,i)=>(v+m[i]+r[i])/3)
+      if(blocked(x,z))continue
+      // The parking apron and wooden landing are slightly above the asphalt.
+      assert.ok(Math.abs(ground(x,z)-y)<.04,JSON.stringify([x,y,z]))
     }
   }
 })

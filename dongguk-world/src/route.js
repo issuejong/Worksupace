@@ -3,7 +3,7 @@
 import {blocked,ground} from './walk.js'
 import {outlines} from './paths.js'
 
-const step=.65,minX=-126,minZ=-42,cols=269,rows=330,N=cols*rows
+const step=.65,minX=-212,minZ=-155,cols=401,rows=502,N=cols*rows
 function coords(n){return {x:minX+n%cols*step,z:minZ+Math.floor(n/cols)*step}}
 const index=p=>Math.round((p.x-minX)/step)+Math.round((p.z-minZ)/step)*cols
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -105,7 +105,7 @@ const junction=drive.findIndex(p=>hasPoint(approach.pts,p))
 if(junction<0)throw Error('Missing library junction in survey')
 const lane=drive.slice(0,junction+1).reverse().map(([x,z])=>({x,z}))
 function anchors(start,goal){
-  const onApproach=p=>p.x< -60&&p.z<=37.8
+  const onApproach=p=>p.x< -60&&p.z>=21&&p.z<=37.8
   const reverse=onApproach(goal)
   const other=reverse?start:goal
   if((!onApproach(start)&&!reverse)||other.z<=lane[0].z)return []

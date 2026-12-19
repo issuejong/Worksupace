@@ -1,6 +1,6 @@
 # 동국대 서울캠퍼스 산책
 
-[팔정도에서 시작](https://dongguk-world.vercel.app/) · [중앙도서관](https://dongguk-world.vercel.app/#library) · [신공학관](https://dongguk-world.vercel.app/#engineering) · [상록원](https://dongguk-world.vercel.app/#sangnokwon) · [검증 기록](research/evidence.md)
+[팔정도에서 시작](https://dongguk-world.vercel.app/) · [중앙도서관](https://dongguk-world.vercel.app/#library) · [신공학관](https://dongguk-world.vercel.app/#engineering) · [상록원](https://dongguk-world.vercel.app/#sangnokwon) · [정보문화관 P동](https://dongguk-world.vercel.app/#info-p) · [Q동](https://dongguk-world.vercel.app/#info-q) · [학생회관](https://dongguk-world.vercel.app/#student-center) · [검증 기록](research/evidence.md)
 
 스마트폰 브라우저에서 서울캠퍼스의 야외 구간을 3인칭 또는 1인칭으로 걷는 비공식 3D 웹이다. 설치나 회원가입 없이 WebGL 2와 WebAssembly가 지원되는 브라우저에서 실행할 수 있다. 학교 현황을 일부 반영한 모형이며 실제 이동과 접근성 판단에는 [학교 안내도](https://www.dongguk.edu/campus/map/seoul)를 확인한다. 건물 내부는 탐색 범위에 포함되지 않는다.
 
@@ -28,6 +28,18 @@
 | 장소 선택, 안내 보기 | 왼쪽 위 지도, 오른쪽 위 정보 버튼 | M, H |
 
 터치스크린이 있는 PC에서도 손가락으로 밀 때는 터치 조작이, 마우스로 드래그할 때는 마우스 조작이 적용된다. [시선 회전과 확대·축소 코드](src/main.js)와 [터치·마우스 조작 테스트](tests/mobile.cjs)에서 동작을 확인할 수 있다.
+
+## 팔정도에서 정보문화관과 학생회관까지
+
+팔정도에서 지도를 열고 **걸어서 가기 → 학생회관**을 선택한다. 본관과 다향관 사이에서 만해광장을 끼고 내려가면 원흥관 앞을 지나 정보문화관 P동의 곡면 벽돌 외벽이 보인다. 노란 차양이 있는 P동 현관 옆으로 학생회관 앞마당이 이어진다.
+
+Q동을 보려면 지도에서 **정보문화관 Q동**을 선택한다. P동 앞마당에서 원흥관 쪽 목재 계단으로 돌아가 건물 사이 보행로를 따른다. P동을 관통하거나 앞마당에서 아래층으로 내려가는 지름길은 확인되지 않아 열지 않았다.
+
+| [11 · 정보문화관 P동](https://dongguk-world.vercel.app/#info-p) | [12 · 정보문화관 Q동](https://dongguk-world.vercel.app/#info-q) | [13 · 학생회관](https://dongguk-world.vercel.app/#student-center) |
+| --- | --- | --- |
+| ![정보문화관 P동의 좁고 긴 창과 출입구](research/north/info-p.jpg) | ![정보문화관 Q동의 콘크리트 현관과 유리문](research/north/info-q.jpg) | ![학생회관 앞 주차면에서 본 정면](research/north/student-center.jpg) |
+
+위 화면은 Chrome의 390 × 844 모바일 화면 설정으로 촬영했다. [상공 사진, 거리뷰, 캠퍼스맵과 표고 자료를 대조한 기록](research/evidence.md#정보문화관과-학생회관)을 참고한다.
 
 ## 중앙도서관에서 신공학관을 거쳐 상록원까지
 
@@ -58,13 +70,13 @@ npm run dev
 ```
 
 - `npm run build`로 정적 파일을 만든 뒤 `npm run preview`로 번들을 확인한다. `node tests/production.mjs`는 로컬 dist와 공개 사이트의 HTML, 모델, 렌더러, 경로와 출처 파일을 비교한다.
-- 개발 서버의 [18개 보행자 시야](http://localhost:5173/tests/route-views.html)에서 경사, 가림과 바닥을 비교한다. [10분 반복 측정](http://localhost:5173/tests/benchmark.html?seconds=600&mobile=1)은 탭을 전면에 둔 채 실행한다. 측정값은 해당 탭의 출력과 콘솔에서만 확인할 수 있다.
+- 개발 서버의 [34개 보행자 시야](http://localhost:5173/tests/route-views.html)에서 경사, 가림과 바닥을 비교한다. [10분 반복 측정](http://localhost:5173/tests/benchmark.html?seconds=600&mobile=1)은 탭을 전면에 둔 채 실행한다. 측정값은 해당 탭의 출력과 콘솔에서만 확인할 수 있다.
 - Chrome이 있는 환경에서 `npm install --prefix tests` 후 `node tests/mobile.cjs https://dongguk-world.vercel.app/ /tmp/dgu-mobile`로 캐시를 비운 첫 조작 시간, 터치, 확대, 가로 회전과 경로 안내를 점검한다. [시험 결과와 비교 화면](research/2026-12-14/README.md)에 기기 조건을 기록했다.
 
 ## 모델과 렌더러 수정
 
 1. 작업 전 프로젝트 기획과 [현황 조사](research/evidence.md)에서 날짜, 자료별 재사용 범위와 실측 여부를 확인한다. 범위가 달라지면 근거와 결정 이유를 함께 갱신한다.
-2. C++17 컴파일러를 준비하고 `npm run model`을 실행한다. [팔정도와 건축물](modeling/campus.cpp), [남서쪽 보행면과 건물](modeling/south.hpp), [세부 입면과 가로 시설물](modeling/frontages.hpp)이 모델, 경로 입력, 압축 파일을 만든다. 이동·충돌 코드만 바꿔도 `npm run paths`를 실행해 경로와 검증용 해시를 갱신한다.
+2. C++17 컴파일러를 준비하고 `npm run model`을 실행한다. [팔정도와 건축물](modeling/campus.cpp), [남서쪽 보행면과 건물](modeling/south.hpp), [세부 입면과 가로 시설물](modeling/frontages.hpp), [만해광장 옆 내리막](modeling/north-road.hpp), [정보문화관과 학생회관](modeling/north.hpp)이 모델, 경로 입력, 압축 파일을 만든다. 이동·충돌 코드만 바꿔도 `npm run paths`를 실행해 경로와 검증용 해시를 갱신한다.
 3. [WASI SDK](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-35) 35.0 기준으로 `WASI_SDK_PATH=/path/to/wasi-sdk npm run renderer`를 실행하면 [C++ 렌더러](renderer/renderer.cpp)가 `public/assets/walk.wasm`으로 빌드된다. [구현과 성능 제한](renderer/README.md)을 참고한다.
 4. 재질을 다시 압축할 때는 `python3 modeling/materials.py`로 원본을 받고 Poly Haven 체크섬을 대조한다. 이후 `npm install --prefix modeling`과 `npm run materials`를 실행한다. 원본 재질 폴더와 압축 전 GLB는 Git에서 제외한다. [출처와 변경 사항](CREDITS.md)을 확인한다.
 

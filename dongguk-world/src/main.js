@@ -10,7 +10,7 @@ import {advance,clamp,ground,cameraRoom,shoulderRatio,stops,place} from './walk.
 
 const $=s=>document.querySelector(s)
 const view=$('#view'),hud=$('#hud'),sheet=$('#sheet'),stick=$('#stick'),knob=$('#stick i')
-const slugs=['plaza','myeongjin','main','elephants','monument','library','engineering','sangnokwon','science','steps']
+const slugs=['plaza','myeongjin','main','elephants','monument','library','engineering','sangnokwon','science','steps','info-p','info-q','student-center']
 const shortName=i=>i===4?'축시비':stops[i].title
 let walking=false,destination=-1,route=[],anchorPoint
 function mode(walk){

@@ -321,9 +321,9 @@ PUBLIC(frame) void frame(float x,float y,float z,float dx,float dy,float dz,
   r.drawCount=r.faces=0;
   enable(DEPTH_TEST);
   if(r.initial){
-    r.wideLight=sunProjection({-57,4,57},r.sun,176,460);
+    r.wideLight=sunProjection({-90,-6,4},r.sun,232,540);
     depthPass(r.wideLight,r.wide,false);
-    Matrix top={{1.f/131,0,0,0,0,0,-1.f/90,0,0,-1.f/131,0,0,54.f/131,61.f/131,0,1}};
+    Matrix top={{1.f/200,0,0,0,0,0,-1.f/90,0,0,-1.f/200,0,0,90.f/200,4.f/200,0,1}};
     depthPass(top,r.skyline,false);
   }
   V3 delta=walker-r.detailOrigin;

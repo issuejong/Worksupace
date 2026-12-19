@@ -24,7 +24,7 @@ test('모든 장소 사이의 양방향 경로를 실제 이동 함수로 끝까
     assert.ok(distance(p,to)<.1,label)
     count++
   }
-  assert.equal(count,90)
+  assert.equal(count,stops.length*(stops.length-1))
 })
 test('신공학관 왼쪽은 막혀 있고 상록원과 도서관 계단 안내는 도서관 정문 쪽으로 돌아간다',()=>{
   useGraph(gunzipSync(readFileSync('public/assets/paths.bin')))
@@ -86,11 +86,11 @@ test('도서관과 상록원 모든 계단을 실제로 오르내릴 수 있다'
 
 test('안내 화살표에 맞춰 조금씩 걸으면 확장 동선을 양방향으로 완주한다',()=>{
   useGraph(gunzipSync(readFileSync('public/assets/paths.bin')))
-  for(const [a,b] of [[0,5],[5,6],[6,7],[7,6],[6,5],[5,0],[6,9],[9,6]]){
+  for(const [a,b] of [[0,5],[5,6],[6,7],[7,6],[6,5],[5,0],[6,9],[9,6],[0,10],[10,11],[11,12],[12,0]]){
     const p={...stops[a]},goal=stops[b]
     let path=findRoute(p,goal)
     // The on-screen direction is refreshed after .32 m of displacement.
-    for(let i=0;path.length&&i<700;i++){
+    for(let i=0;path.length&&i<1300;i++){
       const tip=path[0],d=distance(p,tip)
       const f=.354/(d||1)
       advance(p,(tip.x-p.x)*f,(tip.z-p.z)*f)
@@ -98,5 +98,47 @@ test('안내 화살표에 맞춰 조금씩 걸으면 확장 동선을 양방향�
     }
     assert.equal(path.length,0)
     assert.ok(distance(p,goal)<1.55,p.title+' → '+goal.title)
+  }
+})
+
+test('학생회관과 P동은 앞마당을 공유하고 Q동 안내는 원흥관 쪽 갈림길을 거친다',()=>{
+  useGraph(gunzipSync(readFileSync('public/assets/paths.bin')))
+  const [p,q,student]=stops.slice(10)
+  assert.ok(clearLine(p,student))
+  for(const other of [p,student]){
+    assert.ok(!clearLine(q,other))
+    for(const [a,b] of [[q,other],[other,q]]){
+      const path=findRoute(a,b)
+      assert.ok(path.some(({x,z})=>x> -180&&x< -160&&z> -69))
+      assert.ok(remaining(a,path)>110)
+    }
+  }
+  // Through the building and across the lower court are both out of bounds.
+  for(const [x,z] of [[-185,-99],[-198,-116],[-126,-107],[-120,-54]]){
+    assert.equal(blocked(x,z),true)
+  }
+  const from=stops[0]
+  for(const end of [p,q,student]){
+    const path=findRoute(from,end)
+    assert.ok(path.some(({x,z})=>x< -50&&x> -75&&z< -79))
+    assert.ok(path.some(({x,z})=>x< -100&&x> -119&&z> -78))
+    assert.ok(Math.abs(ground(from.x,from.z)-ground(end.x,end.z))>20)
+  }
+})
+
+test('목재 계단의 모델 단차가 실제 보행에서 양방향으로 이어진다',()=>{
+  const top={x:-159.79,z:-88.15},foot={x:-160.21,z:-85.86}
+  for(const [a,b] of [[top,foot],[foot,top]]){
+    const p={...a}
+    let changes=0
+    for(let i=0;i<60;i++){
+      const before=ground(p.x,p.z)
+      advance(p,(b.x-a.x)/60,(b.z-a.z)/60)
+      const diff=Math.abs(ground(p.x,p.z)-before)
+      assert.ok(diff<.18)
+      if(diff>.1)changes++
+    }
+    assert.ok(changes>=7)
+    assert.ok(distance(p,b)<.01)
   }
 })
