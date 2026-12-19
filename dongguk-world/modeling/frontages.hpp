@@ -386,11 +386,14 @@ void serviceLane(){
 }
 // Parked vehicles give scale to the sloping service lane. Cross-sections and
 // wheel centres follow the same grade as the parking stripes.
-void parked(float x,float z,float facing,const string& paint){
-  const float slope=(rise(z+.93f)-rise(z-.93f))/1.86f;
+void parked(float x,float z,float facing,const string& paint,float level=100,float angle=0,float grade=0){
+  const float slope=level==100?(rise(z+.93f)-rise(z-.93f))/1.86f:0;
+  if(level==100)level=rise(z);
   const float up=1/sqrt(1+slope*slope);
+  const float dx=cos(angle),dz=sin(angle),tilt=1/sqrt(1+grade*grade);
   auto pt=[&](float a,float b,float c){
-    return P{x+facing*a,rise(z)+up*(b+slope*c),z+up*(c-slope*b)};
+    const float along=(facing*a-b*grade)*tilt,across=up*(c-slope*b);
+    return P{x+dx*along-dz*across,level+up*tilt*(b+slope*c+grade*facing*a),z+dz*along+dx*across};
   };
   auto strip=[&](const string& mat,float l,float r,float lo,float hi,float w){
     face(mat,pt(l,lo,w),pt(r,lo,w),pt(r,hi,w),pt(l,hi,w));
@@ -443,7 +446,8 @@ void parked(float x,float z,float facing,const string& paint){
       face("metal",pt(u,.258,0),pt(u,.258,.663*side),pt(u,.421,.63*side),pt(u,.421,0));
     }
   }
-  parkedCars.push_back({x-2.25f,x+2.25f,z-1.02f,z+1.02f});
+  float w=2.25f*abs(dx)+1.02f*abs(dz),d=2.25f*abs(dz)+1.02f*abs(dx);
+  parkedCars.push_back({x-w,x+w,z-d,z+d});
 }
 // The old east polygon is tagged Manhaegwan in the OSM snapshot. Only
 // its plaza face is used for the Law Hall facade seen across the parking row.

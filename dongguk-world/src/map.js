@@ -1,13 +1,14 @@
 import survey from './survey.json' with {type:'json'}
-import {outlines,decks} from './paths.js'
+import {outlines,decks,roads} from './paths.js'
 import {stops} from './walk.js'
 
 const spots=[
-  [0,3,0,31,0],[1,.4,53,26,53],[2,-47,0,-75,0],[3,-2,-18,31,-23],[4,-25,-9,-58,-23],
+  [0,5,3,43,4],[1,.4,53,38,53],[2,-50,0,-83,0],[3,-2,-20,45,-24],[4,-25,-10,-59,-27],
   [5,-64,49,-84,67],[6,-123,33,-134,52],[7,-20,140,-51,150],
-  [8,-8,98,19,103],[9,-65,108,-104,124]
+  [8,-8,98,32,103],[9,-65,108,-117,120],
+  [10,-174,-107,-123,-116],[11,-201,-95,-258,-87],[12,-202,-142,-252,-146]
 ]
-const atlasScale=3.08,atlasCenter={x:-58,z:63}
+const atlasScale=2.1,atlasCenter={x:-95,z:3}
 // On short screens object-fit can leave margins. Work in painted map pixels.
 export function pickSpot(canvas,clientX,clientY){
   const r=canvas.getBoundingClientRect(),w=canvas.width,h=canvas.height
@@ -58,8 +59,13 @@ export function paint(canvas,p,mini=false,line=[]){
       }
     }
   }
+  for(const slab of roads){
+    c.beginPath()
+    for(const [a,,b] of slab)c.lineTo(x(a),y(b))
+    c.closePath();c.fillStyle='#fffdf8';c.fill();c.strokeStyle='#fffdf8';c.lineWidth=1;c.stroke()
+  }
   for(const {pts,kind} of [...survey,...outlines]){
-    const fill={building:'#bec8d1',grass:'#99c37b',plaza:'#fffdf8'}[kind]
+    const fill={building:'#bec8d1',pitch:'#e6d5ae',sports_hall:'#bec8d1',grass:'#99c37b',plaza:'#fffdf8'}[kind]
     if(!fill)continue
     c.beginPath()
     for(const [a,b] of pts)c.lineTo(x(a),y(b))
@@ -81,9 +87,9 @@ export function paint(canvas,p,mini=false,line=[]){
       c.fillStyle='#384638';c.fillText(short(i),x(a),y(b))
       continue
     }
-    disk(a,b,19,'#2d567a','#fff')
-    c.textBaseline='middle';c.textAlign='center';c.fillStyle='#fff';c.font='bold 24px system-ui';c.fillText(i+1,x(a),y(b))
-    c.font='bold 31px system-ui';c.strokeStyle='#ffffffed';c.lineWidth=8;c.lineJoin='round'
+    disk(a,b,17,'#2d567a','#fff')
+    c.textBaseline='middle';c.textAlign='center';c.fillStyle='#fff';c.font='bold 21px system-ui';c.fillText(i+1,x(a),y(b))
+    c.font='bold 27px system-ui';c.strokeStyle='#ffffffed';c.lineWidth=8;c.lineJoin='round'
     c.strokeText(short(i),x(tx),y(ty));c.fillStyle='#263644';c.fillText(short(i),x(tx),y(ty))
   }
   c.save();c.translate(x(p.x),y(p.z));c.rotate(-p.yaw)

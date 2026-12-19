@@ -24,7 +24,7 @@ void tri(const string &key,P a,P b,P c){
     P n=cross(sub(b,a),sub(c,a));float l=len(n);
     if(l<.00001f) return;
     n={n.x/l,n.y/l,n.z/l};
-    float tile=key=="granite"?2.72f:key=="tile"?4.f:key=="grass"?4.8f:key=="path"?2.4f:7.f;
+    float tile=key=="brick"?1.45f:key=="granite"?2.72f:key=="tile"?4.f:key=="grass"?4.8f:key=="path"?2.4f:7.f;
     for(P p:{a,b,c}){
         float u=abs(n.x)>.7?p.z:p.x, v=abs(n.y)>.7?p.z:p.y;
         meshes[key].push_back({p,n,u/tile,v/tile});

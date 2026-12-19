@@ -42,12 +42,18 @@ async function check(){
     const point=async(x,z)=>{
       await page.locator('#sheet[open]').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)))
       const r=await page.locator('#atlas').boundingBox()
-      const scale=Math.min(r.width/960,r.height/736)*3.08
-      await page.touchscreen.tap(r.x+r.width*.5+(-58-x)*scale,r.y+r.height*.5+(63-z)*scale)
+      const scale=Math.min(r.width/960,r.height/736)*2.1
+      await page.touchscreen.tap(r.x+r.width*.5+(-95-x)*scale,r.y+r.height*.5+(3-z)*scale)
       await page.locator('#sheet').waitFor({state:'hidden',timeout:3500})
     }
     assert.equal(await location(),'팔정도')
     await shot('plaza')
+    for(const [x,z,name,id] of [[-174,-107,'정보문화관 P동','info-p'],[-201,-95,'정보문화관 Q동','info-q'],[-202,-142,'학생회관','student-center']]){
+      await tap('#openMap');await point(x,z)
+      assert.equal(await location(),name)
+      assert.equal(new URL(page.url()).hash,'#'+id)
+      await shot(id)
+    }
     await tap('#openMap');await point(-64,49)
     assert.equal(await location(),'중앙도서관');await shot('library')
     await tap('#openMap');await point(-134,52)

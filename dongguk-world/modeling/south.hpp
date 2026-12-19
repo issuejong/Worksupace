@@ -19,29 +19,11 @@ void load(){
     float x,z;
     while(row>>x>>z)survey.back().p.push_back({x,0,z});
   }
-  if(survey.size()!=15)throw runtime_error("Missing southern paths");
+  if(survey.size()!=29)throw runtime_error("Missing campus paths");
 }
 template<class List,class Output>
 void arrayJSON(ostream& out,const List& list,Output write){
   out<<"[";int i=0;for(const auto& v:list){if(i++)out<<",";write(v);}out<<"]";
-}
-void save(){
-  ofstream out("src/areas.json");
-  out<<fixed<<setprecision(4)<<"{\"outlines\":";
-  arrayJSON(out,survey,[&](const Ring& ring){
-    out<<"{\"name\":"<<quoted(ring.name)<<",\"kind\":"<<quoted(ring.kind)<<",\"pts\":";
-    arrayJSON(out,ring.p,[&](P p){out<<"["<<p.x<<","<<p.z<<"]";});out<<"}";
-  });
-  out<<",\"decks\":";
-  arrayJSON(out,decks,[&](const Deck& d){
-    out<<"["<<d.l<<","<<d.r<<","<<d.a<<","<<d.b<<","<<d.y0<<","<<d.y1<<","<<d.axis<<","<<d.steps<<","<<quoted(d.material)<<"]";
-  });
-  out<<",\"obstacles\":";
-  auto bounds=[&](const auto& o){arrayJSON(out,o,[&](float x){out<<x;});};
-  arrayJSON(out,obstacles,bounds);
-  out<<",\"parkedCars\":";
-  arrayJSON(out,parkedCars,bounds);
-  out<<"}\n";
 }
 struct Wall {
   P a,b;
@@ -60,6 +42,27 @@ struct Wall {
     face(k,a,d,h,e);face(k,b,f,g,c);
   }
 };
+void rail(P a,P b,int mode=0,bool barrier=true);
+#include "north-road.hpp"
+void save(){
+  ofstream out("src/areas.json");
+  out<<fixed<<setprecision(4)<<"{\"outlines\":";
+  arrayJSON(out,survey,[&](const Ring& ring){
+    out<<"{\"name\":"<<quoted(ring.name)<<",\"kind\":"<<quoted(ring.kind)<<",\"pts\":";
+    arrayJSON(out,ring.p,[&](P p){out<<"["<<p.x<<","<<p.z<<"]";});out<<"}";
+  });
+  out<<",\"decks\":";
+  arrayJSON(out,decks,[&](const Deck& d){
+    out<<"["<<d.l<<","<<d.r<<","<<d.a<<","<<d.b<<","<<d.y0<<","<<d.y1<<","<<d.axis<<","<<d.steps<<","<<quoted(d.material)<<"]";
+  });
+  out<<",\"obstacles\":";
+  auto bounds=[&](const auto& o){arrayJSON(out,o,[&](float x){out<<x;});};
+  arrayJSON(out,obstacles,bounds);
+  out<<",\"parkedCars\":";
+  arrayJSON(out,parkedCars,bounds);
+  north::save(out);
+  out<<"}\n";
+}
 void cap(vector<P> poly,float height,const string& k){
   float total=0;
   for(size_t j=0;j<poly.size();j++){
@@ -123,7 +126,7 @@ void deck(float l,float r,float a,float b,float y0,float y1,const string& mat="p
   }
 }
 // Balusters follow the walking surface even across a change in grade.
-void rail(P a,P b,int mode=0){
+void rail(P a,P b,int mode,bool barrier){
   Wall w({a.x,0,a.z},{b.x,0,b.z});
   float h=mode==1?.86f:1.09f;
   int count=max(1,int(ceil(w.l/1.48f)));
@@ -140,7 +143,7 @@ void rail(P a,P b,int mode=0){
     face("aluminum",A,B,C,D);
     for(float d:{s,-s})face(mode==1?"inox":"metal",w.at(0,a.y+offset,d),w.at(w.l,b.y+offset,d),w.at(w.l,b.y+offset-2*s,d),w.at(0,a.y+offset-2*s,d));
   }
-  obstacles.push_back({min(a.x,b.x)-.036f,max(a.x,b.x)+.036f,min(a.z,b.z)-.036f,max(a.z,b.z)+.036f});
+  if(barrier)obstacles.push_back({min(a.x,b.x)-.036f,max(a.x,b.x)+.036f,min(a.z,b.z)-.036f,max(a.z,b.z)+.036f});
 }
 void paths(){
   // Upper plaza and library forecourt.
@@ -260,10 +263,15 @@ float terrain(float x,float z){
     if(x<d.l-3||x>d.r+3||z<d.a-3||z>d.b+3)continue;
     y=min(y,min(d.y0,d.y1)-.19f);
   }
+  if(z< -39&&x< -25)return north::terrain(x,z);
+  if(z<12&&x< -57){
+    float back=north::terrain(x,-42);
+    y=back+clamp((z+39)/51.f,0.f,1.f)*(max(y,-37.f)-back);
+  }
   return max(-37.f,y);
 }
 void hillside(){
-  for(int i=-66;i<32;i++)for(int j=-27;j<82;j++){
+  for(int i=-96;i<32;i++)for(int j=-80;j<82;j++){
     float x=3.f*i,z=3.f*j;
     if(x> -39&&x<50&&z> -40&&z<39)continue;
     auto p=[](float x,float z){return P{x,terrain(x,z),z};};
@@ -386,6 +394,7 @@ void portal(const Wall& entry,float y,float width,int doors,const string& border
   for(int k=0;k<7;k++)entry.bar("yellow",mid-.31,mid+.31,y+.014,y+.022,1.f+k*.32,1.28+k*.32);
 }
 #include "frontages.hpp"
+#include "north.hpp"
 void buildings(){
   // Library at street level two. Three public levels above the terrace, four below.
   skin(0,-16.8,7,4.2,"limestone",3.53,.82);
@@ -395,6 +404,7 @@ void buildings(){
   skin(3,.0,4,3.7,"enamel",3.75,.72);
   // The small media pavilion has its own timber envelope beside the library.
   frontages();
+  north::buildings();
   box("roof",-144,5.77,81.2,11.32,2.26,7.85);
   box("limestone",-77,12.61,77.1,12.54,1.28,22.86);
   // Recessed science hall doors are an estimate along the surveyed frontage.
@@ -407,6 +417,6 @@ void buildings(){
   obstacles.push_back({-8.93,1.94,97.03,99.83});
 }
 void create(){
-  load();paths();hillside();buildings();save();
+  load();paths();north::create();hillside();buildings();save();
 }
 }

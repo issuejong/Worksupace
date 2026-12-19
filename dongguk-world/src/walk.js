@@ -1,6 +1,6 @@
 import survey from './survey.json' with {type:'json'}
 
-import {inside,deckY,onDeck,deckPlace,hitsWall,obstacles,parkedCars,extraTrees,extraLamps} from './paths.js'
+import {inside,deckY,onDeck,deckPlace,hugsEdge,hitsWall,obstacles,parkedCars,extraTrees,extraLamps} from './paths.js'
 
 export const stops=[
   {title:'팔정도',x:-13.76,z:-12.44,yaw:.20727,pitch:.058},
@@ -12,10 +12,14 @@ export const stops=[
   {title:'신공학관',x:-109.2,z:33.75,yaw:-1.488,pitch:-.014},
   {title:'상록원',x:-31.9,z:130.83,yaw:1.745,pitch:-.165},
   {title:'과학관',x:-14,z:89.9,yaw:.74,pitch:-.13},
-  {title:'도서관 계단',x:-54.58,z:109.1,yaw:-Math.PI/2,pitch:.265}
+  {title:'도서관 계단',x:-54.58,z:109.1,yaw:-Math.PI/2,pitch:.265},
+  {title:'정보문화관 P동',x:-181.8,z:-130.4,yaw:-.66,pitch:-.137},
+  {title:'정보문화관 Q동',x:-199.25,z:-100.5,yaw:-2.04,pitch:-.047},
+  {title:'학생회관',x:-184.9,z:-137.7,yaw:-1.435,pitch:-.217}
 ]
+export const flowerpots=[[-197.71,-130.72],[-197.91,-133.3],[-196.77,-142.9],[-196.7,-145.51]]
 export const shrubs=[[-17,12,1.15],[-24,18,1.8],[21,20,1.3],[24,22,.88],[15,-17,1.07],[19,-12,.9],[-12,-28,.94],[-23,-21,1.22]]
-const circles=[[-2,15.6,5.13],[-2,-16,3.88],[-25,-7.6,1.15],...shrubs]
+const circles=[[-2,15.6,5.13],[-2,-16,3.88],[-25,-7.6,1.15],...shrubs,...flowerpots.map(([x,z])=>[x,z,.41])]
 export const treesOnSite=[[-20,22,9,1],[17,22,10,1],[-12.2,28.5,4.1,1],[11,29,3.84,1],[-22,28,8,1],[22,28,7,1],[-25,11,10],[23,10,12],[-26,-17,12],[24,-18,11],[-10,-24,8,1],[12,-26,7,1],[-22,-24,6,1],[-16,-6,3.42,1],[17,-7,7,1],[-16.8,5.7,10.45],[15.7,5.6,11.8],[-31,48,9,1],[28,48,7,1],[-9,48,8.1,1],[10,49,6.8,1],[-19,50,8.4,1],[19,48,8.1,1]]
 export const lamps=[[-30,22],[30,22],[-30,-19],[30,-19],[-8,40],[8,40],[-41,12],[-41,-14],[14,1.7],[-17,2.1]]
 export const benchX=[-23,-19,18,22],benchZ=[-1.3,1.95]
@@ -39,7 +43,7 @@ for(let i of [-1,1])walls.push([.38+i*4.4-.16,.38+i*4.4+.16,41.55,51.2])
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 const lawns=survey.filter(a=>a.kind==='grass').map(a=>a.pts)
 export function ground(x,z){
-  if(x< -39.5||z>41.8){
+  if(x< -39.5||z>41.8||z< -37){
     const y=deckY(x,z)
     if(y!==null&&!(z>41.5&&z<55.19&&Math.abs(x-.38)<4.08))return y
   }
@@ -58,7 +62,7 @@ export function ground(x,z){
 }
 export function blocked(x,z,margin=.29){
   if(onDeck(x,z)){
-    if(hitsWall(x,z,margin))return true
+    if(hugsEdge(x,z,margin)||hitsWall(x,z,margin))return true
     for(const [l,r,a,b] of obstacles)if(x>l-margin&&x<r+margin&&z>a-margin&&z<b+margin)return true
     if(x< -39.55&&z>41.8&&x> -40.9&&z<55.19)return true
     if(z>=41.82&&z<=42.01&&x> -40.9)return true
@@ -99,7 +103,8 @@ export function cameraRoom(p,fx,fz,d,pitch,side=0){
   for(let t=.12;t<d;t+=.12){
     const x=p.x-(fx+fz*side)*t,z=p.z-(fz-fx*side)*t
     if((x>32||z< -41||z>90)&&parkedCars.some(([l,r,a,b])=>x>l&&x<r&&z>a&&z<b))return Math.max(.12,t-.12)
-    if(z< -42||hitsWall(x,z,.14)||z>=54.81&&z<84.1&&x> -40.6&&x<44.7)return Math.max(.12,t-.12)
+    if(z< -90&&obstacles.some(([l,r,a,b])=>x>l&&x<r&&z>a&&z<b))return Math.max(.12,t-.12)
+    if(hitsWall(x,z,.14)||z>=54.81&&z<84.1&&x> -40.6&&x<44.7)return Math.max(.12,t-.12)
     if(x< -43.25&&x> -44.6&&Math.abs(Math.abs(z+.4)-6.6)<.59)return t
     if(Math.hypot(x+25,z+7.6)<1.23)return t
     if(Math.hypot(x+2,z-15.6)<3.36||Math.hypot(x+2,z+16)<3.27)return t

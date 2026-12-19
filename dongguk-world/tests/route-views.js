@@ -14,7 +14,15 @@ const points=[
   {x:-54,z:109,yaw:-1.57,pitch:.32},{x:-48,z:112,yaw:.49,pitch:-.13},
   {x:-27.6,z:128.65,yaw:1.416,pitch:-.19},{x:-30.1,z:147.8,yaw:.13,pitch:-.158},
   {x:-38,z:132.86,yaw:-2.91,pitch:.069},{x:-48,z:79,yaw:3.14,pitch:.04},
-  {x:-48.5,z:59,yaw:3.14,pitch:.005},{x:-52,z:34,yaw:1.65,pitch:.063}
+  {x:-48.5,z:59,yaw:3.14,pitch:.005},{x:-52,z:34,yaw:1.65,pitch:.063},
+  {x:-37.2,z:-44.4,yaw:-2.92,pitch:.16},{x:-46.9,z:-71.7,yaw:-2.41,pitch:.17},
+  {x:-66.9,z:-89.6,yaw:-1.09,pitch:.096},{x:-89.5,z:-77.2,yaw:-1.38,pitch:.04},
+  {x:-113.5,z:-68.8,yaw:-2.06,pitch:.15},{x:-136,z:-83,yaw:-2.08,pitch:.124},
+  {x:-155.7,z:-95.3,yaw:-2.52,pitch:.07},{x:-171,z:-115.8,yaw:-2.46,pitch:.03},
+  stops[10],stops[12],
+  {x:-159,z:-92.8,yaw:-.11,pitch:.13},{x:-162.9,z:-72.3,yaw:-.45,pitch:.14},
+  {x:-169.7,z:-64.1,yaw:-1.54,pitch:.13},{x:-184.5,z:-72.9,yaw:-2.7,pitch:.07},
+  stops[11],{x:-200,z:-105,yaw:1.22,pitch:-.136}
 ]
 const w=480,h=282
 const stage=document.createElement('canvas'),scene=new Scene()

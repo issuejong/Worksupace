@@ -2,8 +2,8 @@ import * as T from 'three'
 import {gunzipSync} from 'three/addons/libs/fflate.module.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { shrubs, ground, treesOnSite, lamps, benchX, benchZ, lampZ } from './walk.js'
-import {deckY,extraTrees,parkedCars} from './paths.js'
+import { shrubs, flowerpots, ground, treesOnSite, lamps, benchX, benchZ, lampZ } from './walk.js'
+import {deckY,extraTrees,parkedCars,grove,planters,outlines} from './paths.js'
 
 let seed = 623
 function rand(){ seed = (Math.imul(seed,1664525)+1013904223)>>>0; return seed/4294967296 }
@@ -321,7 +321,7 @@ function trees(g,scene,bark){
   for(let k=0;k<96;k++){
     let a=k*2.4,r=67+rand()*28
     const x=cos(a)*r,z=sin(a)*r
-    if(z< -64||x>52)tree(x,z,7+rand()*7,false,true)
+    if(z< -64&&x> -24||x>52)tree(x,z,7+rand()*7,false,true)
   }
   // Wooded ridge above the food hall and lower vegetation along the library wall.
   for(let i=0;i<7;i++){
@@ -372,11 +372,16 @@ function trees(g,scene,bark){
     bush(x,3.87,z,1.8,1.37)
   }
   for(let i=0;i<21;i++)bush(-40.82,3.46,134+i*1.19,1.24,.79)
+  for(const [x,y,z] of planters)bush(x,y+.24,z,.81,.68+rand()*.43)
+  for(const [x,y,z] of grove){
+    tree(x,z,8.36+rand()*4.2,false,y-1.18)
+    for(let j=0;j<4;j++)bush(x+1.1*cos(2.4*j),y-.71,z+sin(2.4*j),1.37,.83+rand()*.44)
+  }
   // A static, world-aligned contact mask supplements the height buffer:
   // it can see the ground under a crown, a bench or a parked car.
   const shade=mapTexture(1024,(c,size)=>{
     c.fillStyle='white';c.fillRect(0,0,size,size)
-    c.scale(size/256,size/256);c.translate(168,66)
+    c.scale(size/400,size/400);c.translate(260,205)
     function shadeAt(x,z,rx,rz,opacity){
       c.save();c.translate(x,z);c.scale(rx,rz)
       const fill=c.createRadialGradient(0,0,.06,0,0,1)
@@ -385,6 +390,18 @@ function trees(g,scene,bark){
       fill.addColorStop(1,'rgba(0,0,0,0)')
       c.fillStyle=fill;c.fillRect(-1,-1,2,2);c.restore()
     }
+    // Ground-level contact shadows follow the actual facade directions.
+    for(const {kind,pts} of outlines.slice(15,19)){
+      if(kind!=='building')continue
+      c.beginPath()
+      for(const [x,z] of pts)c.lineTo(x,z)
+      c.closePath()
+      for(const width of [4.2,2.4,1.5,.82]){
+        c.strokeStyle='rgba(0,0,0,.17)';c.lineWidth=width;c.stroke()
+      }
+    }
+    for(const [x,z] of flowerpots)shadeAt(x,z,.91,.91,.85)
+    for(const [x,,z] of grove)shadeAt(x,z,1.61,1.61,.71)
     for(const [x,z,h] of treesOnSite)shadeAt(x,z,.44+.112*h,.44+.112*h,.75)
     for(const [x,,z,r] of bushes)shadeAt(x,z,r*1.33,r*1.33,.46)
     for(const [x,z] of lamps)shadeAt(x,z,.64,.64,.63)
@@ -525,7 +542,7 @@ function distanceScene(g,scene){
   for(let k=0;k<3;k++){
     const pts=[],cols=[]
     for(let i=0;i<=1024;i++){
-      const a=(i%1024)*TAU/1024,r=238+k*69
+      const a=(i%1024)*TAU/1024,r=238+k*69+124*Math.max(0,-sin(a)-cos(a)*.62)
       const h=8+sin(a*6+k)*5+sin(a*16)*2+sin(a*39)*.73+sin(a*84)*.43+rand()*1.07+33*Math.pow(Math.max(0,cos(a+.92)),7)+k*10
       for(const y of [-127,h]){
         pts.push(r*sin(a),y,r*cos(a))
@@ -554,7 +571,7 @@ function distanceScene(g,scene){
     return mat
   })
   for(let j=0;j<16;j++)for(let i=0;i<6;i++){
-    const x=-253+22*j+6*rand(),z=-147+19*i+rand()*4.3
+    const x=-253+22*j+6*rand(),z=-299+19*i+rand()*4.3
     if(i>=4&&x> -142)continue
     const y=x< -125?-42:x< -71?-26:-29
     let h=13+rand()*25
@@ -568,13 +585,6 @@ function distanceScene(g,scene){
     const m=towers[j%6]
     box(g,m,x,h/2-35,z,31,h,11.7)
     box(g,m,x,h-34.4,z,31.4,1.25,12.14)
-  }
-  for(let j=0;j<17;j++){
-    const x=-149+j%3*15,z=-46+Math.floor(j/3)*11.9
-    const h=14+rand()*14
-    const mat=towers[j%6]
-    box(g,mat,x,h*.5-19,z,12,h,9.2)
-    box(g,mat,x-1,h-17.93,z-2,6,2.16,3.7)
   }
   box(g,0x6b7469,-80,-39,-95,415,2,370)
 
@@ -601,6 +611,7 @@ export async function world(scene,progress){
   })])
   const pal={aluminum:0xb1bbc0,spandrel:0x426173,warm:0xfff0c8,brick:0xac6b53,limestone:0xd4cebf,retaining:0x949084,pale:0xe6e4e0,trim:0xcfcfc8,base:0x726d63,roof:0x58636c,metal:0x27282c,sill:0xc3c2bb,glass:0x162331,lit:0x435660,brass:0xd9ad56,yellow:0xe7af3c,red:0x9e5847}
   Object.assign(pal,{
+    sand:0xcbb693,buff:0xcfc1ae,rose:0xc48a73,sunflower:0xffbd16,
     inox:0xb4bcc0,panel:0xede7db,cast:0x9c9da0,enamel:0xe8e6e2,sandstone:0xd4bfaa,
     ochre:0xd3a469,lilac:0xb798bf,slate:0x3c4149,fluted:0x8abdc0,seafoam:0x6db5ae,
     smokePane:0x244c4d,lightPane:0x507573,inlay:0x98714b,cedar:0x764333,
@@ -608,8 +619,8 @@ export async function world(scene,progress){
     pearl:0xe2e3e1,graphite:0x252a31,silverCar:0x81888d,wheelstop:0x427567,chalk:0xecebe3,flagstone:0xbcb3a0
   })
   const finishes={libraryPane:21,edgepaint:24,pearl:25,silverCar:25,graphite:25,chalk:26,yellow:26,inox:10,smokePane:5,lightPane:5,panel:18,enamel:18,sandstone:18,
-    cast:19,ochre:10,lilac:10,fluted:20,seafoam:21,cedar:22,flagstone:23,inlay:22}
-  const gain={granite:[1.18,1.16,1.21],sill:[2.86,3.28,3.9],brick:[1.42,.96,.91],limestone:[5.86,5.81,5.72],pale:[1.95,2.28,2.79],retaining:[1.73,2.04,2.65],tile:[11.4,10.9,9.7],grass:[.84,1.67,.67],path:[2,2.19,2.44],asphalt:[1.19,1.125,1.086]}
+    buff:19,rose:19,sand:19,cast:19,ochre:10,lilac:10,fluted:20,seafoam:21,cedar:22,flagstone:23,inlay:22}
+  const gain={granite:[1.18,1.16,1.21],sill:[2.86,3.28,3.9],brick:[1.73,1.11,.96],limestone:[5.86,5.81,5.72],pale:[1.95,2.28,2.79],retaining:[1.73,2.04,2.65],tile:[11.4,10.9,9.7],grass:[.84,1.67,.67],path:[2,2.19,2.44],asphalt:[1.19,1.125,1.086]}
   for (const m of site.children){
     const name=m.name
     let col=gain[name]?new T.Color(...gain[name]):new T.Color(pal[name])
@@ -632,7 +643,38 @@ export async function world(scene,progress){
   lawnDetail(scene)
 }
 
+// Mount signs relative to the wall, so the text rotates with the footprint.
+function entranceSigns(g){
+  function wall(id,index,side){
+    const pts=outlines[id].pts,[x,z]=pts[index],[u,v]=pts[(index+1)%pts.length]
+    const angle=Math.atan2((v-z)*side,(x-u)*side)
+    return (text,d,y,depth,w,h,bg=null,ink='#f8f8f3',subtitle='')=>{
+      plaque(g,text,x-d*cos(angle)*side+depth*sin(angle),y,z+d*sin(angle)*side+depth*cos(angle),w,h,angle,bg,ink,subtitle)
+    }
+  }
+  const p=wall(15,10,-1),q=wall(16,5,1),student=wall(17,9,1)
+  p('정보문화관 P   D7',7.04,-9.72,.215,7.9,1.06)
+  wall(15,9,-1)('컴포즈커피',2.72,-16.97,.671,3.27,.54,'#25221e','#ffcc28')
+  q('DONGGUK',7.71,-20.14,1.053,.81,.21,null,'#665953')
+  q('Q',10.8,-18.78,1.007,.72,.72,null,'#353534')
+  q('정보문화관(Q)',7.71,-20.54,1.044,.91,.29,'#483c33','#fff','Information Culture Building Q')
+  student('학생회관  D9',7.38,-1.41,.34,6.18,.82)
+  student('학생회관',4.64,-16.46,3.156,2.93,.54,null,'#393e41')
+}
 function southScene(g){
+  entranceSigns(g)
+  for(const [x,z] of flowerpots){
+    const y=ground(x,z)
+    cylinder(g,0xdfddd2,x,y,z,.305,.56,.434,14)
+    cylinder(g,0xf4f2eb,x,y+.55,z,.446,.085,.446,14)
+    cylinder(g,0x4a3d2a,x,y+.63,z,.411,.012,.411,14)
+    for(let i=0;i<15;i++){
+      const a=2.399*i,r=.37*Math.sqrt(i/15)
+      const t=x+r*cos(a),u=z+r*sin(a),h=y+.821-r*.29
+      ball(g,i%2?0x5c8a3d:0x405f28,t,h,u,.133,.14)
+      ball(g,i%4===1?0xe59398:0xffeee4,t,h+.139,u,.053,.043)
+    }
+  }
   const steel=0x646c71,lead=0x444d50,wood=0x926040,sand=0xb4ae9c
   // Signs are original text treatments, not logo reproductions.
   plaque(g,'중앙도서관 C10',-52.586,8.26,35.82,4.93,.83,PI/2,null,'#ffffff')
