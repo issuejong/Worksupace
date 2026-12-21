@@ -257,6 +257,10 @@ final class CloudTodoClient {
         let _: Empty = try await rpc(planner ? "todo_planner_change" : "todo_change", body: Change(kind: kind, payload: payload))
     }
 
+    func deleteCategory(_ source: String, movingTo destination: String) async throws {
+        let _: Empty = try await rpc("todo_delete_category", body: ["source_id": source, "destination_id": destination])
+    }
+
     func pinnedMemo(body: String? = nil, revision: Int? = nil) async throws -> PinnedMemo {
         struct Payload: Encodable { let body: String?; let revision: Int? }
         return try await rpc("todo_pinned_memo", body: ["payload": Payload(body: body, revision: revision)])

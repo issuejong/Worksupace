@@ -98,6 +98,10 @@ final class CloudClient {
         }
     }
 
+    void deleteCategory(String source, String destination) throws Exception {
+        rpc("todo_delete_category", data("source_id", source, "destination_id", destination));
+    }
+
     void change(String operation, String kind, JSONObject payload) throws Exception {
         rpc(operation, data("kind", kind, "payload", payload));
     }

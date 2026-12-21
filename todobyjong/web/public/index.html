@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
   <meta name="description" content="맥, 아이폰, 윈도우에서 같은 목록을 이어 쓰는 개인용 할 일 앱">
-  <meta name="app-version" content="1.4.2">
+  <meta name="app-version" content="1.4.3">
   <title>todobyjong</title>
   <link id="favicon" rel="icon" href="/icon-dark-mode.png" type="image/png">
   <link rel="stylesheet" href="/style.css">
@@ -270,7 +270,7 @@
         <button type="button" class="quiet" data-category-offset="1">아래로</button>
       </div>
       <p class="error" data-error role="alert" hidden></p>
-      <div class="dialog-actions"><span></span><button class="quiet" type="button" data-close>취소</button><button class="primary" type="submit">저장</button></div>
+      <div class="dialog-actions"><button id="delete-category" class="danger" type="button" hidden>삭제</button><button class="quiet" type="button" data-close>취소</button><button class="primary" type="submit">저장</button></div>
     </form>
   </dialog>
 

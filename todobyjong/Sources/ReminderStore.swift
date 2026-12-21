@@ -453,6 +453,43 @@ final class ReminderStore {
         }
     }
 
+    func deleteCategory(_ category: DaymarkCategory, movingTo destination: DaymarkCategory) async -> Bool {
+        if cloudSite != nil {
+            return await updateCloud { try await $0.deleteCategory(category.id, movingTo: destination.id) }
+        }
+        guard !isSaving, category.id != destination.id else { return false }
+        isSaving = true
+        defer { isSaving = false }
+        do {
+            let account = try requireAccount()
+            let calendars = managedCalendars(in: account.id)
+            guard let source = calendars.first(where: { $0.calendarIdentifier == category.id }),
+                  let target = calendars.first(where: { $0.calendarIdentifier == destination.id }) else {
+                throw StoreError.missingCategory
+            }
+            let predicate = eventStore.predicateForReminders(in: [source])
+            let reminders: [EKReminder] = try await withCheckedThrowingContinuation { continuation in
+                _ = eventStore.fetchReminders(matching: predicate) { reminders in
+                    guard let reminders else { continuation.resume(throwing: StoreError.couldNotRead); return }
+                    continuation.resume(returning: reminders)
+                }
+            }
+            for reminder in reminders {
+                reminder.calendar = target
+                try eventStore.save(reminder, commit: false)
+            }
+            try eventStore.removeCalendar(source, commit: false)
+            try eventStore.commit()
+            reload()
+            return true
+        } catch {
+            eventStore.reset()
+            reload()
+            errorMessage = error.localizedDescription
+            return false
+        }
+    }
+
     @discardableResult
     func editCategory(_ category: DaymarkCategory, name text: String, color: CategoryColor) async -> Bool {
         if cloudSite != nil {

@@ -1482,6 +1482,17 @@ public final class MainActivity extends Activity {
                 position.addView(reorder);
             }
             add(form, position, 12);
+            Planner.Category destination = planner.categories.get(current == 0 ? 1 : 0);
+            Button remove = button("삭제", false);
+            remove.setOnClickListener(view -> new AlertDialog.Builder(this)
+                .setTitle("카테고리를 삭제할까요?")
+                .setMessage("‘" + category.title + "’의 할 일과 고정 일정을 ‘" + destination.title + "’으로 옮겨요.")
+                .setNegativeButton("취소", null)
+                .setPositiveButton("삭제", (confirmation, which) -> mutate(() -> {
+                    cloud.deleteCategory(category.id, destination.id);
+                    return null;
+                }, dialog, () -> {})).show());
+            add(form, remove, 12);
         }
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
             String name = title.getText().toString().trim();

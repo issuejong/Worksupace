@@ -797,7 +797,8 @@ async function write(kind, payload, status, button, planner = false) {
     if (kind === 'move_task_category') {
       const warning = await cloud.moveTaskCategory(payload.task, payload.category, payload.anchor, payload.placement);
       if (typeof warning === 'string') message(status, warning);
-    } else if (kind === 'add_routine' || kind === 'edit_routine') await cloud.saveRoutine(kind, payload);
+    } else if (kind === 'delete_category') await cloud.rpc('todo_delete_category', payload);
+    else if (kind === 'add_routine' || kind === 'edit_routine') await cloud.saveRoutine(kind, payload);
     else if (planner === 'list') await cloud.listAction(kind, payload);
     else if (planner === 'layout') await cloud.layoutChange(kind, payload);
     else if (planner) await cloud.plannerChange(kind, payload);
@@ -940,6 +941,9 @@ function openCategory(category) {
 
 function updateCategoryPosition() {
   const index = snapshot.categories.findIndex((category) => category.id === editingCategory?.id);
+  const remove = element('delete-category');
+  remove.hidden = index < 0;
+  remove.disabled = snapshot.categories.length < 2;
   element('category-position').hidden = !Array.isArray(snapshot.routines) || index < 0;
   for (const button of document.querySelectorAll('[data-category-offset]')) {
     const next = index + Number(button.dataset.categoryOffset);
@@ -1194,13 +1198,32 @@ categoryForm.addEventListener('submit', async (event) => {
     categoryForm.querySelector('[type="submit"]'))) categoryDialog.close();
 });
 
+element('delete-category').addEventListener('click', () => {
+  const category = editingCategory;
+  const destination = snapshot.categories.find((entry) => entry.id !== category?.id);
+  if (!category || !destination) return;
+  deletingItem = { category, destination };
+  element('delete-heading').textContent = '카테고리를 삭제할까요?';
+  element('delete-label').textContent = `‘${category.title}’의 할 일과 고정 일정을 ‘${destination.title}’으로 옮겨요.`;
+  message(deleteDialog.querySelector('[data-error]'), '');
+  deleteDialog.showModal();
+});
+
 element('delete-task').addEventListener('click', () => {
   confirmDelete(editingTask, false);
 });
 element('delete-routine').addEventListener('click', () => confirmDelete(editingRoutine, true));
 element('delete-form').addEventListener('submit', async (event) => {
   event.preventDefault();
-  const { item, planner, tasks, source } = deletingItem;
+  const { item, planner, tasks, source, category, destination } = deletingItem;
+  if (category) {
+    if (await write('delete_category', { source_id: category.id, destination_id: destination.id },
+      deleteDialog.querySelector('[data-error]'), event.submitter)) {
+      deleteDialog.close();
+      categoryDialog.close();
+    }
+    return;
+  }
   if (tasks) {
     if (source === listSource && await listWrite('delete', tasks, null, deleteDialog.querySelector('[data-error]'), event.submitter)) {
       deleteDialog.close();

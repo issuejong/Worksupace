@@ -40,6 +40,11 @@ async function check(browser, platform, width) {
       deleted.push(body.payload.id);
       data.tasks = data.tasks.filter(task => task.id !== body.payload.id);
     }
+    if (target.endsWith('todo_delete_category')) {
+      assert.deepEqual(body, {source_id: 'c', destination_id: 'd'});
+      for (const task of data.tasks) if (task.category_id === 'c') task.category_id = 'd';
+      data.categories = data.categories.filter(category => category.id !== 'c');
+    }
     if (target.includes('snapshot')) return data;
     if (target.includes('memo')) return { revision: 1, body: '' };
     return target.startsWith('rpc/') ? {} : [];
@@ -181,6 +186,21 @@ async function check(browser, platform, width) {
   await click('#delete-form [type=submit]');
   await page.locator('#list-actions').waitFor({state:'hidden'});
   assert.equal(data.tasks.length, 0);
+  await click('[data-focus="add-c"]');
+  await page.fill('.inline-task-entry input', '삭제 후에도 남을 할 일');
+  await click('.inline-task-entry .primary');
+  if (width < 1120) await click('#calendar-open');
+  await click('[data-focus="edit-category-c"]');
+  await click('#delete-category');
+  assert.match(await page.locator('#delete-label').textContent(), /기타/);
+  await click('#delete-form [data-close]');
+  assert.equal(data.categories.length, 2);
+  await click('#delete-category');
+  await click('#delete-form [type="submit"]');
+  await page.locator('[data-focus="edit-category-c"]').waitFor({state: 'detached'});
+  assert.equal(data.tasks[0].category_id, 'd');
+  await click('[data-focus="edit-category-d"]');
+  assert(await page.locator('#delete-category').isDisabled());
   assert.deepEqual(errors, []);
   console.log(platform, width, 'OK');
   await page.close();
