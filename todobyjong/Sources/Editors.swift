@@ -215,6 +215,11 @@ struct CategoryEditor: View {
     @Environment(\.colorScheme) private var scheme
     @State private var title: String
     @State private var color: CategoryColor
+    @State private var destination: DaymarkCategory?
+
+    private var fallbackCategory: DaymarkCategory? {
+        store.categories.first { $0.id != category?.id }
+    }
 
     init(store: ReminderStore, category: DaymarkCategory? = nil) {
         self.store = store
@@ -247,12 +252,30 @@ struct CategoryEditor: View {
             }
             .formStyle(.grouped)
         } actions: {
+            if category != nil {
+                Button("삭제", role: .destructive) { destination = fallbackCategory }
+                    .disabled(store.isSaving || fallbackCategory == nil)
+            }
             Button("취소", role: .cancel) { dismiss() }
                 .keyboardShortcut(.cancelAction)
             Button(category == nil ? "추가" : "저장") { Task { await save() } }
                 .disabled(store.isSaving || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || title.count > 80)
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
+        }
+        .confirmationDialog("카테고리를 삭제할까요?", isPresented: Binding(
+            get: { destination != nil },
+            set: { if !$0 { destination = nil } }
+        ), titleVisibility: .visible, presenting: destination) { target in
+            Button("삭제", role: .destructive) {
+                guard let category else { return }
+                Task {
+                    if await store.deleteCategory(category, movingTo: target) { dismiss() }
+                }
+            }
+            Button("취소", role: .cancel) {}
+        } message: { target in
+            Text("‘\(category?.title ?? "")’의 할 일과 고정 일정을 ‘\(target.title)’으로 옮겨요.")
         }
     }
 
