@@ -828,6 +828,13 @@ public final class MainActivity extends Activity {
         List<String> labels = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
         if (!remaining.isEmpty()) {
+            if (!source.equals(LocalDate.now())) {
+                labels.add("미완료 할 일 오늘로 옮기기");
+                actions.add(() -> {
+                    LocalDate today = LocalDate.now();
+                    if (!source.equals(today)) applyListAction("move", source, today, remaining, null);
+                });
+            }
             labels.add("미완료 할 일 내일 하기");
             actions.add(() -> {
                 LocalDate tomorrow = LocalDate.now().plusDays(1);

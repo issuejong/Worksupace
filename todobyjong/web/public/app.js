@@ -1106,8 +1106,11 @@ element('list-actions-open').addEventListener('click', () => {
   listSource = dateKey(selected);
   listTasks = snapshot.tasks.filter((task) => task.due_date === listSource);
   listActionsForm.reset();
+  const isToday = listSource === dateKey(new Date());
   for (const radio of listActionsForm.querySelectorAll('[name="action"]')) {
-    radio.disabled = !listTasks.length || (['tomorrow', 'move'].includes(radio.value) && listTasks.every((task) => task.is_complete));
+    radio.disabled = !listTasks.length ||
+      (radio.value === 'today' && isToday) ||
+      (['today', 'tomorrow', 'move'].includes(radio.value) && listTasks.every((task) => task.is_complete));
   }
   element('list-menu-choices').hidden = false;
   element('task-selection').hidden = true;
@@ -1147,6 +1150,11 @@ listActionsForm.addEventListener('submit', async (event) => {
   const kind = listActionsForm.elements.action.value;
   const incomplete = listTasks.filter((task) => !task.is_complete);
   if (kind === 'select') showTaskSelection();
+  if (kind === 'today') {
+    const today = dateKey(new Date());
+    if (today !== listSource && incomplete.length &&
+        await listWrite('move', incomplete, today, element('bulk-status'), event.submitter)) listActions.close();
+  }
   if (kind === 'tomorrow') {
     const tomorrow = dateKey(offsetDate(new Date(), 1));
     if (tomorrow === listSource) return runListAction('move', incomplete, event.submitter);

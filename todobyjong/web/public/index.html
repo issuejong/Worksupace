@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
   <meta name="description" content="맥, 아이폰, 윈도우에서 같은 목록을 이어 쓰는 개인용 할 일 앱">
-  <meta name="app-version" content="1.4.3">
+  <meta name="app-version" content="1.4.4">
   <title>todobyjong</title>
   <link id="favicon" rel="icon" href="/icon-dark-mode.png" type="image/png">
   <link rel="stylesheet" href="/style.css">
@@ -145,6 +145,7 @@
     <form class="dialog-content" id="list-actions-form">
       <h2 id="list-actions-title">목록 메뉴</h2>
       <fieldset id="list-menu-choices" class="list-menu-choices" aria-label="목록 작업">
+        <label><span aria-hidden="true">→</span><span>미완료 할 일 오늘로 옮기기</span><input type="radio" name="action" value="today"></label>
         <label><span aria-hidden="true">→</span><span>미완료 할 일 내일 하기</span><input type="radio" name="action" value="tomorrow"></label>
         <label><span aria-hidden="true">↪</span><span>미완료 할 일 다른 날 하기</span><input type="radio" name="action" value="move"></label>
         <label><span aria-hidden="true">☷</span><span>할 일 선택</span><input type="radio" name="action" value="select"></label>
