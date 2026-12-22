@@ -31,6 +31,14 @@ async function check(browser, platform, width) {
       data.tasks.push({ ...body.payload, notes: '', repeat_rule: 'never', is_complete: false });
     }
     if (body?.kind === 'edit_task') Object.assign(data.tasks.find(task => task.id === body.payload.id), body.payload);
+    if (target.endsWith('todo_list_action') && body?.kind === 'move') {
+      assert.equal(body.payload.source_day, '2026-12-15');
+      assert.equal(body.payload.target_day, '2026-12-16');
+      assert.equal(body.payload.ids.length, 1);
+      for (const task of data.tasks) {
+        if (body.payload.ids.includes(task.id)) task.due_date = body.payload.target_day;
+      }
+    }
     if (body?.kind === 'delete') {
       assert.deepEqual(body.payload.ids, ['1']);
       assert.equal(body.payload.source_day, '2026-12-16');
@@ -201,6 +209,22 @@ async function check(browser, platform, width) {
   assert.equal(data.tasks[0].category_id, 'd');
   await click('[data-focus="edit-category-d"]');
   assert(await page.locator('#delete-category').isDisabled());
+  await page.keyboard.press('Escape');
+  if (width < 1120) await page.keyboard.press('Escape');
+  const todayOption = page.locator('#list-menu-choices input[value="today"]');
+  await click('#list-actions-open');
+  assert(await todayOption.isDisabled());
+  await page.keyboard.press('Escape');
+  await click('[data-day-offset="-1"]');
+  await click('[data-focus="add-d"]');
+  await page.fill('.inline-task-entry input', '오늘로 옮길 할 일');
+  await click('.inline-task-entry .primary');
+  await click('#list-actions-open');
+  await todayOption.click();
+  await click('#bulk-submit');
+  await page.locator('#list-actions').waitFor({state: 'hidden'});
+  await click('#today-button');
+  await page.getByText('오늘로 옮길 할 일', {exact: true}).waitFor();
   assert.deepEqual(errors, []);
   console.log(platform, width, 'OK');
   await page.close();

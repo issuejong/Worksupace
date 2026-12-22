@@ -1264,10 +1264,11 @@ struct DayListActions: View {
     @State private var showingOverdue = false
 
     private enum Action: String, CaseIterable, Identifiable {
-        case tomorrow, move, select, copy, delete
+        case today, tomorrow, move, select, copy, delete
         var id: Self { self }
         var title: String {
             switch self {
+            case .today: "미완료 할 일 오늘로 옮기기"
             case .tomorrow: "미완료 할 일 내일 하기"
             case .move: "미완료 할 일 다른 날 하기"
             case .select: "할 일 선택"
@@ -1277,6 +1278,7 @@ struct DayListActions: View {
         }
         var icon: String {
             switch self {
+            case .today: "arrow.turn.down.left"
             case .tomorrow: "arrow.right"
             case .move: "calendar"
             case .select: "checklist"
@@ -1330,7 +1332,8 @@ struct DayListActions: View {
                             .buttonStyle(.plain)
                             .modifier(DeskActionFeedback(selected: option == action))
                             .disabled(!store.taskLayoutAvailable || tasks.isEmpty ||
-                                      ((action == .tomorrow || action == .move) && remaining.isEmpty))
+                                      (action == .today && source == DaymarkDate.day(.now)) ||
+                                      ([.today, .tomorrow, .move].contains(action) && remaining.isEmpty))
                             .accessibilityAddTraits(option == action ? .isSelected : [])
                         }
                         Button("밀린 할 일") { showingOverdue = true }
@@ -1375,6 +1378,9 @@ struct DayListActions: View {
 
     private func runOption() {
         switch option {
+        case .today:
+            let today = DaymarkDate.day(.now)
+            if today != source, !remaining.isEmpty { submit("move", tasks: remaining, date: today) }
         case .tomorrow:
             let tomorrow = DaymarkDate.offset(DaymarkDate.day(.now), by: 1)
             if tomorrow == source { chooseDate(.move) }
