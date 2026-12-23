@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
   <meta name="description" content="맥, 아이폰, 윈도우에서 같은 목록을 이어 쓰는 개인용 할 일 앱">
-  <meta name="app-version" content="1.4.4">
+  <meta name="app-version" content="1.4.5">
   <title>todobyjong</title>
   <link id="favicon" rel="icon" href="/icon-dark-mode.png" type="image/png">
   <link rel="stylesheet" href="/style.css">
@@ -18,9 +18,18 @@
       <h1>todobyjong</h1>
       <p id="account-description">맥, 아이폰에서 이어 쓰는 내 할 일.</p>
       <form id="login-form" hidden>
-        <label>아이디 <input name="identifier" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+        <label>아이디 또는 이메일 <input name="identifier" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
         <label>비밀번호 <input name="password" type="password" autocomplete="current-password" required></label>
         <button class="primary" type="submit">로그인</button>
+        <button class="quiet" type="button" id="signup-open">회원가입</button>
+      </form>
+      <form id="signup-form" hidden>
+        <p>가입 신청 후 관리자 승인을 받으면 로그인할 수 있어요.</p>
+        <label>아이디 <input name="identifier" pattern="[a-zA-Z0-9_]{3,64}" title="영문, 숫자, 밑줄 3~64자" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+        <label>비밀번호 <input name="password" type="password" minlength="8" autocomplete="new-password" required></label>
+        <label>비밀번호 확인 <input name="confirmation" type="password" minlength="8" autocomplete="new-password" required></label>
+        <button class="primary" type="submit">가입 신청</button>
+        <button class="quiet" type="button" id="signup-back">로그인으로 돌아가기</button>
       </form>
       <p class="error" id="login-status" role="status">연결을 확인하는 중…</p>
       <button id="retry-connection" class="quiet" type="button" hidden>다시 연결</button>
@@ -318,6 +327,11 @@
           <label><input type="radio" name="theme" value="system"><span>기기 설정</span></label>
         </div>
       </fieldset>
+      <section id="signup-admin" hidden>
+        <h3>가입 승인</h3>
+        <p id="signup-admin-status" role="status"></p>
+        <div id="signup-requests"></div>
+      </section>
       <button id="refresh" class="quiet">할 일 새로고침</button>
       <div class="dialog-actions"><button id="logout" class="quiet">로그아웃</button><span></span><button class="primary" data-close>닫기</button></div>
     </div>

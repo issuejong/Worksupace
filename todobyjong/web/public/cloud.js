@@ -69,6 +69,18 @@ class Cloud {
     }
   }
 
+  async signUp(identifier, password) {
+    try {
+      await jsonRequest('/api/signup', { method: 'POST', body: { identifier, password } });
+    } catch (error) {
+      if (error.code === 'invalid_signup') throw new Error('다른 아이디를 사용하거나 비밀번호 길이를 확인해 주세요.');
+      if (error.code === 'weak_password') throw new Error('더 강한 비밀번호를 사용해 주세요.');
+      if (error.status === 429) throw new Error('가입 요청이 많아요. 잠시 후 다시 시도해 주세요.');
+      if (error.status === 503) throw new Error('지금은 가입을 신청할 수 없어요. 잠시 후 다시 시도해 주세요.');
+      throw error;
+    }
+  }
+
   token(grant, body) {
     return jsonRequest(`${this.url}/auth/v1/token?grant_type=${grant}`, { method: 'POST', headers: this.headers, body });
   }

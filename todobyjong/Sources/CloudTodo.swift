@@ -141,7 +141,7 @@ final class CloudTodoClient {
             case .loginLimited: "로그인 시도가 많아요. 잠시 후 다시 시도해 주세요."
             case .expired: "로그인이 만료됐어요. 설정에서 다시 로그인해 주세요."
             case .duplicateCategory: "같은 이름의 카테고리가 있어요."
-            case .ownerOnly: "todobyjong에 등록된 개인 계정으로 로그인해 주세요."
+            case .ownerOnly: "관리자 승인을 받은 계정으로 로그인해 주세요."
             case .requestFailed: "동기화 작업을 마치지 못했어요. 잠시 후 다시 시도해 주세요."
             }
         }
@@ -481,7 +481,8 @@ extension CloudTodoClient {
         }
         let procedures = ["todo_snapshot_v2", "todo_snapshot", "todo_change", "todo_save_routine",
                           "todo_drop_task_category", "todo_planner_change", "todo_pinned_memo",
-                          "todo_list_action", "todo_task_layout_change"]
+                          "todo_list_action", "todo_task_layout_change", "todo_delete_category",
+                          "todo_signup_requests_for_admin", "todo_approve_signup"]
         let tables = ["todo_profiles", "todo_friendships", "todo_messages", "todo_posts"]
         guard (method == "POST" && procedures.contains(where: { path == "rpc/" + $0 })) ||
               (tables.contains(path) && ["GET", "POST", "PATCH", "DELETE"].contains(method)) ||

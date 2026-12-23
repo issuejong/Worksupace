@@ -295,7 +295,7 @@ public final class MainActivity extends Activity {
         TextView heading = label("todobyjong", 31, R.color.ink, true);
         markHeading(heading);
         add(form, heading, 18);
-        EditText identifier = field("아이디", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        EditText identifier = field("아이디 또는 이메일", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         identifier.setAutofillHints("username");
         add(form, identifier, 24);
         EditText password = field("비밀번호", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
@@ -304,6 +304,15 @@ public final class MainActivity extends Activity {
         add(form, password, 10);
         Button submit = button("로그인", true);
         add(form, submit, 16);
+        Button signup = button("회원가입", false);
+        signup.setOnClickListener(view -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://todobyjong.vercel.app/?signup=1")));
+            } catch (android.content.ActivityNotFoundException error) {
+                showStatus("회원가입 페이지를 열 브라우저가 없어요.", true);
+            }
+        });
+        add(form, signup, 8);
 
         Runnable login = () -> {
             String loginID = identifier.getText().toString().trim();
@@ -1608,7 +1617,7 @@ public final class MainActivity extends Activity {
             CloudClient.ServerError server = (CloudClient.ServerError) error;
             if (server.status == 429) return "요청이 많아요. 잠시 후 다시 시도해 주세요.";
             if (login && (server.status == 400 || server.status == 401)) return "아이디와 비밀번호를 확인해 주세요.";
-            if (server.code.equals("42501")) return "todobyjong에 등록된 계정으로 로그인해 주세요.";
+            if (server.code.equals("42501")) return "관리자 승인을 받은 계정으로 로그인해 주세요.";
             if (server.code.equals("23505")) return "같은 이름의 카테고리가 있어요.";
             if (server.code.equals("TASK_POSITION_CHANGED")) return "할 일 위치가 바뀌었어요. 새로고침한 뒤 다시 옮겨 주세요.";
         }
