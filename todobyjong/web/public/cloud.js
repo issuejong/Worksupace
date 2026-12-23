@@ -127,11 +127,27 @@ class Cloud {
     return this.rest(`${name}?${new URLSearchParams(query)}`, options);
   }
 
-  async rest(path, { method = 'GET', body, headers = {} } = {}) {
+  rest(path, options = {}) {
+    return this.authenticatedRequest(`${this.url}/rest/v1/${path}`, {
+      ...options, headers: { ...options.headers, ...this.headers },
+    });
+  }
+
+  signupRequests() {
+    return this.authenticatedRequest('/api/admin/signup-requests');
+  }
+
+  approveSignup(requestID) {
+    return this.authenticatedRequest('/api/admin/approve-signup', {
+      method: 'POST', body: { request_id: requestID },
+    });
+  }
+
+  async authenticatedRequest(url, options = {}) {
     if (!this.signedIn) throw new SessionExpired();
     if (this.session.expires_at <= Date.now() / 1000 + 45) await this.refresh();
-    const call = () => jsonRequest(`${this.url}/rest/v1/${path}`, {
-      method, headers: { ...headers, ...this.headers, Authorization: `Bearer ${this.session.access_token}` }, body,
+    const call = () => jsonRequest(url, {
+      ...options, headers: { ...options.headers, Authorization: `Bearer ${this.session.access_token}` },
     });
     try { return await call(); }
     catch (error) {

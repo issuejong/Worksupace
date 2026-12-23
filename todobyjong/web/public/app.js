@@ -1407,7 +1407,7 @@ async function loadSignupRequests() {
   message(status, '');
   const client = cloud;
   let result;
-  try { result = await client.rpc('todo_signup_requests_for_admin'); }
+  try { result = await client.signupRequests(); }
   catch { return; }
   if (client !== cloud || !settingsDialog.open || !result?.admin) return;
   panel.hidden = false;
@@ -1416,7 +1416,7 @@ async function loadSignupRequests() {
     const approve = control('quiet', request.identifier + ' 승인', async () => {
       approve.disabled = true;
       try {
-        await client.rpc('todo_approve_signup', { request_id: request.id });
+        await client.approveSignup(request.id);
         approve.remove();
         message(status, request.identifier + ' 계정을 승인했어요.');
       } catch (error) {
