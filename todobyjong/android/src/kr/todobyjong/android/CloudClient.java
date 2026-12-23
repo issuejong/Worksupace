@@ -71,8 +71,13 @@ final class CloudClient {
     Object plannerRequest(JSONObject input) throws Exception {
         String path = input.getString("path");
         String method = input.getString("method");
+        if ((path.equals("/api/admin/signup-requests") && method.equals("GET"))
+                || (path.equals("/api/admin/approve-signup") && method.equals("POST"))) {
+            configure();
+            return authenticatedRequest(SITE + path, method, input.optJSONObject("body"), null);
+        }
         boolean procedure = method.equals("POST") && path.matches(
-                "rpc/todo_(snapshot_v2|snapshot|change|save_routine|drop_task_category|planner_change|pinned_memo|list_action|task_layout_change|delete_category|signup_requests_for_admin|approve_signup)");
+                "rpc/todo_(snapshot_v2|snapshot|change|save_routine|drop_task_category|planner_change|pinned_memo|list_action|task_layout_change|delete_category)");
         boolean social = path.matches("todo_(profiles|friendships|messages|posts)") && method.matches("GET|POST|PATCH|DELETE");
         if (!procedure && !social && !(path.equals("todo_tasks") && method.equals("PATCH"))) {
             throw new IOException("Invalid planner request");
@@ -169,16 +174,19 @@ final class CloudClient {
 
     private JSONObject authenticated(String path, String method, JSONObject body) throws Exception {
         configure();
+        return authenticatedRequest(project + "/rest/v1/" + path, method, body, apiKey);
+    }
+
+    private JSONObject authenticatedRequest(String target, String method, JSONObject body, String key) throws Exception {
         if (session == null) readSession();
         if (session == null) throw new Expired();
         if (session.optLong("expires_at") <= System.currentTimeMillis() / 1000 + 45) refresh();
-        String target = project + "/rest/v1/" + path;
         try {
-            return request(target, body, apiKey, session.getString("access_token"), method);
+            return request(target, body, key, session.getString("access_token"), method);
         } catch (ServerError error) {
             if (error.status != 401) throw error;
             refresh();
-            return request(target, body, apiKey, session.getString("access_token"), method);
+            return request(target, body, key, session.getString("access_token"), method);
         }
     }
 
