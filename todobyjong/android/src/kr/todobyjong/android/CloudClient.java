@@ -72,7 +72,7 @@ final class CloudClient {
         String path = input.getString("path");
         String method = input.getString("method");
         boolean procedure = method.equals("POST") && path.matches(
-                "rpc/todo_(snapshot_v2|snapshot|change|save_routine|drop_task_category|planner_change|pinned_memo|list_action|task_layout_change)");
+                "rpc/todo_(snapshot_v2|snapshot|change|save_routine|drop_task_category|planner_change|pinned_memo|list_action|task_layout_change|delete_category|signup_requests_for_admin|approve_signup)");
         boolean social = path.matches("todo_(profiles|friendships|messages|posts)") && method.matches("GET|POST|PATCH|DELETE");
         if (!procedure && !social && !(path.equals("todo_tasks") && method.equals("PATCH"))) {
             throw new IOException("Invalid planner request");

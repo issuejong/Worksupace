@@ -645,7 +645,7 @@ struct DeskSettings: View {
                     .font(.footnote).foregroundStyle(.secondary)
                 TextField("todobyjong 웹 주소", text: $address)
                     .autocorrectionDisabled()
-                TextField("아이디", text: $identifier)
+                TextField("아이디 또는 이메일", text: $identifier)
                     .autocorrectionDisabled()
                     .textContentType(.username)
                 SecureField("비밀번호", text: $password)
@@ -661,6 +661,7 @@ struct DeskSettings: View {
                     }
                 }
                 .disabled(store.isConnecting || store.isSaving || store.isImporting || address.isEmpty || identifier.isEmpty || password.isEmpty)
+                Link("회원가입", destination: URL(string: "https://todobyjong.vercel.app/?signup=1")!)
             }
             if store.cloudSite != nil {
                 Button("웹 연결 해제") { Task { await store.disconnectCloud() } }

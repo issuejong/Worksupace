@@ -7,6 +7,37 @@ const { execFileSync } = require('node:child_process');
 const directory = path.resolve(__dirname, '../public');
 const html = execFileSync('python3', [path.resolve(__dirname, '../../Scripts/bundle-planner.py')], { encoding: 'utf8' });
 
+async function checkSignup(browser) {
+  const page = await browser.newPage();
+  let requests = 0;
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/api/config') return route.fulfill({ json: { url: 'https://test.supabase.co', key: 'sb_publishable_test' } });
+    if (url.pathname === '/api/signup') {
+      requests += 1;
+      assert.deepEqual(route.request().postDataJSON(), { identifier: 'new_member', password: 'sample-pass-42' });
+      return route.fulfill({ status: 202, json: {} });
+    }
+    const file = directory + (url.pathname === '/' ? '/index.html' : url.pathname);
+    return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ json: {} });
+  });
+  await page.goto('https://planner.invalid/');
+  await page.locator('#signup-open').click();
+  const form = page.locator('#signup-form');
+  await form.locator('[name="identifier"]').fill('New_member');
+  await form.locator('[name="password"]').fill('sample-pass-42');
+  await form.locator('[name="confirmation"]').fill('another-pass');
+  await form.locator('[type="submit"]').click();
+  await page.getByText('비밀번호가 서로 달라요.').waitFor();
+  assert.equal(requests, 0);
+  await form.locator('[name="confirmation"]').fill('sample-pass-42');
+  await form.locator('[type="submit"]').click();
+  await page.getByText(/가입을 신청했어요/).waitFor();
+  assert.equal(requests, 1);
+  assert.equal(await page.locator('#login-form [name="identifier"]').inputValue(), 'new_member');
+  await page.close();
+}
+
 async function check(browser, platform, width) {
   const page = await browser.newPage({ viewport: { width, height: 800 }, hasTouch: width < 500 });
   page.setDefaultTimeout(4500);
@@ -233,6 +264,7 @@ async function check(browser, platform, width) {
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   try {
+    await checkSignup(browser);
     for (const [platform, width] of [['mac', 1440], ['ios', 390], ['android', 360], ['web', 1280], ['web', 320]]) {
       await check(browser, platform, width);
     }

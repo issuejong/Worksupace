@@ -28,6 +28,15 @@ const taskForm = element('task-form');
 const categoryForm = element('category-form');
 const routineForm = element('routine-form');
 const loginForm = element('login-form');
+const signupForm = element('signup-form');
+
+function showAuthForm(signup, status = '') {
+  loginForm.hidden = signup;
+  signupForm.hidden = !signup;
+  if (signup) loginForm.elements.password.value = '';
+  else signupForm.reset();
+  message(element('login-status'), status);
+}
 const fullDate = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'full' });
 const longMonth = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long' });
 const dayHeading = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' });
@@ -710,7 +719,7 @@ function message(target, content) {
 }
 
 function errorMessage(error) {
-  if (error.code === '42501') return 'todobyjong에 등록된 개인 계정으로 로그인해 주세요.';
+  if (error.code === '42501') return '관리자 승인을 받은 계정으로 로그인해 주세요.';
   if ((error instanceof SessionExpired || !error.status) && typeof error.message === 'string' && error.message.trim()) {
     return error.message;
   }
@@ -724,6 +733,7 @@ function showLogin(content = '') {
   for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
   workspace.hidden = true;
   account.hidden = false;
+  showAuthForm(false, content);
   loginForm.hidden = !cloud;
   loginForm.reset();
   snapshot = { categories: [], tasks: [] };
@@ -732,7 +742,6 @@ function showLogin(content = '') {
   inlineDraft = undefined;
   collapsedCategories.clear();
   element('lists').replaceChildren();
-  message(element('login-status'), content);
 }
 
 async function readLatest() {
@@ -772,13 +781,18 @@ async function connect() {
   message(element('login-status'), '연결을 확인하는 중…');
   try {
     cloud = await (window.nativePlanner?.connect() ?? connectCloud());
-    if (cloud.signedIn) await enterWorkspace();
-    else showLogin();
+    const showSignup = new URLSearchParams(location.search).get('signup') === '1';
+    if (cloud.signedIn && !showSignup) await enterWorkspace();
+    else {
+      showLogin();
+      if (showSignup) showAuthForm(true);
+    }
   } catch (error) {
     if (window.nativePlanner) return void window.nativePlanner.fallback();
     if (error instanceof SessionExpired) showLogin(error.message);
     else {
       loginForm.hidden = true;
+      signupForm.hidden = true;
       retry.hidden = false;
       message(element('login-status'), error.status === 503
         ? '동기화 저장소를 설정하는 중이에요.'
@@ -1007,6 +1021,38 @@ function confirmDelete(item, planner) {
   message(deleteDialog.querySelector('[data-error]'), '');
   deleteDialog.showModal();
 }
+
+element('signup-open').addEventListener('click', () => {
+  showAuthForm(true);
+  signupForm.elements.identifier.focus();
+});
+element('signup-back').addEventListener('click', () => {
+  showAuthForm(false);
+  loginForm.elements.identifier.focus();
+});
+signupForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const { identifier, password, confirmation } = signupForm.elements;
+  if (password.value !== confirmation.value) {
+    message(element('login-status'), '비밀번호가 서로 달라요.');
+    confirmation.focus();
+    return;
+  }
+  const loginID = identifier.value.trim().toLowerCase();
+  const buttons = [...signupForm.querySelectorAll('button')];
+  buttons.forEach(button => { button.disabled = true; });
+  message(element('login-status'), '회원가입을 요청하는 중…');
+  try {
+    await cloud.signUp(loginID, password.value);
+    showAuthForm(false, '가입을 신청했어요. 관리자가 승인한 뒤 로그인해 주세요.');
+    loginForm.elements.identifier.value = loginID;
+    loginForm.elements.password.focus();
+  } catch (error) {
+    message(element('login-status'), errorMessage(error));
+  } finally {
+    buttons.forEach(button => { button.disabled = false; });
+  }
+});
 
 loginForm.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -1352,7 +1398,40 @@ element('history-query').addEventListener('input', () => renderHistory('search')
 for (const button of historyDialog.querySelectorAll('[data-history-view]')) {
   button.addEventListener('click', () => renderHistory(button.dataset.historyView));
 }
-element('settings-open').addEventListener('click', () => settingsDialog.showModal());
+async function loadSignupRequests() {
+  const panel = element('signup-admin');
+  const rows = element('signup-requests');
+  const status = element('signup-admin-status');
+  panel.hidden = true;
+  rows.replaceChildren();
+  message(status, '');
+  const client = cloud;
+  let result;
+  try { result = await client.rpc('todo_signup_requests_for_admin'); }
+  catch { return; }
+  if (client !== cloud || !settingsDialog.open || !result?.admin) return;
+  panel.hidden = false;
+  if (!result.requests.length) message(status, '대기 중인 가입 신청이 없어요.');
+  for (const request of result.requests) {
+    const approve = control('quiet', request.identifier + ' 승인', async () => {
+      approve.disabled = true;
+      try {
+        await client.rpc('todo_approve_signup', { request_id: request.id });
+        approve.remove();
+        message(status, request.identifier + ' 계정을 승인했어요.');
+      } catch (error) {
+        approve.disabled = false;
+        message(status, errorMessage(error));
+      }
+    });
+    rows.append(approve);
+  }
+}
+
+element('settings-open').addEventListener('click', () => {
+  settingsDialog.showModal();
+  void loadSignupRequests();
+});
 const themePicker = element('theme-picker');
 const themeToggle = element('theme-toggle');
 const smallThemeLayout = matchMedia('(width < 47.5rem)');
