@@ -88,11 +88,28 @@ async function check(browser, platform, width) {
     if (target.includes('memo')) return { revision: 1, body: '' };
     return target.startsWith('rpc/') ? {} : [];
   }
+  const signupRequestID = '00000000-0000-0000-0000-000000000001';
+  let approved = false;
+  function adminRequest(path, method, body) {
+    if (path === '/api/admin/signup-requests') {
+      assert.equal(method, 'GET');
+      return { admin: true, requests: approved ? [] : [{ id: signupRequestID, identifier: 'sample_member' }] };
+    }
+    if (path === '/api/admin/approve-signup') {
+      assert.equal(method, 'POST');
+      assert.deepEqual(body, { request_id: signupRequestID });
+      approved = true;
+      return {};
+    }
+    throw new Error('Unexpected admin endpoint: ' + path);
+  }
   if (platform !== 'web') {
     await page.exposeFunction('dispatchTest', request => {
       switch (request.command) {
         case 'account': return { value: { id: 'test', label: '테스트', theme: 'light' } };
-        case 'request': return { value: rpc(request.path, request.body) };
+        case 'request': return { value: request.path.startsWith('/api/admin/')
+          ? adminRequest(request.path, request.method, request.body)
+          : rpc(request.path, request.body) };
         case 'holidays': return { value: {} };
         case 'fallback': errors.push('fallback');
       }
@@ -108,13 +125,17 @@ async function check(browser, platform, width) {
     }, platform);
   } else {
     await page.addInitScript(() => sessionStorage.setItem('todobyjong-session:https://test.supabase.co',
-      JSON.stringify({ refresh_token: 'test', expires_at: 9999999999, user: { id: 'test' } })));
+      JSON.stringify({ access_token: 'test-access', refresh_token: 'test', expires_at: 9999999999, user: { id: 'test' } })));
   }
   await page.route('**/*', route => {
     const req = route.request(), url = new URL(req.url());
     if (platform !== 'web') return url.pathname === '/' ? route.fulfill({ contentType: 'text/html', body: html }) : route.abort();
     if (url.pathname === '/api/config') return route.fulfill({ json: { url: 'https://test.supabase.co', key: 'sb_publishable_test' } });
     if (url.pathname === '/api/holidays') return route.fulfill({ json: {} });
+    if (url.pathname.startsWith('/api/admin/')) {
+      assert.equal(req.headers().authorization, 'Bearer test-access');
+      return route.fulfill({ json: adminRequest(url.pathname, req.method(), req.postDataJSON()) });
+    }
     if (url.hostname === 'test.supabase.co') return route.fulfill({ json: rpc(url.pathname.slice(9), req.postDataJSON()) });
     const file = directory + (url.pathname === '/' ? '/index.html' : url.pathname);
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.abort();
@@ -156,6 +177,11 @@ async function check(browser, platform, width) {
   for (const [menu, dialog] of [['settings-open','settings-dialog'],['history-open','history-dialog'],['social-open','social-dialog'],['routines-open','routines-dialog']]) {
     await click('#' + menu);
     await page.locator('#' + dialog + '[open]').waitFor();
+    if (menu === 'settings-open') {
+      await page.getByRole('button', { name: 'sample_member 승인' }).click();
+      await page.getByText('sample_member 계정을 승인했어요.').waitFor();
+      assert(approved);
+    }
     await page.keyboard.press('Escape');
   }
   await click('[data-day-offset="-1"]');

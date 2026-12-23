@@ -349,11 +349,20 @@ final class CloudTodoClient {
 
     private func rest(path: String, method: String, filters: [String: String] = [:], body: Data? = nil,
                       prefer: String? = nil) async throws -> Data {
-        guard let current = session else { throw CloudError.expired }
-        if current.expires_at < Date().timeIntervalSince1970 + 45 { try await refresh() }
         let endpoint = configuration.url.appending(path: "rest/v1/\(path)")
         let query = filters.map { URLQueryItem(name: $0.key, value: $0.value) }
         let url = query.isEmpty ? endpoint : endpoint.appending(queryItems: query)
+        do {
+            return try await authenticatedData(url, method: method, body: body, prefer: prefer)
+        } catch let error as HTTPError where error.code == "23505" && !path.hasPrefix("rpc/") {
+            throw SocialError.duplicate
+        }
+    }
+
+    private func authenticatedData(_ url: URL, method: String, body: Data?,
+                                   prefer: String? = nil) async throws -> Data {
+        guard let current = session else { throw CloudError.expired }
+        if current.expires_at < Date().timeIntervalSince1970 + 45 { try await refresh() }
         func send() async throws -> Data {
             var authenticated = request(url, token: session?.access_token, body: body)
             authenticated.httpMethod = method
@@ -367,9 +376,6 @@ final class CloudTodoClient {
                 try await refresh()
                 return try await send()
             }
-        } catch let error as HTTPError where error.code == "23505" {
-            if path.hasPrefix("rpc/") { throw error }
-            throw SocialError.duplicate
         } catch is URLError {
             throw CloudError.unavailable
         }
@@ -481,17 +487,23 @@ extension CloudTodoClient {
         }
         let procedures = ["todo_snapshot_v2", "todo_snapshot", "todo_change", "todo_save_routine",
                           "todo_drop_task_category", "todo_planner_change", "todo_pinned_memo",
-                          "todo_list_action", "todo_task_layout_change", "todo_delete_category",
-                          "todo_signup_requests_for_admin", "todo_approve_signup"]
+                          "todo_list_action", "todo_task_layout_change", "todo_delete_category"]
+        let adminRequest = (path == "/api/admin/signup-requests" && method == "GET")
+            || (path == "/api/admin/approve-signup" && method == "POST")
         let tables = ["todo_profiles", "todo_friendships", "todo_messages", "todo_posts"]
-        guard (method == "POST" && procedures.contains(where: { path == "rpc/" + $0 })) ||
+        guard adminRequest || (method == "POST" && procedures.contains(where: { path == "rpc/" + $0 })) ||
               (tables.contains(path) && ["GET", "POST", "PATCH", "DELETE"].contains(method)) ||
               (path == "todo_tasks" && method == "PATCH") else { throw CloudError.requestFailed }
         let filters = (input["filters"] as? [String: String]) ?? [:]
         let body = try (input["body"] as? [String: Any]).map { try JSONSerialization.data(withJSONObject: $0) }
         do {
-            let data = try await rest(path: path, method: method, filters: filters, body: body,
+            let data: Data
+            if adminRequest {
+                data = try await authenticatedData(site.appending(path: String(path.dropFirst())), method: method, body: body)
+            } else {
+                data = try await rest(path: path, method: method, filters: filters, body: body,
                                       prefer: path == "todo_tasks" ? "return=representation" : nil)
+            }
             if data.isEmpty { return ["value": NSNull()] }
             return ["value": try JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed)]
         } catch let error as HTTPError {

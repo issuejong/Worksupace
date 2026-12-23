@@ -30,13 +30,12 @@ window.nativePlanner = {
       signedIn: { value: true }, accountID: { value: info.id }, accountLabel: { value: info.label },
     });
     client.logout = () => sendNative('logout');
-    client.signupRequests = () => client.rpc('todo_signup_requests_for_admin');
-    client.approveSignup = requestID => client.rpc('todo_approve_signup', { request_id: requestID });
     client.rest = (target, { method = 'GET', body } = {}) => {
       const [path, query] = target.split('?');
       return sendNative('request', { path, method, filters: Object.fromEntries(new URLSearchParams(query)),
         ...(body === undefined ? {} : { body }) });
     };
+    client.authenticatedRequest = client.rest;
     const theme = themePicker.querySelector('input[value="' + info.theme + '"]');
     if (theme) { theme.checked = true; updateTheme(); }
     return client;
