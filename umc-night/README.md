@@ -71,6 +71,8 @@ npm ci
 cp .env.example .env.local
 ```
 
+Windows PowerShell에서는 복사 명령을 `Copy-Item .env.example .env.local`로 실행합니다.
+
 환경변수를 입력하고 아래의 **DB 초기 설정**을 완료한 뒤 실행합니다.
 
 ```bash
@@ -78,6 +80,8 @@ npm run dev
 ```
 
 브라우저에서 `http://localhost:3000/admin`으로 접속합니다. 환경변수 없이도 화면 빌드는 가능하지만 로그인·게임·DB 기능은 사용할 수 없습니다.
+
+휴대폰으로 참가 QR을 테스트하려면 개발 서버를 `npm run dev -- --hostname 0.0.0.0`으로 실행하고, 같은 네트워크에 연결된 휴대폰이 접근할 수 있는 PC의 주소로 `/screen`을 여세요. 예를 들어 현장 화면을 `http://192.168.0.10:3000/screen`에서 열면 QR도 같은 주소의 `/join`을 가리킵니다.
 
 ### 환경변수
 
@@ -149,6 +153,7 @@ TEST_DATABASE_URL='postgresql://USER:PASSWORD@HOST:5432/TEST_DB' npm test
 3. 로컬에서 사용한 환경변수 5개를 해당 배포 환경에 등록합니다.
 4. 새 DB라면 초기 스키마와 진행자 계정을 먼저 준비한 뒤 배포합니다.
 5. `/admin` 로그인, QR 참가, `/screen` 연동을 확인합니다.
+6. [vercel.json](vercel.json)의 `icn1` 설정이 실제 API 실행 리전에 반영됐는지 배포 설정을 확인합니다.
 
 `npm run build`는 마이그레이션 스크립트를 먼저 실행합니다. `VERCEL_ENV=production`일 때만 후속 마이그레이션을 적용하며, 실패하면 배포 빌드도 실패합니다. 로컬과 Preview 빌드는 자동 마이그레이션을 건너뜁니다. **Preview에서 운영 데이터를 바꾸지 않도록 개발·테스트용 DB를 분리하세요.**
 
