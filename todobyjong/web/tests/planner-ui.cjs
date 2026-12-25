@@ -7,6 +7,51 @@ const { execFileSync } = require('node:child_process');
 const directory = path.resolve(__dirname, '../public');
 const html = execFileSync('python3', [path.resolve(__dirname, '../../Scripts/bundle-planner.py')], { encoding: 'utf8' });
 
+async function checkAutoLogin(browser) {
+  const context = await browser.newContext();
+  const data = { categories: [{ id: 'c', title: '할 일', color: 'pine' }], routines: [], tasks: [] };
+  let refreshCount = 0;
+  await context.route('**/*', route => {
+    const req = route.request(), url = new URL(req.url());
+    if (url.pathname === '/api/config') return route.fulfill({ json: { url: 'https://test.supabase.co', key: 'sb_publishable_test' } });
+    if (url.pathname === '/api/login') {
+      return route.fulfill({ json: {
+        access_token: 'initial-access', refresh_token: 'refresh-1',
+        expires_at: 100, login_id: 'jong', user: { id: 'user-1' },
+      } });
+    }
+    if (url.hostname === 'test.supabase.co' && url.pathname === '/auth/v1/token') {
+      refreshCount += 1;
+      return route.fulfill({ json: {
+        access_token: 'refreshed-access', refresh_token: 'refresh-2',
+        expires_at: 9999999999, user: { id: 'user-1' },
+      } });
+    }
+    if (url.hostname === 'test.supabase.co') {
+      if (url.pathname.includes('snapshot')) return route.fulfill({ json: data });
+      if (url.pathname.includes('memo')) return route.fulfill({ json: { revision: 1, body: '' } });
+      return route.fulfill({ json: {} });
+    }
+    const file = directory + (url.pathname === '/' ? '/index.html' : url.pathname);
+    return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ json: {} });
+  });
+  const first = await context.newPage();
+  await first.goto('https://planner.invalid/');
+  assert.equal(await first.locator('#login-form [name="remember"]').isChecked(), true);
+  await first.locator('#login-form [name="identifier"]').fill('jong');
+  await first.locator('#login-form [name="password"]').fill('sample-pass-42');
+  await first.locator('#login-form [type="submit"]').click();
+  await first.locator('#workspace').waitFor();
+  assert.equal(refreshCount, 1);
+  await first.close();
+
+  const reopened = await context.newPage();
+  await reopened.goto('https://planner.invalid/');
+  await reopened.locator('#workspace').waitFor();
+  assert.equal(await reopened.locator('#account-label').textContent(), 'jong');
+  await context.close();
+}
+
 async function checkSignup(browser) {
   const page = await browser.newPage();
   let requests = 0;
@@ -290,6 +335,7 @@ async function check(browser, platform, width) {
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   try {
+    await checkAutoLogin(browser);
     await checkSignup(browser);
     for (const [platform, width] of [['mac', 1440], ['ios', 390], ['android', 360], ['web', 1280], ['web', 320]]) {
       await check(browser, platform, width);

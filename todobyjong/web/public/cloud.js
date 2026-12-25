@@ -38,30 +38,86 @@ export async function connectCloud() {
   return new Cloud(config);
 }
 
+function readStoredSession(storage, key) {
+  try {
+    const raw = storage?.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredSession(storage, key, serialized) {
+  try {
+    if (serialized) storage?.setItem(key, serialized);
+    else storage?.removeItem(key);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function withSessionLock(name, task) {
+  if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+    return navigator.locks.request(name, task);
+  }
+  return task();
+}
+
 class Cloud {
   constructor({ url, key }) {
     this.url = url;
     this.headers = { apikey: key };
     this.storageKey = `todobyjong-session:${url}`;
-    try { this.session = JSON.parse(sessionStorage.getItem(this.storageKey)); } catch { this.session = null; }
+    const persistent = readStoredSession(localStorage, this.storageKey);
+    const temporary = readStoredSession(sessionStorage, this.storageKey);
+    this.persistent = Boolean(persistent?.refresh_token);
+    this.session = this.persistent ? persistent : (temporary?.refresh_token ? temporary : null);
   }
 
   get accountLabel() { return this.session?.login_id ?? this.session?.user?.email ?? ''; }
   get accountID() { return this.session?.user?.id; }
   get signedIn() { return Boolean(this.session?.refresh_token); }
 
-  setSession(session) {
+  setSession(session, persistent = this.persistent) {
     this.session = session;
-    if (session) sessionStorage.setItem(this.storageKey, JSON.stringify(session));
-    else sessionStorage.removeItem(this.storageKey);
+    this.persistent = Boolean(session && persistent);
+    const serialized = session ? JSON.stringify(session) : null;
+    if (this.persistent) {
+      if (writeStoredSession(localStorage, this.storageKey, serialized)) {
+        writeStoredSession(sessionStorage, this.storageKey, null);
+      } else {
+        this.persistent = false;
+        writeStoredSession(sessionStorage, this.storageKey, serialized);
+      }
+    } else {
+      writeStoredSession(localStorage, this.storageKey, null);
+      writeStoredSession(sessionStorage, this.storageKey, serialized);
+    }
   }
 
-  async login(identifier, password) {
+  syncStorageEvent(event) {
+    if (event.storageArea !== localStorage || event.key !== this.storageKey || !this.persistent) return 'none';
+    const next = readStoredSession(localStorage, this.storageKey);
+    if (!next?.refresh_token) {
+      this.session = null;
+      this.persistent = false;
+      return 'signed_out';
+    }
+    if (this.accountID && next.user?.id && next.user.id !== this.accountID) {
+      this.session = next;
+      return 'account_changed';
+    }
+    this.session = next;
+    return 'updated';
+  }
+
+  async login(identifier, password, { remember = true } = {}) {
     try {
       const session = identifier.includes('@')
         ? await this.token('password', { email: identifier, password })
         : await jsonRequest('/api/login', { method: 'POST', body: { identifier, password } });
-      this.setSession(session);
+      this.setSession(session, remember);
     } catch (error) {
       if (error.status === 400 || error.status === 401) throw new Error('아이디와 비밀번호를 확인해 주세요.');
       if (error.status === 429) throw new Error('로그인 시도가 많아요. 잠시 후 다시 시도해 주세요.');
@@ -85,16 +141,46 @@ class Cloud {
     return jsonRequest(`${this.url}/auth/v1/token?grant_type=${grant}`, { method: 'POST', headers: this.headers, body });
   }
 
-  async refresh() {
+  async refresh(staleAccessToken) {
     if (!this.signedIn) throw new SessionExpired();
     this.refreshing ??= (async () => {
+      let usedRefreshToken = this.session?.refresh_token;
       try {
-        const { refresh_token, login_id } = this.session;
-        const refreshed = await this.token('refresh_token', { refresh_token });
-        this.setSession({ ...refreshed, login_id });
+        const execute = async () => {
+          if (this.persistent) {
+            const stored = readStoredSession(localStorage, this.storageKey);
+            if (!stored?.refresh_token) {
+              this.session = null;
+              this.persistent = false;
+              throw new SessionExpired();
+            }
+            if (this.accountID && stored.user?.id && stored.user.id !== this.accountID) {
+              this.session = stored;
+              throw new SessionExpired();
+            }
+            this.session = stored;
+            const fresh = typeof stored.expires_at === 'number' && stored.expires_at > Date.now() / 1000 + 45;
+            if (stored.access_token && stored.access_token !== staleAccessToken && fresh) return;
+          }
+          const { refresh_token, login_id } = this.session;
+          usedRefreshToken = refresh_token;
+          const refreshed = await this.token('refresh_token', { refresh_token });
+          this.setSession({ ...refreshed, login_id });
+        };
+        if (this.persistent) await withSessionLock(this.storageKey, execute);
+        else await execute();
       }
       catch (error) {
+        if (error instanceof SessionExpired) throw error;
         if ([400, 401, 403].includes(error.status)) {
+          if (this.persistent) {
+            const latest = readStoredSession(localStorage, this.storageKey);
+            if (latest?.refresh_token && latest.refresh_token !== usedRefreshToken
+                && (!this.accountID || !latest.user?.id || latest.user.id === this.accountID)) {
+              this.session = latest;
+              return;
+            }
+          }
           this.setSession(null);
           throw new SessionExpired();
         }
@@ -145,14 +231,18 @@ class Cloud {
 
   async authenticatedRequest(url, options = {}) {
     if (!this.signedIn) throw new SessionExpired();
-    if (this.session.expires_at <= Date.now() / 1000 + 45) await this.refresh();
-    const call = () => jsonRequest(url, {
-      ...options, headers: { ...options.headers, Authorization: `Bearer ${this.session.access_token}` },
-    });
+    if (this.session.expires_at <= Date.now() / 1000 + 45) await this.refresh(this.session.access_token);
+    let accessToken;
+    const call = () => {
+      accessToken = this.session.access_token;
+      return jsonRequest(url, {
+        ...options, headers: { ...options.headers, Authorization: `Bearer ${accessToken}` },
+      });
+    };
     try { return await call(); }
     catch (error) {
       if (error.status !== 401) throw error;
-      await this.refresh();
+      await this.refresh(accessToken);
       return await call();
     }
   }

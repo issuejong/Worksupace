@@ -82,6 +82,8 @@ label :is(input, select, textarea) { font-weight: 400; font-size: 1rem; }
 .login > p:not(.error) { color: var(--muted); }
 .login form { display: grid; gap: .9rem; margin-top: .5rem; }
 .login form button { margin-top: .35rem; }
+.login-remember { display: flex; align-items: center; gap: .55rem; min-height: 2rem; font-weight: 500; color: var(--muted); cursor: pointer; }
+.login-remember input { width: 1.05rem; height: 1.05rem; min-height: 0; margin: 0; padding: 0; accent-color: var(--leaf); cursor: pointer; }
 .login .error:empty { display: none; }
 
 .workspace {

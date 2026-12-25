@@ -782,7 +782,10 @@ async function connect() {
   try {
     cloud = await (window.nativePlanner?.connect() ?? connectCloud());
     const showSignup = new URLSearchParams(location.search).get('signup') === '1';
-    if (cloud.signedIn && !showSignup) await enterWorkspace();
+    if (cloud.signedIn && !showSignup) {
+      if (!window.nativePlanner) message(element('login-status'), '자동 로그인 중…');
+      await enterWorkspace();
+    }
     else {
       showLogin();
       if (showSignup) showAuthForm(true);
@@ -790,6 +793,10 @@ async function connect() {
   } catch (error) {
     if (window.nativePlanner) return void window.nativePlanner.fallback();
     if (error instanceof SessionExpired) showLogin(error.message);
+    else if (error.code === '42501') {
+      await cloud.logout().catch(() => {});
+      showLogin(errorMessage(error));
+    }
     else {
       loginForm.hidden = true;
       signupForm.hidden = true;
@@ -1058,10 +1065,11 @@ loginForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   const button = loginForm.querySelector('[type="submit"]');
   const data = new FormData(loginForm);
+  const remember = loginForm.elements.remember?.checked ?? true;
   button.disabled = true;
   message(element('login-status'), '로그인 중…');
   try {
-    await cloud.login(data.get('identifier').trim(), data.get('password'));
+    await cloud.login(data.get('identifier').trim(), data.get('password'), { remember });
     await enterWorkspace();
     loginForm.reset();
   } catch (error) {
@@ -1492,6 +1500,13 @@ for (const button of document.querySelectorAll('[data-calendar-view]')) button.a
 
 document.addEventListener('visibilitychange', () => void refresh());
 window.addEventListener('focus', () => { void refresh(); void memo.refresh(); });
+if (!window.nativePlanner) {
+  window.addEventListener('storage', (event) => {
+    const status = cloud?.syncStorageEvent?.(event);
+    if (status === 'signed_out' && !workspace.hidden) showLogin('다른 탭에서 로그아웃됐어요.');
+    if (status === 'account_changed' && !workspace.hidden) showLogin('다른 탭에서 로그인 계정이 바뀌었어요.');
+  });
+}
 window.setInterval(() => { void refresh(); if (!document.hidden) void memo.refresh(); }, 30000);
 void connect();
 
