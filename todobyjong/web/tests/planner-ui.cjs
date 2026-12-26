@@ -261,6 +261,11 @@ async function check(browser, platform, width) {
   assert.equal(await page.locator('#calendar-grid button').count(), 7);
   await click('[data-calendar-view="month"]');
   assert(await page.locator('#calendar-grid button').count() >= 28);
+  const outside = page.locator('#calendar-grid .outside');
+  assert(await outside.count() > 0);
+  assert(await outside.locator('strong').first().evaluate(date => getComputedStyle(date).opacity === '0.5'));
+  assert(await outside.locator('.day-detail').first().evaluate(detail => getComputedStyle(detail).opacity === '0.5'));
+  assert(await page.locator('#calendar-grid [aria-pressed="true"] strong').evaluate(date => getComputedStyle(date).opacity === '1'));
   if (width < 1120) await page.keyboard.press('Escape');
   await click('#theme-toggle');
   await click(width < 760 ? '#memo-open' : '#memo-expand');

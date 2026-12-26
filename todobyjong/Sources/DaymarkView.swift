@@ -749,7 +749,7 @@ struct DaymarkView: View {
                     .font(.subheadline.weight(holiday == nil ? .semibold : .bold))
                     .monospacedDigit()
                     .foregroundStyle(holiday != nil ? (current ? palette.selectedHoliday : palette.holiday)
-                        : (current ? palette.onTint : (outside ? palette.soft : palette.ink)))
+                        : (current ? palette.onTint : palette.ink))
                 Group {
                     if remaining > 0 {
                         Text(remaining, format: .number).monospacedDigit()
@@ -768,6 +768,7 @@ struct DaymarkView: View {
                 }
                 .frame(height: 4)
             }
+            .opacity(outside && !current ? 0.5 : 1)
             .frame(maxWidth: .infinity, minHeight: monthly ? 49 : 58)
             .background(current ? palette.tint : (date == today ? palette.field : .clear), in: RoundedRectangle(cornerRadius: 9))
             .contentShape(Rectangle())
