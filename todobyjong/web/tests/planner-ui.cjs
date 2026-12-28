@@ -36,7 +36,14 @@ async function checkAutoLogin(browser) {
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ json: {} });
   });
   const first = await context.newPage();
+  await first.emulateMedia({ colorScheme: 'light' });
   await first.goto('https://planner.invalid/');
+  const favicon = first.locator('#favicon');
+  assert.equal(await favicon.getAttribute('href'), '/icon.png');
+  await first.emulateMedia({ colorScheme: 'dark' });
+  await first.waitForSelector('#favicon[href="/icon-dark-mode.png"]', { state: 'attached' });
+  await first.emulateMedia({ colorScheme: 'light' });
+  await first.waitForSelector('#favicon[href="/icon.png"]', { state: 'attached' });
   assert.equal(await first.locator('#login-form [name="remember"]').isChecked(), true);
   await first.locator('#login-form [name="identifier"]').fill('jong');
   await first.locator('#login-form [name="password"]').fill('sample-pass-42');

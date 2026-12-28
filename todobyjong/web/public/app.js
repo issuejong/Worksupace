@@ -109,7 +109,7 @@ function applyTheme(preference) {
   const light = preference === 'system' ? lightPreference.matches : preference === 'light';
   document.documentElement.dataset.theme = light ? 'light' : 'dark';
   const icon = light ? '/icon.png' : '/icon-dark-mode.png';
-  element('favicon').href = icon;
+  element('favicon').href = lightPreference.matches ? '/icon.png' : '/icon-dark-mode.png';
   for (const image of document.querySelectorAll('.app-icon')) image.src = icon;
 }
 
