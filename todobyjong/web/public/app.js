@@ -291,10 +291,10 @@ function enableRowReorder(row, label, task, peers, color) {
     }
   }, ({ element: anchor, category, placement }) => category
     ? write('move_task_category', { task, category, anchor: anchor.dataset.taskId, placement }, status, label)
-    : reorder(anchor.dataset.taskId, placement), 500);
+    : reorder(anchor.dataset.taskId, placement));
 }
 
-function enableDrag(source, label, title, color, findTarget, commit, touchHoldMs = 300) {
+function enableDrag(source, label, title, color, findTarget, commit) {
   label.classList.add('task-draggable');
   let origin;
   let target;
@@ -307,6 +307,7 @@ function enableDrag(source, label, title, color, findTarget, commit, touchHoldMs
   let settling = false;
   let suppressClick = false;
   let hold;
+  const cancel = () => finish(false);
   function clearSlot() {
     for (const row of shifted) row.style.removeProperty('--drag-shift');
     shifted = [];
@@ -326,7 +327,8 @@ function enableDrag(source, label, title, color, findTarget, commit, touchHoldMs
       if (target) target.element.dataset.drop = target.placement;
     }
     const anchor = target?.element;
-    if (!source.matches('.task-row, .category-row') || !anchor) return;
+    // Keep the calendar rows stationary so shifted buttons cannot change the hit target.
+    if (calendarDialog.contains(source) || !anchor) return;
     if (target.category) {
       const rect = source.getBoundingClientRect();
       const boundary = anchor.getBoundingClientRect();
@@ -369,7 +371,7 @@ function enableDrag(source, label, title, color, findTarget, commit, touchHoldMs
     scrollFrame = requestAnimationFrame(scrollNearEdge);
   }
   function startDrag() {
-    if (pendingWrite || !origin || !source.isConnected) return;
+    if (pendingWrite || previewCard || !origin || !source.isConnected) return;
     const rect = source.getBoundingClientRect();
     offset = { x: origin.x - rect.left, y: origin.y - rect.top };
     previewCard = node('div', 'drag-preview');
@@ -387,14 +389,15 @@ function enableDrag(source, label, title, color, findTarget, commit, touchHoldMs
     layer.append(previewCard);
     suppressClick = true;
     source.dataset.dragging = '';
-    cancelActiveDrag = () => finish(false);
+    cancelActiveDrag = cancel;
     preview(origin.x, origin.y);
     scrollFrame = requestAnimationFrame(scrollNearEdge);
   }
   function finish(drop) {
     clearTimeout(hold);
     cancelAnimationFrame(scrollFrame);
-    if (drop && target && !settling) {
+    const destination = drop && !settling ? target : undefined;
+    if (destination && !calendarDialog.contains(source)) {
       settling = true;
       closeInlineEntry();
       previewCard.classList.add('is-settling');
@@ -408,11 +411,12 @@ function enableDrag(source, label, title, color, findTarget, commit, touchHoldMs
       previewCard.remove();
       slot.remove();
       previewCard = undefined;
-      cancelActiveDrag = undefined;
     }
+    if (cancelActiveDrag === cancel) cancelActiveDrag = undefined;
     settling = false;
     target = undefined;
     origin = undefined;
+    if (destination) void commit(destination);
   }
 
   label.addEventListener('click', (event) => {
@@ -426,7 +430,8 @@ function enableDrag(source, label, title, color, findTarget, commit, touchHoldMs
     label.setPointerCapture(event.pointerId);
   });
   label.addEventListener('pointermove', (event) => {
-    if (!label.hasPointerCapture(event.pointerId) || origin === undefined) return;
+    // Touch pointers get implicit capture even when pointerdown ignores them.
+    if (event.pointerType === 'touch' || !label.hasPointerCapture(event.pointerId) || !origin) return;
     if (!previewCard && Math.abs(event.clientY - origin.y) >= 5) startDrag();
     if (previewCard) preview(event.clientX, event.clientY);
   });
@@ -438,7 +443,8 @@ function enableDrag(source, label, title, color, findTarget, commit, touchHoldMs
     suppressClick = false;
     const { clientX, clientY } = event.touches[0];
     origin = { x: clientX, y: clientY };
-    hold = setTimeout(startDrag, touchHoldMs);
+    hold = setTimeout(startDrag, 500);
+    cancelActiveDrag = cancel;
   }, { passive: true });
   label.addEventListener('touchmove', (event) => {
     if (!origin || event.touches.length !== 1) return finish(false);
@@ -1391,6 +1397,7 @@ element('calendar-open').addEventListener('click', () => {
   element('calendar-grid').querySelector('[aria-pressed="true"]')?.focus();
 });
 calendarDialog.addEventListener('close', () => {
+  cancelActiveDrag?.();
   if (!wideLayout.matches && !workspace.hidden && !document.querySelector('dialog[open]')) {
     element('calendar-open').focus({ preventScroll: true });
   }

@@ -103,7 +103,12 @@ async function check(browser, platform, width) {
     })) };
   const deleted = [];
   const moves = [];
+  const categoryMoves = [];
   function rpc(target, body) {
+    if (body?.kind === 'reorder_categories') {
+      categoryMoves.push(body.payload.ids);
+      data.categories = body.payload.ids.map(id => data.categories.find(category => category.id === id));
+    }
     if (body?.kind === 'reorder_task') {
       moves.push(body.payload);
       const { id, anchor_id, placement } = body.payload;
@@ -225,6 +230,27 @@ async function check(browser, platform, width) {
     await preview.waitFor({state: 'visible', timeout: 450});
     await send('touchEnd', []);
     await preview.waitFor({state: 'detached'});
+    await click('#calendar-open');
+    const category = page.locator('[data-focus="category-c"]');
+    await page.locator('[data-focus="category-d"]').scrollIntoViewIfNeeded();
+    const first = await category.boundingBox();
+    const second = await page.locator('[data-focus="category-d"]').boundingBox();
+    const start = { x: first.x + 25, y: first.y + first.height / 2 };
+    const end = { x: start.x, y: second.y + second.height * .75 };
+    await send('touchStart', [start]);
+    await send('touchMove', [{ ...start, y: start.y + 7 }]);
+    await page.waitForTimeout(350);
+    assert.equal(await preview.count(), 0);
+    await send('touchCancel', []);
+    await send('touchStart', [start]);
+    await preview.waitFor();
+    await send('touchMove', [end]);
+    await page.locator('[data-category-order="d"][data-drop="after"]').waitFor();
+    await send('touchEnd', []);
+    assert.equal(await page.locator('.drag-preview, .drag-slot, [data-dragging], [data-drop]').count(), 0);
+    await page.locator('[data-category-order="d"] + [data-category-order="c"]').waitFor();
+    assert.deepEqual(categoryMoves, [['d', 'c']]);
+    await page.keyboard.press('Escape');
   }
   for (const [menu, dialog] of [['settings-open','settings-dialog'],['history-open','history-dialog'],['social-open','social-dialog'],['routines-open','routines-dialog']]) {
     await click('#' + menu);
