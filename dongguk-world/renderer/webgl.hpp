@@ -49,7 +49,7 @@ extern "C" {
   void  draw(int,int,int) GLIMPORT(draw);
   void  triangle() GLIMPORT(triangle);
 }
-constexpr GLenum FLOAT=0x1406, VERTEX=0x8892, ELEMENT=0x8893, STATIC=0x88e4;
+constexpr GLenum FLOAT=0x1406, VERTEX=0x8892, ELEMENT=0x8893, STATIC=0x88e4, DYNAMIC=0x88e8;
 constexpr GLenum TEX=0x0de1, UNIT=0x84c0, CUBE=0x8513, FACE=0x8515;
 constexpr GLenum WRAP_S=0x2802, WRAP_T=0x2803, WRAP_R=0x8072, MAG=0x2800, MIN=0x2801;
 constexpr GLenum LINEAR=0x2601, MIPMAP=0x2703, NEAREST=0x2600, CLAMP=0x812f, REPEAT=0x2901;

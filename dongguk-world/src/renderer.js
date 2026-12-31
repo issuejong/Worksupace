@@ -80,6 +80,21 @@ export async function renderer(gl,mobile){
       actors.push([o,id])
     }
     else{staging.set(o.matrixWorld.elements);gpu.pose(id,1)}
+    return id
+  }
+  // One set of meshes for every place of a repeated thing.
+  function herd({meshes,places}){
+    let low=Infinity,high=-Infinity,wide=0
+    for(const {geometry:g} of meshes){
+      const p=g.attributes.position
+      for(let i=0;i<p.count;i++){
+        low=Math.min(low,p.getY(i));high=Math.max(high,p.getY(i));wide=Math.max(wide,Math.hypot(p.getX(i),p.getZ(i)))
+      }
+    }
+    const ids=meshes.map(add)
+    places.forEach(([x,y,z,turn,size,r,g,b],i)=>staging.set([x,y,z,Math.cos(turn),Math.sin(turn),size,r,g,b],i*9))
+    const group=gpu.herd(places.length,Math.hypot(wide,(high-low)/2),(high+low)/2)
+    if(group<0||!ids.every(id=>gpu.join(id,group)))throw Error('Too many repeated things')
   }
   let pixelRatio=1,loop,token
   function tick(ms){if(loop)loop(ms);if(loop)token=requestAnimationFrame(tick)}
@@ -89,6 +104,8 @@ export async function renderer(gl,mobile){
       upload(scene.environment)
       upload(scene.userData.groundShade)
       scene.traverse(o=>{if(o.isMesh)add(o)})
+      for(const group of scene.userData.herds??[])herd(group)
+      scene.userData.herds=[]
       // The GPU now owns all static buffers. Keep only the animated joint tree.
       scene.environment=null
       scene.clear()

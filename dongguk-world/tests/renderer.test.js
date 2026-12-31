@@ -62,6 +62,21 @@ test('C++ 렌더러가 첫 프레임에만 6방향 반사를 생성하고 시야
   assert.equal(clears(),2)
   assert.equal(frame(38),8)
 })
+test('되풀이되는 소품은 보이는 자리만 골라 한 번에 그린다',()=>{
+  const {gpu,frame,add,buf,log}=device()
+  const id=add()
+  // Two places ahead, one far ahead and one behind the camera.
+  ;[[0,5],[1,8],[0,200],[0,-30]].forEach(([x,z],i)=>buf.set([x,0,z,1,0,1,1,1,1],i*9))
+  const group=gpu.herd(4,1.5,0)
+  assert.equal(group,0)
+  assert.equal(gpu.join(id,group),1)
+  frame(0)
+  assert.equal(gpu.draws(),2)
+  assert.equal(gpu.triangles(),3)
+  assert.ok(log.filter(m=>m.name==='draw').some(({args})=>args[1]===2))
+  assert.equal(gpu.join(id,3),0)
+  assert.equal(gpu.herd(0,1,0),-1)
+})
 test('근거리 잔디는 가까이 있는 구역만 그린다',()=>{
   const {gpu,add,frame}=device()
   add(0,5,27)

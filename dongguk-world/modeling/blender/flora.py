@@ -27,6 +27,7 @@ class Grove(Kit):
     the bearing and elevation of the side the card faces. The web draws cards as instances, so
     triangles are only made for the preview render."""
     preview = False
+    keep = True
 
     def __init__(self, seed):
         super().__init__()
@@ -36,8 +37,10 @@ class Grove(Kit):
     def card(self, mat, c, face, w, h, light=1.):
         l = math.sqrt(sum(v * v for v in face)) or 1
         turn, tilt = math.atan2(face[0], face[2]), math.asin(max(-1, min(1, face[1] / l)))
-        self.cards[mat].append((*c, w, h, turn, tilt, light))
+        if self.keep:
+            self.cards[mat].append((*c, w, h, turn, tilt, light))
         if self.preview:
+            self.tones.setdefault(mat, []).append(min(1., light / 1.15))
             ct, st, cp, sp = math.cos(turn), math.sin(turn), math.cos(tilt), math.sin(tilt)
             P = lambda u, v: (c[0] + u * w * ct - v * h * sp * st, c[1] + v * h * cp, c[2] - u * w * st - v * h * sp * ct)
             self.quad(mat, P(-.5, -.5), P(.5, -.5), P(.5, .5), P(-.5, .5), [(0, 0), (1, 0), (1, 1), (0, 1)])

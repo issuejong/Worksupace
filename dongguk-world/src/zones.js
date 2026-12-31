@@ -33,11 +33,12 @@ const finish={
   town0:[15,[.52,.49,.44]],town1:[15,[.60,.59,.56]],town2:[15,[.36,.27,.21]],town3:[15,[.44,.44,.43]],town4:[15,[.66,.62,.54]],town5:[15,[.33,.35,.37]],
   townroof0:[0,[.10,.20,.13]],townroof1:[0,[.30,.30,.29]],
   seoultower:[0,[.60,.60,.58]],towerglass:[0,[.10,.12,.14]],towerred:[0,[.42,.12,.08]],
-  wood:[9,[.50,.44,.32],'grass','lawn_n'],trail:[9,[.95,.80,.60],'grass','lawn_n'],
+  wood:[9,[.40,.40,.26],'grass','lawn_n'],trail:[9,[.95,.80,.60],'grass','lawn_n'],
   retain:[9,[1.75,1.95,2.45],'granite','wall_n'],redpave:[9,[1.30,.80,.62],'mj_paver','mj_paver_n'],slab:[9,[1.75,2.0,2.4],'walkway','walkway_n'],
   stepstone:[9,[1.15,1.10,1.0],'mj_paver','mj_paver_n'],bench:[9,[1.05,1.0,.92],'mj_panel','mj_panel_n'],cobble:[9,[1.25,1.22,1.15],'mj_lattice','mj_lattice_n'],
   checker:[9,[1.10,1.08,1.05],'mj_paver','mj_paver_n'],flagstone:[23,[.42,.40,.37]],playground:[24,[.40,.36,.29]],sand:[24,[.46,.39,.28]],
   turf:[3,[.42,1.10,.55],'grass','lawn_n'],track:[24,[.33,.095,.055]],brickwall:[12,[1.73,1.11,.96],'brick','brick_n'],tile:[0,[.10,.105,.115]],roofgreen:[0,[.12,.27,.21]],
+  leafdark:[0,[.17,.20,.12],'mass_broad'],pinedark:[0,[.27,.31,.20],'mass_pine'],
   leaf_ginkgo:[6,[1.08,1.1,1.04],'leaf_ginkgo'],leaf_pine:[6,[1.95,1.95,1.3],'leaf_pine'],
   leaf_broad:[6,[1,1,1],'leaf_broad'],leaf_hedge:[6,[.92,.98,.74],'leaf_hedge']
 }
@@ -61,24 +62,12 @@ export function addZone(scene,zone,maps){
     scene.add(mesh)
   }
   const plane=new T.PlaneGeometry(1,1),at=new T.Object3D(),shade=new T.Color()
-  // Things that stand in many places: one set of meshes, one matrix per copy.
-  for(const {meshes,places} of zone.props){
-    const cells=new Map()
-    for(const place of places){
-      const key=Math.floor(place[0]/40)+','+Math.floor(place[2]/40)
-      if(!cells.has(key))cells.set(key,[])
-      cells.get(key).push(place)
-    }
-    for(const batch of cells.values())for(const {name,geometry} of meshes){
-      const mesh=new T.InstancedMesh(geometry,material(name,maps),batch.length)
-      batch.forEach(([x,y,z,turn,size,r,g,b],i)=>{
-        at.position.set(x,y,z);at.rotation.set(0,turn,0);at.scale.setScalar(size);at.updateMatrix()
-        mesh.setMatrixAt(i,at.matrix);mesh.setColorAt(i,shade.setRGB(r,g,b))
-      })
-      mesh.name='prop:'+name;mesh.castShadow=mesh.receiveShadow=true
-      scene.add(mesh)
-    }
-  }
+  // Things that stand in many places are drawn from one set of meshes.
+  for(const {meshes,places} of zone.props)(scene.userData.herds??=[]).push({places,meshes:meshes.map(({name,geometry})=>{
+    const mesh=new T.Mesh(geometry,material(name,maps))
+    mesh.name='prop:'+name;mesh.castShadow=mesh.receiveShadow=true;mesh.updateMatrixWorld()
+    return mesh
+  })})
   for(const {name,cards} of zone.leaves){
     // Instances are grouped by place, which keeps the cost of dense foliage local.
     const cells=new Map()

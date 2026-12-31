@@ -5,6 +5,7 @@
 #include "shaders.hpp"
 #include "post.hpp"
 #include "visibility.hpp"
+#include "herd.hpp"
 
 namespace {
 constexpr unsigned MAX_MESHES=1500;
@@ -63,7 +64,9 @@ struct Program {
   int slot(const char* name)const{return uniform(handle,name);}
 };
 struct Mesh {
-  ID vao=0;
+  ID vao=0,vertexData=0,indexData=0;
+  int herd=-1;                           // copies come from this herd instead of the instance buffer
+  ID ranges[herd::RANGES]={};
   uint vertices=0;
   int count=0,instances=0;
   int kind=0;
@@ -74,25 +77,31 @@ struct Mesh {
   bool dynamic=false,visible=true,shadow=true;
   visibility::Set parts;
   visibility::Run render(const Frustum& f,V3 eye,int pass)const{
-    bindArray(vao);
     visibility::Run r;
+    if(herd>=0){
+      const auto& h=herd::all[herd];
+      for(int k=0;k<herd::RANGES;k++)if(h.shown[k]){
+        bindArray(ranges[k]);
+        r.length=kind==6?int(count*herd::SHARE[k])/6*6:count;
+        r.submit(h.shown[k]);
+      }
+      return r;
+    }
+    bindArray(vao);
     if(parts.size)r.render(parts,model,f,eye,pass);
     else{
-      int copies=instances,length=count;
-      if(kind==6&&(instances>200||count>60)&&pass!=1){
+      int copies=instances;
+      if(kind==6&&instances>200&&pass!=1){
         // Far crowns keep their outline with fewer cards.
         const V3 d=center-eye;
         const float away=root(dot(d,d))-radius;
-        const float share=away>180?.34f:45.f/away*.88f+.12f;
-        if(away>45){
-          // Loose cards are thinned by the copy, whole crowns by the card.
-          if(count>60)length=int(count*share)/6*6;else copies=int(instances*share);
-        }
+        if(away>45)copies=int(instances*(away>180?.34f:45.f/away*.88f+.12f));
       }
-      r.length=length;r.submit(copies);
+      r.length=count;r.submit(copies);
     }
     return r;
   }
+  bool seen(const Frustum& f)const{return herd>=0||f.intersects(center,radius);}
 };
 struct Camera {
   V3 eye,forward,up;
@@ -155,17 +164,18 @@ void renderSky(const Camera& camera){
   bindArray(0);triangle();
   depthMask(true);depthFunc(LESS);
 }
-void depthPass(const Matrix& vp,Frame& target,bool actor){
+void depthPass(const Matrix& vp,Frame& target,bool actor,int range=1){
   target.begin(DEPTH_BIT);
   r.cast.enable();transform(r.svp,vp.e);
   enable(OFFSET_FILL);offset(1.17f,1.7f);
   Frustum frustum(vp);
+  if(!actor)herd::gather(frustum,{},range,reinterpret_cast<float*>(scratch));
   int lastCutout=-1;
   r.white.activate(0);
   for(uint j=0;j<r.total;j++){
     auto& m=r.meshes[j];
     if(!m.visible || !m.shadow || m.dynamic!=actor)continue;
-    if(!actor&&!frustum.intersects(m.center,m.radius))continue;
+    if(!actor&&!m.seen(frustum))continue;
     int cut=m.kind==6||m.kind==13;
     if(cut)m.texture.activate(0);
     if(lastCutout!=cut){one(r.scut,cut);lastCutout=cut;}
@@ -177,6 +187,7 @@ void depthPass(const Matrix& vp,Frame& target,bool actor){
 void worldPass(const Camera& camera,bool probe){
   Matrix vp=camera.matrix();
   Frustum frustum(vp);
+  herd::gather(frustum,camera.eye,probe?2:0,reinterpret_cast<float*>(scratch));
   r.lit.enable();
   transform(r.lvp,vp.e);
   transform(r.l0,r.wideLight.e);transform(r.l1,r.nearLight.e);transform(r.l2,r.playerLight.e);
@@ -193,7 +204,7 @@ void worldPass(const Camera& camera,bool probe){
       const Mesh& m=r.meshes[j];
       if(!m.visible || (probe&&m.dynamic))continue;
       if((m.dynamic?0:m.kind==6?2:1)!=pass)continue;
-      if(!m.dynamic&&!frustum.intersects(m.center,m.radius))continue;
+      if(!m.dynamic&&!m.seen(frustum))continue;
       if(m.kind==27){
         const auto offset=camera.eye-m.center;
         const float limit=m.radius+13.f;
@@ -301,18 +312,39 @@ PUBLIC(mesh) int mesh(uint verts,uint indices,int copies,int kind,ID tex,ID norm
   m.kind=kind;m.texture={tex};m.normal={normal};m.arm={arm};m.count=indices;m.instances=copies;
   m.model=Matrix::identity();m.dynamic=dynamic;m.shadow=shadow;
   m.base={cr,cg,cb};m.center={x,y,z};m.radius=radius;
-  buffer(VERTEX,newBuffer());
+  buffer(VERTEX,m.vertexData=newBuffer());
   data(VERTEX,vbytes,scratch,STATIC);
   attr(0,3,FLOAT,false,28,0,0);attr(1,3,SIGNED,true,28,12,0);attr(2,2,FLOAT,false,28,16,0);attr(3,4,BYTE,true,28,24,0);
   if(!dynamic&&copies==1&&kind!=8&&kind!=16&&kind!=17){
     m.parts=visibility::cluster(reinterpret_cast<float*>(scratch),reinterpret_cast<uint*>(scratch+vbytes),indices);
   }
-  buffer(ELEMENT,newBuffer());data(ELEMENT,ibytes,scratch+vbytes,STATIC);
+  buffer(ELEMENT,m.indexData=newBuffer());data(ELEMENT,ibytes,scratch+vbytes,STATIC);
   buffer(VERTEX,newBuffer());data(VERTEX,cbytes,scratch+vbytes+ibytes,STATIC);
   for(int i=0;i<4;i++)attr(4+i,4,FLOAT,false,76,16*i,1);
   attr(8,3,FLOAT,false,76,64,1);
   bindArray(0);
   return int(r.total++);
+}
+// Places of one repeated thing: x, y, z, cosine and sine of its bearing, size and tint.
+PUBLIC(herd) int newHerd(int count,float radius,float rise){
+  if(count>int(CAPACITY/36))return -1;
+  return herd::add(reinterpret_cast<const float*>(scratch),count,radius,rise);
+}
+PUBLIC(join) int join(uint id,int group){
+  if(id>=r.total||group<0||group>=herd::herds)return 0;
+  Mesh& m=r.meshes[id];
+  m.herd=group;
+  for(int k=0;k<herd::RANGES;k++){
+    m.ranges[k]=newArray();bindArray(m.ranges[k]);
+    buffer(VERTEX,m.vertexData);
+    attr(0,3,FLOAT,false,28,0,0);attr(1,3,SIGNED,true,28,12,0);attr(2,2,FLOAT,false,28,16,0);attr(3,4,BYTE,true,28,24,0);
+    buffer(ELEMENT,m.indexData);
+    buffer(VERTEX,herd::all[group].buffers[k]);
+    for(int i=0;i<4;i++)attr(4+i,4,FLOAT,false,76,16*i,1);
+    attr(8,3,FLOAT,false,76,64,1);
+  }
+  bindArray(0);
+  return 1;
 }
 // JOINTS_0 and WEIGHTS_0 are stored only on the student's two meshes.
 PUBLIC(skin) int skin(uint id,uint count){
@@ -357,7 +389,7 @@ PUBLIC(frame) void frame(float x,float y,float z,float dx,float dy,float dz,
   if(r.initial||dot(delta,delta)>15*15){
     r.detailOrigin=walker;
     r.nearLight=sunProjection(walker,r.sun,36,210);
-    depthPass(r.nearLight,r.near,false);
+    depthPass(r.nearLight,r.near,false,3);
   }
   r.playerLight=sunProjection(walker+V3{0,.64f,0},r.sun,2.09f,14);
   depthPass(r.playerLight,r.character,true);

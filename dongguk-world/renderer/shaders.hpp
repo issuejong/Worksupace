@@ -309,7 +309,8 @@ void main(){
     rough=.94;
   }else if(kind==4){
     float age=ridgeNoise(wpos.xz*.353)*.52+ridgeNoise(wpos.xz*1.19)*.48;
-    color=(color*.89+vec3(.033,.031,.028))*(.716+.53*age);
+    // Worn grey asphalt: keep the grain of the photograph but soften its cracks.
+    color=mix(vec3(.128,.126,.122),color,.52)*(.80+.40*age)*(1.-.10*smoothstep(.55,.62,ridgeNoise(wpos.xz*.11+7.)));
     amt=.016;rough=.819;
   }else if(kind==5){
     // Glass colour and Venetian blind variation by pane.

@@ -21,11 +21,11 @@ sys.path.insert(0, str(HERE))
 import bpy
 import numpy as np
 
-from kit import MATERIALS, Walk
+from kit import MATERIALS, Walk, weld
 
 ASSETS = HERE.parents[1] / 'public/assets'
 ZONES = dict(plaza=('myeongjin', 'plaza', 'monuments', 'flora'), around=('around',), center=('bongwan', 'lawhall'),
-             ground=('terrain',), south=('masses:south',), north=('masses:north',), east=('masses:east',))
+             ground=('terrain', 'woods'), south=('masses:south',), north=('masses:north',), east=('masses:east',))
 REACH = 4.5                                       # metres that count towards sky visibility
 LIMIT = 65000                                     # vertices per mesh, so indices stay 16 bit
 DRAFT = 'DRAFT' in os.environ                     # skip the light pass while shaping a model
@@ -267,6 +267,8 @@ def template(name, start):
     groups, tone = {}, {}
     for ob in made.objects(name) + made.extra:
         mat = ob.data.materials[0].name
+        if mat in props.ROUND:
+            weld(ob).data.shade_smooth()
         groups.setdefault(mat, []).append(corners(ob))
         if mat in made.tones:
             tone[mat] = np.repeat(np.array(made.tones[mat]), 6)
