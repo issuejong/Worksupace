@@ -72,8 +72,8 @@ npm run dev
 | `plaza` | [plaza.py](modeling/blender/plaza.py), [myeongjin.py](modeling/blender/myeongjin.py), [monuments.py](modeling/blender/monuments.py), [flora.py](modeling/blender/flora.py) | 팔정도, 명진관, 조형물 |
 | `center` | [bongwan.py](modeling/blender/bongwan.py), [lawhall.py](modeling/blender/lawhall.py) | 본관, 법학관·만해관, 다향관 |
 | `south` | [library.py](modeling/blender/library.py), [science.py](modeling/blender/science.py), [engineering.py](modeling/blender/engineering.py), [wonheung.py](modeling/blender/wonheung.py) | 중앙도서관, 과학관, 상록원, 신공학관, 남산학사, 원흥관 |
-| `north` | [info.py](modeling/blender/info.py), [student.py](modeling/blender/student.py), [haklim.py](modeling/blender/haklim.py), [manhae.py](modeling/blender/manhae.py) | 정보문화관, 학생회관, 계산관, 학림관, 체육관, 만해광장, 후문 |
-| `east` | [hyehwa.py](modeling/blender/hyehwa.py), [social.py](modeling/blender/social.py), [culture.py](modeling/blender/culture.py), [temple.py](modeling/blender/temple.py), [gates.py](modeling/blender/gates.py), [stadium.py](modeling/blender/stadium.py) | 혜화관, 사회과학관·경영관, 문화관, 학술관, 박물관, 정각원, 종각, 두 문, 대운동장 |
+| `north` | [info.py](modeling/blender/info.py), [student.py](modeling/blender/student.py), [haklim.py](modeling/blender/haklim.py), [manhae.py](modeling/blender/manhae.py) | 정보문화관, 학생회관, 계산관, 학림관, 체육관, 금강관, 반야관, 명심관, 만해광장, 후문 |
+| `east` | [hyehwa.py](modeling/blender/hyehwa.py), [social.py](modeling/blender/social.py), [culture.py](modeling/blender/culture.py), [temple.py](modeling/blender/temple.py), [gates.py](modeling/blender/gates.py), [stadium.py](modeling/blender/stadium.py) | 혜화관, 사회과학관·경영관, 문화관, 학술관, 박물관, 정각원, 종각, 두 문, 대운동장, 조소실습장 |
 | `around` | [around.py](modeling/blender/around.py) | 남산, 시가지, 먼 산 |
 
 3. 길과 건물 윤곽은 [layout.py](modeling/blender/layout.py) 한 곳에 있다. 재질은 [zones.js](src/zones.js)에 이름을 더하고, 되풀이하는 나무·차·가로등은 [props.py](modeling/blender/props.py)와 [cars.py](modeling/blender/cars.py)에 한 번만 만든 뒤 `kit.put`으로 놓는다. 이동·충돌 코드나 장소 목록만 바꿨을 때는 `npm run paths`를 실행한다.
