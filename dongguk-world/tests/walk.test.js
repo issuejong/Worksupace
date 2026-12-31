@@ -35,7 +35,7 @@ test('모든 시작 위치에서 충돌 없이 진입하고 위치 표시와 시
   }
 })
 test('Blender에서 내보낸 구역은 인덱스와 법선, 잎 카드가 모두 유효하다',()=>{
-  const files=readdirSync('public/assets').filter(f=>/^(plaza)\.bin$/.test(f)).map(f=>f.slice(0,-4))
+  const files=readdirSync('public/assets').filter(f=>/^(plaza|around)\.bin$/.test(f)).map(f=>f.slice(0,-4))
   assert.ok(files.length)
   for(const name of files){
     const {meshes,leaves,zone}=unpack(new Uint8Array(readFileSync('public/assets/'+name+'.bin')))
@@ -48,7 +48,7 @@ test('Blender에서 내보낸 구역은 인덱스와 법선, 잎 카드가 모�
       for(let i=0;i<normal.count;i+=7)assert.ok(Math.abs(Math.hypot(normal.getX(i),normal.getY(i),normal.getZ(i))-1)<.03,name)
       assert.ok(position.array.every(Number.isFinite)&&sky.count===position.count,name)
       // One upload has to fit the renderer's 8 MiB staging buffer.
-      assert.ok(position.count*44+g.index.count*4+76<=8388608,name)
+      assert.ok(position.count*28+g.index.count*4+76<=8388608,name)
       triangles+=g.index.count/3
     }
     assert.ok(triangles>1000&&triangles<400000)

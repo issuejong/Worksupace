@@ -3,9 +3,10 @@ import {gunzipSync} from 'three/addons/libs/fflate.module.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import {flowerpots,ground,treesOnSite,lamps} from './walk.js'
-import {deckY,extraTrees,parkedCars,grove,planters,outlines,posts,plan} from './paths.js'
+import {deckY,floorY,inside,extraTrees,parkedCars,grove,planters,outlines,posts,plan} from './paths.js'
 import {unpack} from './pack.js'
 import {addZone,zoneMaps} from './zones.js'
+import {area} from './renderer.js'
 
 let seed = 623
 function rand(){ seed = (Math.imul(seed,1664525)+1013904223)>>>0; return seed/4294967296 }
@@ -240,9 +241,9 @@ function trees(g,scene,bark){
   }
   // A static, world-aligned contact mask supplements the height buffer:
   // it can see the ground under a crown, a bench or a parked car.
-  const shade=mapTexture(1024,(c,size)=>{
+  const shade=mapTexture(1536,(c,size)=>{
     c.fillStyle='white';c.fillRect(0,0,size,size)
-    c.scale(size/400,size/400);c.translate(260,205)
+    c.scale(size/area.size,size/area.size);c.translate(area.size/2-area.x,area.size/2-area.z)
     function shadeAt(x,z,rx,rz,opacity){
       c.save();c.translate(x,z);c.scale(rx,rz)
       const fill=c.createRadialGradient(0,0,.06,0,0,1)
@@ -313,6 +314,47 @@ function trees(g,scene,bark){
     }
   }
 }
+// Tufts that catch the light just above the lawn. Each patch is small enough for
+// the renderer to skip it outside the near field.
+function lawnDetail(scene){
+  seed=21399
+  const geo=new T.BufferGeometry(),xyz=[],tint=[],normals=[]
+  for(let j=0;j<5;j++){
+    const a=j*2.399,x=.043*cos(a),z=.043*sin(a),w=.009+rand()*.005
+    xyz.push(x-z*w*23,-.005,z+x*w*23,x+z*w*23,-.005,z-x*w*23,x*1.61,.022+rand()*.026,z*1.61)
+    for(let k=0;k<3;k++){
+      const gain=k===2?1.5:.62
+      tint.push(.155*gain,.205*gain,.030*gain)
+      normals.push(.34*cos(a),.95,.34*sin(a))
+    }
+  }
+  geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+  geo.setAttribute('color',new T.Float32BufferAttribute(tint,3))
+  geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
+  const mat=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})
+  mat.userData.kind=27
+  const at=new T.Object3D(),cells=new Map(),lawns=plan.filter(({kind})=>kind==='grass')
+  // The last shape drawn on the plan decides what covers a spot.
+  const turf=(x,z)=>{let kind;for(const shape of plan)if(inside(x,z,shape.pts))kind=shape.kind;return kind==='grass'}
+  for(const {pts} of lawns){
+    const xx=pts.map(p=>p[0]),zz=pts.map(p=>p[1]),l=Math.min(...xx),t=Math.min(...zz),w=Math.max(...xx)-l,h=Math.max(...zz)-t
+    for(let i=0;i<w*h*8;i++){
+      const x=l+rand()*w,z=t+rand()*h
+      if(floorY(x,z)===null||!turf(x,z))continue
+      const key=Math.floor(x/12)+','+Math.floor(z/12)
+      if(!cells.has(key))cells.set(key,[])
+      cells.get(key).push([x,floorY(x,z)+.03,z])
+    }
+  }
+  for(const batch of cells.values()){
+    const tufts=new T.InstancedMesh(geo,mat,batch.length)
+    batch.forEach(([x,y,z],i)=>{
+      at.position.set(x,y,z);at.scale.setScalar(.6+rand()*.7);at.rotation.y=rand()*TAU
+      at.updateMatrix();tufts.setMatrixAt(i,at.matrix)
+    })
+    scene.add(tufts)
+  }
+}
 function furniture(g){
   for(let [x,z] of lamps){
     const pole=new T.Group(),silver=0xa5aeb3
@@ -326,57 +368,6 @@ function furniture(g){
     }
   }
 }
-function distanceScene(g,scene){
-  for(let k=0;k<3;k++){
-    const pts=[],cols=[]
-    for(let i=0;i<=1024;i++){
-      const a=(i%1024)*TAU/1024,r=238+k*69+124*Math.max(0,-sin(a)-cos(a)*.62)
-      const h=8+sin(a*6+k)*5+sin(a*16)*2+sin(a*39)*.73+sin(a*84)*.43+rand()*1.07+33*Math.pow(Math.max(0,cos(a+.92)),7)+k*10
-      for(const y of [-127,h]){
-        pts.push(r*sin(a),y,r*cos(a))
-        const col=new T.Color([0x304f30,0x456554,0x617976][k]).multiplyScalar(.75+rand()*.32)
-        cols.push(...col.toArray())
-      }
-    }
-    const geo=new T.BufferGeometry(),index=[]
-    for(let i=0;i<2048;i+=2)index.push(i,i+1,i+2,i+1,i+3,i+2)
-    geo.setAttribute('position',new T.Float32BufferAttribute(pts,3))
-    geo.setAttribute('color',new T.Float32BufferAttribute(cols,3))
-    geo.setIndex(index)
-    scene.add(new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})))
-  }
-  // Distant Seoul Tower provides a landmark beyond the southwest ridge.
-  const x=-182,z=182
-  cylinder(g,0xd6d5cf,x,46,z,1.52,21,.71)
-  cylinder(g,0x818488,x,67,z,2.75,2.04,2.95)
-  cylinder(g,0xf3eee6,x,69.04,z,2.96,1.2,2.07)
-  cylinder(g,0xd5d5cd,x,70.24,z,.64,10,.14)
-  for(let i=0;i<4;i++)cylinder(g,0xb34c3a,x,72+i*2,z,.58-i*.105,.91)
-  seed=41117
-  const towers=[0xa5a39c,0x81858a,0xc8c2b8,0xbfc5c4,0x9b9994,0xb9ada3].map(color=>{
-    const mat=new T.MeshLambertMaterial({color})
-    mat.userData.kind=15
-    return mat
-  })
-  for(let j=0;j<16;j++)for(let i=0;i<6;i++){
-    const x=-253+22*j+6*rand(),z=-299+19*i+rand()*4.3
-    if(i>=4&&x> -142)continue
-    const y=x< -125?-42:x< -71?-26:-29
-    let h=13+rand()*25
-    if(i<=2&&j%4===1)h+=9
-    const m=towers[Math.floor(rand()*towers.length)],w=10+rand()*7
-    box(g,m,x,y+h/2,z,w,h,13)
-    box(g,m,x-2,y+h+.96,z,w*.38,1.97,6.88)
-  }
-  for(let j=0;j<12;j++){
-    const x=-201+rand()*8,z=-24+j*13.2,h=16+rand()*24
-    const m=towers[j%6]
-    box(g,m,x,h/2-35,z,31,h,11.7)
-    box(g,m,x,h-34.4,z,31.4,1.25,12.14)
-  }
-  box(g,0x6b7469,-80,-39,-95,415,2,370)
-
-}
 export async function world(scene,progress){
   const maps={},loader=new T.TextureLoader()
   const textures={
@@ -385,16 +376,17 @@ export async function world(scene,progress){
     limestone:['polished','polished_n'],retaining:['granite','wall_n'],pale:['walkway','walkway_n'],sill:['slab']
   }
   const files=[...new Set([...Object.values(textures).flat(),...zoneMaps,'bark','sky'])]
-  progress(0,files.length+2)
+  progress(0,files.length+3)
   const load=async name=>{
     const response=await fetch('/assets/'+name+'.bin')
     if(!response.ok)throw new Error('Model HTTP '+response.status)
     return new Uint8Array(await response.arrayBuffer())
   }
-  const [{scene:site},plaza]=await Promise.all([load('campus').then(async bytes=>{
+  const zone=name=>load(name).then(bytes=>{const parts=unpack(bytes);progress();return parts})
+  const [{scene:site},plaza,around]=await Promise.all([load('campus').then(async bytes=>{
     const model=await new GLTFLoader().parseAsync(gunzipSync(bytes).buffer,'')
     progress();return model
-  }),load('plaza').then(bytes=>{const zone=unpack(bytes);progress();return zone}),...files.map(async k=>{
+  }),zone('plaza'),zone('around'),...files.map(async k=>{
     const t=maps[k]=await loader.loadAsync('/assets/'+k+'.webp')
     if(k==='sky')t.flipY=false
     t.userData.linear=k==='sky'||/_n$|_arm$/.test(k)
@@ -429,9 +421,11 @@ export async function world(scene,progress){
   scene.environment=maps.sky
   scene.add(site)
   const g=new T.Group()
-  southScene(g);furniture(g);trees(g,scene,maps.bark);distanceScene(g,scene)
+  southScene(g);furniture(g);trees(g,scene,maps.bark)
   combine(g,scene)
   addZone(scene,plaza,maps)
+  addZone(scene,around,maps)
+  lawnDetail(scene)
 }
 
 // Mount signs relative to the wall, so the text rotates with the footprint.

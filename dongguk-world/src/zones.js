@@ -5,14 +5,14 @@ import * as T from 'three'
 // name: [shader family, linear colour or gain, colour map, normal map, ARM map]
 const finish={
   mj_wall:[0,[1.06,1.02,.95],'mj_wall','mj_wall_n','mj_wall_arm'],
-  mj_panel:[0,[1.12,1.1,1.05],'mj_panel','mj_panel_n'],
-  mj_paver:[9,[.98,.96,.92],'mj_paver','mj_paver_n'],
-  mj_path:[9,[.98,.95,.9],'mj_paver','mj_paver_n'],
+  mj_panel:[0,[1.42,1.40,1.36],'mj_panel','mj_panel_n'],
+  mj_paver:[9,[1.12,1.07,.96],'mj_paver','mj_paver_n'],
+  mj_path:[9,[1.12,1.06,.94],'mj_paver','mj_paver_n'],
   mj_court:[9,[.93,.9,.85],'mj_paver','mj_paver_n'],
-  mj_lattice:[9,[.92,1.02,.84],'mj_lattice','mj_lattice_n'],
+  mj_lattice:[9,[.44,.51,.33],'mj_lattice','mj_lattice_n'],
   granite:[9,[.93,.91,.87],'mj_panel','mj_panel_n'],
   dressed:[17,[.47,.44,.385]],render:[0,[.44,.41,.35]],
-  grass:[3,[.84,1.67,.67],'grass','lawn_n'],
+  grass:[3,[.80,1.32,.46],'grass','lawn_n'],
   soil:[9,[.86,.74,.62],'grass','lawn_n'],
   asphalt:[4,[1.19,1.125,1.086],'asphalt','road_n','road_arm'],
   pebble:[9,[2.1,2,1.8],'asphalt','road_n'],
@@ -25,9 +25,13 @@ const finish={
   elephant:[0,[1.5,1.45,1.3],'mj_patina','mj_patina_n'],tusk:[0,[.06,.065,.06]],
   rock:[0,[.13,.12,.105]],oldstone:[17,[.33,.31,.27]],polished:[25,[.02,.024,.022]],water:[25,[.03,.045,.04]],
   plank:[22,[.24,.12,.06]],
-  bark:[7,[.46,.42,.36],'bark'],twig:[7,[.42,.36,.28],'bark'],pinebark:[7,[.62,.4,.27],'bark'],leafcore:[0,[.035,.05,.018]],
-  leaf_ginkgo:[6,[1,1,1],'leaf_ginkgo'],leaf_pine:[6,[1,1,1],'leaf_pine'],
-  leaf_broad:[6,[1,1,1],'leaf_broad'],leaf_hedge:[6,[1,1,1],'leaf_hedge']
+  bark:[7,[.46,.42,.36],'bark'],twig:[7,[.42,.36,.28],'bark'],pinebark:[7,[.52,.42,.34],'bark'],leafcore:[0,[.72,.74,.66],'mass_broad'],pinecore:[0,[1.05,1.08,.8],'mass_pine'],
+  hill:[8,[0,0,0]],far0:[8,[.62,0,0]],far1:[8,[.76,0,0]],far2:[8,[.86,0,0]],townfloor:[0,[.16,.17,.155]],
+  town0:[15,[.52,.49,.44]],town1:[15,[.60,.59,.56]],town2:[15,[.36,.27,.21]],town3:[15,[.44,.44,.43]],town4:[15,[.66,.62,.54]],town5:[15,[.33,.35,.37]],
+  townroof0:[0,[.10,.20,.13]],townroof1:[0,[.30,.30,.29]],
+  seoultower:[0,[.60,.60,.58]],towerglass:[0,[.10,.12,.14]],towerred:[0,[.42,.12,.08]],
+  leaf_ginkgo:[6,[1.08,1.1,1.04],'leaf_ginkgo'],leaf_pine:[6,[1.95,1.95,1.3],'leaf_pine'],
+  leaf_broad:[6,[1,1,1],'leaf_broad'],leaf_hedge:[6,[.92,.98,.74],'leaf_hedge']
 }
 export const zoneMaps=[...new Set(Object.values(finish).flatMap(f=>f.slice(2)))]
 const made=new Map()
@@ -41,16 +45,11 @@ function material(name,maps){
   }
   return made.get(name)
 }
-// Vertex colour multiplies the albedo, so baked visibility is eased towards white.
-const light=v=>.34+.66*Math.min(1,v*1.12)**.75
+const mix=([x,y,z])=>{const v=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453;return v-Math.floor(v)}
 export function addZone(scene,zone,maps){
   for(const {name,geometry} of zone.meshes){
-    const sky=geometry.attributes.sky,tint=new Float32Array(sky.count*3)
-    for(let i=0;i<sky.count;i++)tint.fill(light(sky.getX(i)),i*3,i*3+3)
-    geometry.setAttribute('color',new T.BufferAttribute(tint,3))
-    geometry.deleteAttribute('sky')
     const mesh=new T.Mesh(geometry,material(name,maps))
-    mesh.name='zone:'+name;mesh.castShadow=mesh.receiveShadow=true
+    mesh.name='zone:'+name;mesh.castShadow=mesh.receiveShadow=zone.zone!=='around'
     scene.add(mesh)
   }
   const plane=new T.PlaneGeometry(1,1),at=new T.Object3D(),shade=new T.Color()
@@ -63,9 +62,11 @@ export function addZone(scene,zone,maps){
       cells.get(key).push(card)
     }
     for(const batch of cells.values()){
+      // The renderer thins far batches by drawing fewer instances, so any prefix must cover the crown.
+      batch.sort((a,b)=>mix(a)-mix(b))
       const mesh=new T.InstancedMesh(plane,material(name,maps),batch.length)
       batch.forEach(([x,y,z,w,h,turn,tilt,gain],i)=>{
-        at.position.set(x,y,z);at.rotation.set(tilt,turn,.22*Math.sin(turn*3),'YXZ');at.scale.set(w,h,1);at.updateMatrix()
+        at.position.set(x,y,z);at.rotation.set(-tilt,turn,Math.sin(x*37+z*91)*.8,'YXZ');at.scale.set(w,h,1);at.updateMatrix()
         mesh.setMatrixAt(i,at.matrix);mesh.setColorAt(i,shade.setScalar(gain))
       })
       mesh.castShadow=mesh.receiveShadow=true

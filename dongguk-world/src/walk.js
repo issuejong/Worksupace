@@ -5,7 +5,7 @@ export const stops=[
   {title:'명진관',x:0,z:33.4,yaw:0,pitch:-.13},
   {title:'본관',x:-35.4,z:-2,yaw:-1.57,pitch:-.068},
   {title:'코끼리상',x:0,z:-7.4,yaw:Math.PI,pitch:.06},
-  {title:'건학 120주년 축시비',x:-16.4,z:-.2,yaw:0,pitch:.1},
+  {title:'건학 120주년 축시비',x:-13.7,z:1.2,yaw:-.66,pitch:.09},
   {title:'중앙도서관',x:-47.6,z:37.3,yaw:-1.482,pitch:-.146},
   {title:'신공학관',x:-109.2,z:33.75,yaw:-1.488,pitch:-.014},
   {title:'상록원',x:-31.9,z:130.83,yaw:1.745,pitch:-.165},

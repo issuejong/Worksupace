@@ -10,7 +10,7 @@ FLAT = dict(steel=(.035, .037, .04), glass=(.02, .028, .035), glass_film=(.03, .
             dark=(.012, .012, .012), roofing=(.27, .295, .26), gutter=(.13, .15, .135), downpipe=(.36, .34, .31), membrane=(.62, .64, .66),
             alu=(.45, .46, .46), lamp=(.9, .85, .7), dressed=(.47, .44, .385), render=(.44, .41, .35), granite=(.45, .44, .41))
 MAPS = dict(mj_wall=('mj_wall', 'mj_wall_n'), mj_panel=('mj_panel', 'mj_panel_n'), mj_paver=('mj_paver', 'mj_paver_n'), mj_path=('mj_paver', 'mj_paver_n'),
-            mj_court=('mj_paver', 'mj_paver_n'), mj_lattice=('mj_lattice', 'mj_lattice_n'), grass=('grass', 'lawn_n'), asphalt=('asphalt', 'road_n'))
+            mj_court=('mj_paver', 'mj_paver_n'), leafcore=('mass_broad', 'lawn_n'), pinecore=('mass_pine', 'lawn_n'), mj_lattice=('mj_lattice', 'mj_lattice_n'), grass=('grass', 'lawn_n'), asphalt=('asphalt', 'road_n'))
 
 
 LEAVES = ('leaf_ginkgo', 'leaf_pine', 'leaf_broad', 'leaf_hedge')

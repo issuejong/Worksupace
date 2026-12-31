@@ -411,7 +411,7 @@ def island(k):
             a, b = i * math.tau / n, (i + 1) * math.tau / n
             m = (r0 + r1) / 2
             s = math.sin((a + b) / 2)
-            mat = 'pebble' if 5.7 < m < 7.2 and s > -.38 else 'soil' if s < -.35 and m > 2 else 'grass'
+            mat = 'pebble' if 5.7 < m < 7.2 and s > -.38 else 'grass'
             q = [P(r0, a, h(r0, a)), P(r1, a, h(r1, a)), P(r1, b, h(r1, b)), P(r0, b, h(r0, b))]
             if r0 == 0:
                 q = q[1:]
