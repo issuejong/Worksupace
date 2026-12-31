@@ -123,9 +123,9 @@ class Painter:
         self.patch('chalk', q(-.08, -1.7), q(.08, -1.7), q(.08, .5), q(-.08, .5))
         self.patch('chalk', q(-.36, .4), q(.36, .4), q(.02, 1.8), q(-.02, 1.8))
 
-    def car(self, kind, x, z, bearing, tone):
-        """bearing is where the nose points, in radians from +z towards +x."""
-        h = self.y(x, z)
+    def car(self, kind, x, z, bearing, tone, level=None):
+        """bearing is where the nose points, in radians from +z towards +x. level is set on the plaza, which is flat."""
+        h = self.y(x, z) if level is None else level
         if h is None:
             return
         f = (math.sin(bearing), math.cos(bearing))
@@ -133,7 +133,7 @@ class Painter:
         self.k.put(kind, x, sum(ends) / 2 + .005, z, bearing, 1., tone)
         l, w = dict(sedan=(2.42, .98), suv=(2.45, 1.0), van=(2.65, 1.06), hatch=(1.85, .86))[kind]
         off = [n for a, b in ((-l, -w), (l, -w), (l, w), (-l, w)) for n in [self.g.at(x + f[0] * a * .9 - f[1] * b * .8, z + f[1] * a * .9 + f[0] * b * .8)] if n is None or n[1] not in self.road]
-        if off:
+        if off and level is None:
             print('NOTE car', round(x, 1), round(z, 1), 'stands on', {n and n[1] for n in off})
         self.k.walk.wall([(x + f[0] * a - f[1] * b, z + f[1] * a + f[0] * b) for a, b in ((-l, -w), (l, -w), (l, w), (-l, w))], h + 1.45)
 
@@ -341,6 +341,22 @@ def west(p):
         p.patch('playgreen', r(a, c), r(b, c), r(b, d), r(a, d))
 
 
+def plaza(p):
+    """Bays on both sides of the plaza and the kerb in front of Dahyang Hall. plaza.py paints the lines."""
+    kinds = ('sedan', 'suv', 'sedan', 'suv', 'hatch', 'sedan', 'van')
+    for i, c in enumerate('kwwwwwww'):
+        p.car(kinds[i % 7], 37., -23.74 + i * 2.32, -math.pi / 2, TONE[c], 0.)
+    for i, c in enumerate('gwkkgwsgkww'):
+        p.car(kinds[(i * 3 + 1) % 7], 37., 1.78 + i * 2.32, -math.pi / 2, TONE[c], 0.)
+    for i, c in enumerate('sgkkwskkw.k'):
+        if c in TONE:
+            p.car(kinds[(i * 2) % 7], -41.9, -33.29 + i * 2.72, math.atan2(-4.9, 2.2), TONE[c], 0.)
+    for x, kind, c in ((-9.7, 'suv', 'w'), (-3.5, 'van', 'w'), (2.5, 'sedan', 's'), (17., 'suv', 'w'), (23., 'sedan', 'g')):
+        p.car(kind, x, -42.1, math.pi / 2, TONE[c], 0.)
+    p.car('sedan', 7.7, -42.1, math.pi / 2, (.36, .035, .03), 0.)
+    p.car('van', 45.4, -19.4, 0., TONE['w'], 0.)
+
+
 def ridge(p):
     p.zebra((185.6, -43.2), (185.6, -39.2), 2.2)
     p.bays('RIDGE', 29.4, 8, 2.5, 1., 5.7, '.wkk.kww', kinds='.susuuvs')
@@ -385,6 +401,6 @@ def street(p):
 
 def build():
     p = Painter()
-    for part in (south, avenue, gate, cross_road, north, upper, back, west, ridge, street):
+    for part in (south, avenue, gate, cross_road, north, upper, back, west, plaza, ridge, street):
         part(p)
     return p.k
