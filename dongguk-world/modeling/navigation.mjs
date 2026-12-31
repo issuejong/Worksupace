@@ -1,11 +1,11 @@
 import {serializeGraph} from '../src/route.js'
 import {gzipSync} from 'node:zlib'
-import {writeFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+import {readFileSync,readdirSync,writeFileSync} from 'node:fs'
 const map=gzipSync(serializeGraph(),{level:9})
 writeFileSync('public/assets/paths.bin',map)
 console.log('compressed walk graph',map.length)
-import {createHash} from 'node:crypto'
-import {readFileSync} from 'node:fs'
+// Every survey file and the code that reads them. tests/route.test.js repeats this.
 const hash=createHash('sha256')
-for(const path of ['src/areas.json','src/survey.json','src/walk.js','src/route.js','src/paths.js'])hash.update(readFileSync(path))
+for(const name of readdirSync('src').filter(f=>/\.json$|^(walk|route|paths)\.js$/.test(f)).sort())hash.update(readFileSync('src/'+name))
 writeFileSync('modeling/nav.sha256',hash.digest('hex')+'\n')

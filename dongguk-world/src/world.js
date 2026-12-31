@@ -2,8 +2,10 @@ import * as T from 'three'
 import {gunzipSync} from 'three/addons/libs/fflate.module.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { shrubs, flowerpots, ground, treesOnSite, lamps, benchX, benchZ, lampZ } from './walk.js'
-import {deckY,extraTrees,parkedCars,grove,planters,outlines} from './paths.js'
+import {flowerpots,ground,treesOnSite,lamps} from './walk.js'
+import {deckY,extraTrees,parkedCars,grove,planters,outlines,posts,plan} from './paths.js'
+import {unpack} from './pack.js'
+import {addZone,zoneMaps} from './zones.js'
 
 let seed = 623
 function rand(){ seed = (Math.imul(seed,1664525)+1013904223)>>>0; return seed/4294967296 }
@@ -114,128 +116,6 @@ function plaque(g,text,x,y,z,w,h,angle=PI,background='#343a3c',color='#f6f1db',s
   if(!background)obj.material.userData.kind=13
   obj.rotation.y=angle
 }
-function monuments(g,grass){
-  const stone=new T.MeshLambertMaterial({color:0xe0ded6})
-  stone.userData.kind=16
-  const bronze=new T.MeshLambertMaterial({color:0x415f55})
-  bronze.userData.kind=17
-  const black=0x393d40, rope=0x9d9b93
-  // Independent sculptural approximations. No inscriptions from the original works.
-  const arch=new T.Group();arch.position.set(-2,0,15.6);arch.rotation.y=.283;g.add(arch)
-  cylinder(arch,stone,0,0,0,5.56,.19)
-  cylinder(arch,0xacaba1,0,.19,0,4.69,.2)
-  cylinder(arch,stone,0,.39,0,3.93,.19)
-  for(let j=0;j<4;j++){
-    const root=new T.Group();root.rotation.y=j*PI/2;arch.add(root)
-    for(let side of [-1,1]){
-      box(root,stone,1.13*side,4.86,2.22,.62,8.62,.67)
-      for(let k=1;k<11;k++)box(root,0x888981,1.13*side,.57+k*.78,2.22,.626,.019,.676)
-    }
-    box(root,stone,0,9.19,2.22,2.88,.72,.69)
-    box(root,0xa5a7a2,0,9.565,2.22,2.923,.061,.753)
-    for(let d of [-1,1])box(root,0xadafaa,d*.806,4.91,2.22,.042,8.56,.57)
-    for(let i of [-1,1])box(root,0xaaa9a5,.676*i,9.19,2.22,.023,.68,.707)
-    box(root,stone,0,9.03,1.17,2.65,.66,1.52)
-    for (let d of [-1,1])box(root,0xbfc0bb,d*1.48,4.78,1.51,.44,8.47,.77)
-    cylinder(root,rope,2.25,.57,2.25,.065,.95)
-    for(let k=0;k<9;k++){
-      const c=i=>[-2.25+.5*i,1.46-.32*Math.sin(PI*i/9),2.25]
-      rod(root,rope,c(k),c(k+1),.021)
-    }
-  }
-  box(arch,stone,0,8.94,0,2.7,.61,2.7)
-  // Bell-shaped ornaments hang inside the lintel at each side.
-  for(let j=0;j<4;j++){
-    const a=j*PI/2,x=2.18*sin(a),z=2.18*cos(a)
-    cylinder(arch,bronze,x,8.49,z,.014,.34)
-    cylinder(arch,bronze,x,8.31,z,.142,.2,.061,10)
-    ball(arch,bronze,x,8.26,z,.036,.067)
-  }
-  // Pierced, patinated side screens on the open monument.
-  for(let side of [-1,1]){
-    const x=side*2.2
-    for(let t of [-.72,.72])rod(arch,bronze,[x,.6,t],[x,6.91,t],.041)
-    for(let i=0;i<6;i++){
-      const c=1.09+i*1.02
-      for(let k=0;k<12;k++){
-        const point=j=>[x,c+.526*cos(j*PI/6),.694*sin(j*PI/6)]
-        rod(arch,bronze,point(k),point(k+1),.037,.037,5)
-      }
-    }
-  }
-  cylinder(arch,black,0,.58,0,1.38,.6,1.03,12)
-  cylinder(arch,black,0,1.18,0,1.03,1.13,.87,12)
-  cylinder(arch,bronze,0,2.31,0,1,.26,.85)
-  cylinder(arch,bronze,0,2.55,0,.7,2.48,.5)
-  ball(arch,bronze,0,5,0,.72,.66,.44)
-  ball(arch,bronze,0,5.98,0,.353,.497,.366)
-  ball(arch,0x37584e,0,6.21,0,.37,.34,.37)
-  ball(arch,bronze,0,6.54,0,.124,.13)
-  // The raised ridges taper towards the waist and curve around the cloak.
-  for(let i=0;i<10;i++){
-    const y=2.73+i*.237,r=.712-.018*i
-    const drape=new T.CatmullRomCurve3(Array.from({length:11},(_,j)=>{
-      const a=(j/10-.5)*3.77
-      return new T.Vector3(r*sin(a),y+.14*cos(a*2.3+i*.23),-r*cos(a))
-    }))
-    shape(arch,new T.TubeGeometry(drape,16,.039,6,false),bronze,0,0,0)
-  }
-  for(let i=0;i<22;i++){
-    const a=i*TAU/22
-    ball(arch,bronze,.9*sin(a),2.45,.9*cos(a),.17,.198,.137).rotation.y=a
-  }
-  ball(arch,bronze,0,5.93,-.344,.062,.105,.069)
-  for(let d of [-1,1]){
-    ball(arch,bronze,.338*d,5.91,0,.078,.174,.098)
-    ball(arch,bronze,.13*d,6.035,-.315,.11,.038,.03)
-  }
-  for(let d of [-1,1]){
-    rod(arch,bronze,[d*.6,5.26,0],[d*.78,4.1,-.22],.25,.16)
-    rod(arch,bronze,[d*.78,4.1,-.22],[d*.35,4.5+d*.44,-.55],.17,.12)
-  }
-  // The three elephants at the north end.
-  const field=new T.Group();field.position.set(-2,0,-16);g.add(field)
-  cylinder(field,stone,0,0,0,6.55,.18)
-  cylinder(field,new T.MeshLambertMaterial({map:grass,color:new T.Color(.91,1.64,.77)}),0,.18,0,6.27,.05)
-  const ivory=new T.MeshLambertMaterial({color:0xb0b3ae}),raised=new T.MeshLambertMaterial({color:0x9da39e})
-  ivory.userData.kind=raised.userData.kind=17
-  for(const [x,z,s,turn] of [[-2.18,0,1.08,.24],[2.25,-.45,1,-.19],[.21,1.4,.61,.1]]){
-    const e=new T.Group();field.add(e);e.position.set(x,.23,z);e.scale.setScalar(s);e.rotation.y=turn
-    ball(e,ivory,0,1.67,0,.96,1.12,1.62)
-    ball(e,ivory,0,2.12,1.28,.807,.93,.77)
-    for(let d of [-1,1]){
-      for(let j of [-1,1]){
-        const x=.54*d,z=.98*j
-        ball(e,ivory,x,1.38,z,.41,.84,.53)
-        cylinder(e,ivory,x,0,z,.29,1.43,.33,16)
-        ball(e,ivory,x,.18,z,.313,.25,.331)
-        for(let t of [-1,0,1])ball(e,raised,x+.142*t,.098,z+.285-.036*Math.abs(t),.076,.089,.047)
-        for(let t of [0,1,2])cylinder(e,raised,x,.477+t*.052,z,.309,.013,.307,16)
-      }
-      ball(e,raised,d*.76,2.02,1.14,.49,.77,.24).rotation.y=d*.4
-      ball(e,ivory,d*.76,2.11,1.17,.465,.69,.258).rotation.y=d*.39
-      ball(e,ivory,d*.55,2.29,1.73,.197,.142,.214).rotation.z=d*.29
-      ball(e,raised,d*.54,2.218,1.83,.133,.071,.116)
-      ball(e,ivory,d*.204,2.664,1.435,.388,.327,.531)
-      ball(e,black,d*.53,2.216,1.946,.043,.024,.026)
-      rod(e,0xf5efda,[d*.345,1.73,1.7],[d*.44,1.51,2.49],.104,.015)
-    }
-    const curve=new T.CatmullRomCurve3([[0,2.22,1.81],[0,1.72,2.08],[.05,.62,2.06],[.19,.22,2.21],[.32,.19,2.46]].map(q=>new T.Vector3(...q)))
-    for(let i=0;i<23;i++)rod(e,ivory,curve.getPoint(i/23).toArray(),curve.getPoint((i+1)/23).toArray(),.268-i*.0063,.262-i*.0063,14)
-    rod(e,ivory,[0,2.02,-1.47],[.12,.66,-1.83],.06,.038)
-  }
-  // Commemorative stone dimensions from the university's 2026 installation notice.
-  box(g,stone,-25,.265,-7.6,.7,.30,1.6)
-  const s=new T.Shape()
-  s.moveTo(-1.32,.18);s.bezierCurveTo(-1.32,.86,-.45,1.17,.19,1.28)
-  s.quadraticCurveTo(.71,1.43,1.31,.68);s.lineTo(1.32,.14);s.quadraticCurveTo(1.25,0,.55,0);s.lineTo(-.96,0);s.closePath()
-  const ob=shape(g,new T.ExtrudeGeometry(s,{depth:.36,bevelThickness:.02,bevelSize:.025,bevelSegments:2}),black,-25.19,.432,-7.6)
-  ob.rotation.y=PI/2
-  plaque(g,'120',-24.76,1.33,-7.6,.77,.34,PI/2,'#383c3e','#d1c8a3')
-  plaque(g,'본 관',-43.06,5.18,-.4,4.1,.66,PI/2)
-}
-
-
 function trees(g,scene,bark){
   const temp=new T.Object3D(),color=new T.Color()
   const leaf=leafMap(false),needles=leafMap(true)
@@ -311,11 +191,6 @@ function trees(g,scene,bark){
   seed=623
   for(const a of treesOnSite)tree(...a)
   seed=31473
-  for(let k=-4;k<=4;k++){
-    if(Math.abs(k)>=3)tree(44+rand()*2,k*10,9+rand()*3,false,true)
-    if(Math.abs(k)===3)tree(10*k,-44-rand()*2,7+rand()*3,true,true)
-    if(k<0&&k>=-2)tree(-42,10*k,8+rand()*4,k%2===0,true)
-  }
   // Pines lining the raised strip between the northern windows and parking.
   for(let k=0;k<14;k++)tree(-23.65+3.76*k,-46.22,5.73+rand()*2.41,true,.36)
   for(let k=0;k<96;k++){
@@ -350,20 +225,6 @@ function trees(g,scene,bark){
         .76*w,.77*h,a+1.57,tilt,0x54682d,.74+rand()*.46])
     }
   }
-  for(let i=0;i<32;i++)for(let d of [-1,1]){
-    bush(.38+d*(5.65+i),.73+rand()*.18,43.63+rand()*.36,1.01+rand()*.22,.61+rand()*.34)
-    if(i<5||i%7===0)bush(.38+d*(5.75+i),1.25+rand()*.32,45.15+rand()*.56,1.07+rand()*.34,.68+rand()*.29)
-  }
-  for(let [x,z,r] of shrubs)bush(x,ground(x,z)+.38,z,r,r*.72)
-  for(let i=0;i<40;i++){
-    let a=i*TAU/40
-    if(Math.abs(sin(a))>.935||Math.abs(cos(a))>.938)continue
-    bush(-2+cos(a)*4.51,.68,15.6+sin(a)*4.51,1.18,.81)
-  }
-  for(let i=0;i<18;i++){
-    const a=PI*(.92+1.17*i/17),r=4.68+rand()*.63
-    bush(-2+cos(a)*r,.48,-16+sin(a)*r,.66+rand()*.52,.44+rand()*.46)
-  }
   for(let i=0;i<42;i++)bush(-54.8,ground(-54.8,47.2+i*1.19)+.41,47.2+i*1.19,.9,.62)
   for(let i=0;i<24;i++){
     const x=-54+i*1.52,z=161.8+rand()*5
@@ -391,7 +252,7 @@ function trees(g,scene,bark){
       c.fillStyle=fill;c.fillRect(-1,-1,2,2);c.restore()
     }
     // Ground-level contact shadows follow the actual facade directions.
-    for(const {kind,pts} of outlines.slice(15,19)){
+    for(const {kind,pts} of [...outlines.slice(15,19),...plan]){
       if(kind!=='building')continue
       c.beginPath()
       for(const [x,z] of pts)c.lineTo(x,z)
@@ -405,7 +266,7 @@ function trees(g,scene,bark){
     for(const [x,z,h] of treesOnSite)shadeAt(x,z,.44+.112*h,.44+.112*h,.75)
     for(const [x,,z,r] of bushes)shadeAt(x,z,r*1.33,r*1.33,.46)
     for(const [x,z] of lamps)shadeAt(x,z,.64,.64,.63)
-    for(const x of benchX)for(const z of benchZ)shadeAt(x,z,1.76,.72,.58)
+    for(const [x,z,r] of posts)shadeAt(x,z,r*1.35+.42,r*1.35+.42,.6)
     for(const [l,r,a,b] of parkedCars){
       for(let i=-1;i<=1;i++)shadeAt((l+r)*.5+i*1.25,(a+b)*.5,1.79,1.34,.79)
     }
@@ -452,90 +313,17 @@ function trees(g,scene,bark){
     }
   }
 }
-// A few blades catch the light above the eight grass polygons. Keep each
-// patch small enough for the renderer to discard it outside the near field.
-function lawnDetail(scene){
-  seed=21399
-  const geo=new T.BufferGeometry(),xyz=[],tint=[],normals=[]
-  for(let j=0;j<5;j++){
-    const a=j*2.399,x=.043*cos(a),z=.043*sin(a),w=.009+rand()*.005
-    xyz.push(x-z*w*23,-.005,z+x*w*23,x+z*w*23,-.005,z-x*w*23,
-             x*1.61,.027+rand()*.032,z*1.61)
-    for(let k=0;k<3;k++){
-      const gain=k===2?1.38:.52
-      tint.push(.129*gain,.215*gain,.039*gain)
-      normals.push(.34*cos(a),.95,.34*sin(a))
-    }
-  }
-  geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
-  geo.setAttribute('color',new T.Float32BufferAttribute(tint,3))
-  geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
-  const mat=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})
-  mat.userData.kind=27
-  const temp=new T.Object3D()
-  for(let l=-32;l<32;l+=16)for(let t=-32;t<32;t+=16){
-    const positions=[]
-    for(let i=0;i<2304;i++){
-      const x=l+rand()*16,z=t+rand()*16
-      if(ground(x,z)===.112)positions.push([x,z])
-    }
-    if(!positions.length)continue
-    const clumps=new T.InstancedMesh(geo,mat,positions.length)
-    positions.forEach(([x,z],i)=>{
-      temp.position.set(x,.112,z)
-      temp.scale.setScalar(.57+rand()*.71);temp.rotation.y=rand()*TAU
-      temp.updateMatrix();clumps.setMatrixAt(i,temp.matrix)
-    })
-    scene.add(clumps)
-  }
-}
 function furniture(g){
-  const dark=0x343b3c,wood=0x96603d
   for(let [x,z] of lamps){
-    const pole=new T.Group();pole.position.y=ground(x,z);g.add(pole)
-    if(x< -43||z>83){
-      const silver=0xa5aeb3
-      cylinder(pole,silver,x,0,z,.125,4.27,.065,12)
-      for(const d of [-1,1]){
-        rod(pole,silver,[x,3.62,z],[x+.57*d,4.06,z],.041)
-        cylinder(pole,silver,x+.57*d,4,z,.064,.28,.19,16)
-        cylinder(pole,0xfff8da,x+.57*d,4.28,z,.19,.107,.39,16)
-        cylinder(pole,silver,x+.57*d,4.38,z,.42,.088,.16,16)
-      }
-      continue
+    const pole=new T.Group(),silver=0xa5aeb3
+    pole.position.y=ground(x,z);g.add(pole)
+    cylinder(pole,silver,x,0,z,.125,4.27,.065,12)
+    for(const d of [-1,1]){
+      rod(pole,silver,[x,3.62,z],[x+.57*d,4.06,z],.041)
+      cylinder(pole,silver,x+.57*d,4,z,.064,.28,.19,16)
+      cylinder(pole,0xfff8da,x+.57*d,4.28,z,.19,.107,.39,16)
+      cylinder(pole,silver,x+.57*d,4.38,z,.42,.088,.16,16)
     }
-    cylinder(pole,dark,x,0,z,.16,.65,.117)
-    cylinder(pole,dark,x,.65,z,.092,3.06,.057)
-    cylinder(pole,dark,x,3.7,z,.20,.15,.27)
-    cylinder(pole,0xfef8dc,x,3.85,z,.21,.52,.30,6)
-    cylinder(pole,dark,x,4.37,z,.41,.21,.027,6)
-    for(let i=0;i<6;i++)rod(pole,dark,[x+.20*cos(i*PI/3),3.85,z+.2*sin(i*PI/3)],[x+.3*cos(i*PI/3),4.37,z+.3*sin(i*PI/3)],.018)
-  }
-  for(let x of benchX)for(let z of benchZ){
-    const dir=Math.sign(z)
-    for(let i=0;i<5;i++)box(g,wood,x,.48,z+dir*(i*.118-.23),2.64,.067,.102)
-    for(let i=0;i<4;i++)box(g,wood,x,.64+i*.105,z+dir*(.25+.014*i),2.64,.083,.061)
-    for(let i of [-1,1]){
-      rod(g,dark,[x+i,.01,z],[x+i,.48,z],.055)
-      rod(g,dark,[x+i,.44,z],[x+i,1.01,z+dir*.34],.034)
-    }
-  }
-  for(let i=0;i<4;i++){
-    const a=i*PI/2,x=cos(a)*22-1,z=sin(a)*25+19
-    if(i%2===1) continue
-    cylinder(g,0x978e7b,x,.1,z-6,.45,.36,.24,6)
-    cylinder(g,0xb9b1a2,x,.46,z-6,.15,1.1,.14,6)
-    cylinder(g,0x827d74,x,1.56,z-6,.48,.14,.36,6)
-    cylinder(g,0xcfc7bb,x,1.7,z-6,.23,.39,.22,6)
-    cylinder(g,0x827d74,x,2.08,z-6,.63,.28,.09,6)
-  }
-}
-function edgeLights(g){
-  for(let d of [-1,1])for(let z of lampZ){
-    const x=d*10.47-1.48,y=ground(x,z)
-    cylinder(g,0x272d2d,x,y,z,.078,.59)
-    cylinder(g,0xfff8e2,x,y+.59,z,.079,.1)
-    cylinder(g,0x25282a,x,y+.69,z,.093,.053)
   }
 }
 function distanceScene(g,scene){
@@ -596,14 +384,17 @@ export async function world(scene,progress){
     grass:['grass','lawn_n'],asphalt:['asphalt','road_n','road_arm'],tile:['tile'],brick:['brick','brick_n'],
     limestone:['polished','polished_n'],retaining:['granite','wall_n'],pale:['walkway','walkway_n'],sill:['slab']
   }
-  const files=[...new Set([...Object.values(textures).flat(),'bark','sky'])]
-  progress(0,files.length+1)
-  const [{scene:site}]=await Promise.all([fetch('/assets/campus.bin').then(async response=>{
+  const files=[...new Set([...Object.values(textures).flat(),...zoneMaps,'bark','sky'])]
+  progress(0,files.length+2)
+  const load=async name=>{
+    const response=await fetch('/assets/'+name+'.bin')
     if(!response.ok)throw new Error('Model HTTP '+response.status)
-    const glb=gunzipSync(new Uint8Array(await response.arrayBuffer()))
-    const model=await new GLTFLoader().parseAsync(glb.buffer,'')
+    return new Uint8Array(await response.arrayBuffer())
+  }
+  const [{scene:site},plaza]=await Promise.all([load('campus').then(async bytes=>{
+    const model=await new GLTFLoader().parseAsync(gunzipSync(bytes).buffer,'')
     progress();return model
-  }),...files.map(async k=>{
+  }),load('plaza').then(bytes=>{const zone=unpack(bytes);progress();return zone}),...files.map(async k=>{
     const t=maps[k]=await loader.loadAsync('/assets/'+k+'.webp')
     if(k==='sky')t.flipY=false
     t.userData.linear=k==='sky'||/_n$|_arm$/.test(k)
@@ -638,9 +429,9 @@ export async function world(scene,progress){
   scene.environment=maps.sky
   scene.add(site)
   const g=new T.Group()
-  southScene(g);monuments(g,maps.grass);furniture(g);edgeLights(g);trees(g,scene,maps.bark);distanceScene(g,scene)
+  southScene(g);furniture(g);trees(g,scene,maps.bark);distanceScene(g,scene)
   combine(g,scene)
-  lawnDetail(scene)
+  addZone(scene,plaza,maps)
 }
 
 // Mount signs relative to the wall, so the text rotates with the footprint.

@@ -8,6 +8,7 @@ import {paint,pickSpot} from './map.js'
 import {gunzipSync} from 'three/addons/libs/fflate.module.js'
 import {useGraph,findRoute,follow,remaining,distance} from './route.js'
 import {advance,clamp,ground,cameraRoom,shoulderRatio,stops,place} from './walk.js'
+import {deckY} from './paths.js'
 
 const $=s=>document.querySelector(s)
 const view=$('#view'),hud=$('#hud'),sheet=$('#sheet'),stick=$('#stick'),knob=$('#stick i')
@@ -265,8 +266,7 @@ async function start(){
     }
     const speed=Math.hypot(p.x-oldX,p.z-oldZ)/(dt||1)
     if(len>.4&&speed<.04&&ms>boundaryCooldown){
-      const atEdge=(p.x>38.45||p.x< -45.75||p.z< -40.45||p.z>41.56)
-      if(atEdge){
+      if(deckY(p.x+sin(p.facing)*.75,p.z+cos(p.facing)*.75)===null){
         notice('여기까지 걸을 수 있어요')
         boundaryCooldown=ms+5000
       }

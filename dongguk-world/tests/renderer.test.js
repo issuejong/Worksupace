@@ -169,8 +169,8 @@ test('약도의 번호와 이름은 작은 화면의 여백을 감안해 같은 
     assert.equal(pick(-134,52),6)
     assert.equal(pick(-20,140),7)
     assert.equal(pick(-51,150),7)
-    assert.equal(pick(-2,-18),3)
-    assert.equal(pick(-25,-9),4)
+    assert.equal(pick(0,-18),3)
+    assert.equal(pick(-16.4,4.6),4)
     for(const [i,x,z,a,b] of [[10,-174,-107,-123,-116],[11,-201,-95,-258,-87],[12,-202,-142,-252,-146]]){
       assert.equal(pick(x,z),i)
       assert.equal(pick(a,b),i)

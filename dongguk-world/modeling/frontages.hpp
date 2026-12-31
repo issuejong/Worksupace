@@ -354,35 +354,6 @@ void serviceLane(){
   Wall side(s[0],s[1],-1);
   side.bar("enamel",0,side.l,2.88,8.96,.248,.511);
   for(float h:{11.63f,14.56f})side.bar("seafoam",.49,8.75,h,h+.074,.29,.91);
-  // Stone podium under Myeongjingwan alongside the narrow road.
-  Wall retaining({-40.58f,0,55},{-40.58f,0,83.5},-1);
-  retaining.bar("granite",-.18,28.69,-2,2.37,-.32,.54);
-  retaining.bar("sill",-.22,28.77,2.33,2.56,-.31,.68);
-  for(int i=0;i<9;i++){
-    float a=.74+i*3.24;
-    retaining.bar("granite",a-.18,a+.18,-1.45,2.34,.51,.79);
-    if(i==2||i==3||i==7){
-      retaining.bar("metal",a+.51,a+2.13,-1,1.79,.56,.58);
-      retaining.plane("slate",a+.62,a+2.01,-1,1.69,.61);
-    }
-  }
-  for(int i=0;i<=150;i++)retaining.bar("metal",i*.19,i*.19+.022,2.51,3.49,.45,.49);
-  for(float u:{9.39f,13.17f,24.6f}){
-    retaining.bar("inox",u,u+.106,-.96,2.386,.56,.69);
-    retaining.bar("inox",u,u+.106,-.46,-.334,.56,.96);
-  }
-  for(float u:{14.37f,20.93f}){
-    for(float y:{.01f,1.25f}){
-      retaining.plane("metal",u,u+.83,y,y+.55,.569);
-      for(int j=0;j<7;j++)retaining.bar("inox",u,u+.83,y+j*.078,y+j*.078+.034,.57,.618);
-    }
-  }
-  for(float y:{2.65f,3.42f})retaining.bar("metal",0,28.53,y,y+.043,.43,.51);
-  for(int i=0;i<7;i++)for(int j=0;j<3;j++){
-    float z=57.32+i*3.96,y=3.24+j*3.76;
-    retaining.bar("sill",z-56.41,z-53.61,y-.07,y+2.62,-.24,.18);
-    curtain(retaining,z-56.28,z-53.74,y,y+2.48,2,3,.231,false);
-  }
 }
 // Parked vehicles give scale to the sloping service lane. Cross-sections and
 // wheel centres follow the same grade as the parking stripes.
@@ -515,35 +486,21 @@ void plazaBackdrop(){
   box("asphalt",0,-.105,-44.46,72,.092,6);
   box("granite",1.4,0,-46.26,53.33,.34,1.77);
   box("grass",1.4,.337,-46.26,53.28,.028,1.43);
-  for(int i=0;i<10;i++){
-    float x=-22.23f+i*5.17f;
-    box("chalk",x,-.01,-43.4,.095,.011,2.68);
-    if(i!=4)parked(x+2.54f,-43.43f,-1,i%3==1?"graphite":i%3==0?"pearl":"silverCar");
+  for(int i=0;i<8;i++){
+    float x=-18.6f+i*5.9f;
+    if(i!=4)parked(x,-42.7f,-1,i%3==1?"graphite":i%3==0?"pearl":"silverCar");
   }
 }
 void frontages(){
   plazaBackdrop();
   library();engineering();dining();serviceLane();
-  // The eastern parking row ends on either side of the plaza's cross-axis.
-  // The number, colours and occupancy of cars are presentation choices.
-  for(float side:{-1.f,1.f}){
-    for(int i=0;i<10;i++){
-      float z=side*(3.2f+2.56f*i);
-      box("chalk",35.11,.001,z,5.15,.009,.084);
-      if(i==9)break;
-      z+=side*1.28f;
-      box("wheelstop",33.13,0,z,.157,.102,1.39);
-      if(i!=2&&i!=6&&i!=0){
-        const string palette[]={"pearl","graphite","silverCar","graphite","pearl"};
-        parked(35.57,z,1,palette[(i+(side>0?3:0))%5]);
-      }
-    }
-    box("chalk",37.645,.001,14.72*side,.094,.011,23.04);
-  }
-  box("yellow",37.66,.001,0,.098,.013,6.37);
-  for(int i=0;i<4;i++){
-    float a= -3.15f+1.52f*i;
-    face("yellow",{32.61,.011,a},{32.61,.011,a+.12f},{37.58,.011,a+1.56f},{37.58,.011,a+1.44f});
+  // Bays follow the aerial plan. The number, colours and occupancy of cars are presentation choices.
+  const string palette[]={"pearl","graphite","silverCar","graphite","pearl"};
+  for(int i=0;i<22;i++){
+    float z=-24.9f+2.32f*(i+.5f);
+    if((z>-5.8f&&z<2.2f)||i==4||i==17)continue;
+    box("wheelstop",35.25,0,z,.157,.102,1.39);
+    parked(37.2,z,-1,palette[i*3%5]);
   }
   parked(-53.11,95.34,1,"enamel");
   parked(-53.05,103.38,1,"slate");

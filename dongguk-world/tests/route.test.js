@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {readFileSync,readdirSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {stops,advance,blocked,ground} from '../src/walk.js'
 import {findRoute,remaining,useGraph,clearLine,distance,follow} from '../src/route.js'
@@ -62,7 +62,7 @@ test('신공학관 왼쪽은 막혀 있고 상록원과 도서관 계단 안내�
 
 test('저장된 길찾기 데이터는 현재 계단과 장애물을 기준으로 생성했다',()=>{
   const hash=createHash('sha256')
-  for(const path of ['src/areas.json','src/survey.json','src/walk.js','src/route.js','src/paths.js'])hash.update(readFileSync(path))
+  for(const name of readdirSync('src').filter(f=>/\.json$|^(walk|route|paths)\.js$/.test(f)).sort())hash.update(readFileSync('src/'+name))
   assert.equal(hash.digest('hex'),readFileSync('modeling/nav.sha256','utf8').trim(),'npm run paths')
 })
 test('도서관과 상록원 모든 계단을 실제로 오르내릴 수 있다',()=>{

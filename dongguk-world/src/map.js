@@ -1,9 +1,9 @@
 import survey from './survey.json' with {type:'json'}
-import {outlines,decks,roads} from './paths.js'
+import {outlines,decks,roads,plan} from './paths.js'
 import {stops} from './walk.js'
 
 const spots=[
-  [0,5,3,43,4],[1,.4,53,38,53],[2,-50,0,-83,0],[3,-2,-20,45,-24],[4,-25,-10,-59,-27],
+  [0,8,-1,50,-1],[1,0,62,42,71],[2,-50,0,-83,0],[3,0,-18.3,45,-24],[4,-16.4,4.6,-59,-24],
   [5,-64,49,-84,67],[6,-123,33,-134,52],[7,-20,140,-51,150],
   [8,-8,98,32,103],[9,-65,108,-117,120],
   [10,-174,-107,-123,-116],[11,-201,-95,-258,-87],[12,-202,-142,-252,-146]
@@ -41,9 +41,6 @@ export function paint(canvas,p,mini=false,line=[]){
     c.fillStyle=col;c.fillRect(x(r),y(b),(r-l)*k+.5,(b-a)*k+.5)
   }
   c.fillStyle='#d5e6c9';c.fillRect(0,0,w,h)
-  box(-46.4,39,-41,41.55,'#f5f4ef')
-  box(-4,4.9,41,55,'#f5f4ef')
-  box(-33.8,33.8,-36.5,36.5,'#e6e6e4')
   for(const [l,r,a,b,,,axis,steps,m] of decks){
     box(l,r,a,b,m==='asphalt'?'#eceae4':'#fdfbf7')
     if(steps){
@@ -64,14 +61,15 @@ export function paint(canvas,p,mini=false,line=[]){
     for(const [a,,b] of slab)c.lineTo(x(a),y(b))
     c.closePath();c.fillStyle='#fffdf8';c.fill();c.strokeStyle='#fffdf8';c.lineWidth=1;c.stroke()
   }
-  for(const {pts,kind} of [...survey,...outlines]){
-    const fill={building:'#bec8d1',pitch:'#e6d5ae',sports_hall:'#bec8d1',grass:'#99c37b',plaza:'#fffdf8'}[kind]
+  for(const {pts,kind} of [...plan,...survey.filter(a=>a.name==='본관'),...outlines]){
+    const fill={building:'#bec8d1',pitch:'#e6d5ae',sports_hall:'#bec8d1',road:'#ebe9e4',grass:'#99c37b',plaza:'#fffdf8',garden:'#7fa36c'}[kind]
     if(!fill)continue
     c.beginPath()
     for(const [a,b] of pts)c.lineTo(x(a),y(b))
-    c.closePath();c.fillStyle=fill;c.fill();c.lineWidth=1.7;c.strokeStyle=kind==='building'?'#a3adb8':'#ffffffcc';c.stroke()
+    c.closePath();c.fillStyle=fill;c.fill()
+    if(kind==='road'||kind==='plaza')continue
+    c.lineWidth=1.7;c.strokeStyle=kind==='building'?'#a3adb8':'#ffffffcc';c.stroke()
   }
-  for(let [a,b,r] of [[-2,15.6,5.4],[-2,-16,6.55],[-25,-7.6,1.28]])disk(a,b,r*k,'#9bb191','#ffffff')
   if(line.length){
     c.beginPath();c.moveTo(x(p.x),y(p.z));c.lineJoin='round';c.lineCap='round'
     for(const a of line)c.lineTo(x(a.x),y(a.z))

@@ -147,9 +147,9 @@ void rail(P a,P b,int mode,bool barrier){
 }
 void paths(){
   // Upper plaza and library forecourt.
-  deck(-60,-39.5,21.2,35,0,0,"asphalt");
+  deck(-60,-46.6,21.2,35,0,0,"asphalt");
   deck(-60,-49.5,35,41.55,0,0,"asphalt");
-  deck(-60,-41,41.55,43,0,0,"asphalt");
+  deck(-60,-46.6,41.5,43,0,0,"asphalt");
   deck(-71,-60,29.5,37.8,0,0,"pale");
   deck(-71,-70.24,25.3,29.5,0,0,"path");
   // From the library forecourt down to the terrace beside engineering.
@@ -188,13 +188,13 @@ void paths(){
     float a=cuts[i-1],b=cuts[i],h=rise(a),k=rise(b);
     if(a<85){
       deck(-60.7,-54,a,b,h,k,"pale");
-      deck(-54,-42,a,b,h,k,"asphalt");
-      deck(-42,-41,a,b,h,k,"red");
+      deck(-54,-46.9,a,b,h,k,"asphalt");
+      deck(-46.9,-45.4,a,b,h,k,"red");
       auto stripe=[&](float d,const string& key,float width){
         face(key,{d,h+.013f,a},{d,k+.013f,b},{d+width,k+.013f,b},{d+width,h+.013f,a});
       };
-      stripe(-53.65,"trim",.12);stripe(-42.1,"yellow",.115);
-      stripe(-54.12,"sill",.14);stripe(-42.7,"metal",.17);
+      stripe(-53.65,"trim",.12);stripe(-47.02,"yellow",.115);
+      stripe(-54.12,"sill",.14);stripe(-47.6,"metal",.17);
     }else if(a<98){
       deck(-58,-28,a,b,h,k,"asphalt");
       deck(-28,46,a,b,h,k,"path");
@@ -242,7 +242,6 @@ void paths(){
   deck(-28,-20,136,154,3.1,3.1,"pale");
   deck(-22,-11.89,127.05,132.85,3.1,3.1,"path");
   deck(-40,-20,154,161,3.1,3.1,"path");
-  deck(-41,40.5,41.5,42,0,0,"pale");
 }
 
 float terrain(float x,float z){
@@ -257,6 +256,7 @@ float terrain(float x,float z){
   if(z>160&&x> -55)y+=min(37.f,(z-160)*.34f);
   if(z>129&&x< -48)y-=min(16.f,(-48-x)*.46f);
   if(x>50||z< -47)y=min(y,-.4f);
+  if(x>44&&z>36&&z<112)y=min(y,-3.2f);
   // Lower all corners of any terrain triangle under the descending route.
   // Otherwise the interpolation across the old 3 m grid can cover the treads.
   for(const Deck& d:decks){

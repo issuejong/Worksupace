@@ -18,11 +18,11 @@ function open(i){
   return terrain[i]>0
 }
 export function clearLine(a,b,margin=.33){
-  const n=Math.ceil(distance(a,b)/.14)
+  const n=Math.ceil(distance(a,b)/.09)
   let old=ground(a.x,a.z)
   for(let i=1;i<=n;i++){
     const x=a.x+(b.x-a.x)*i/n,z=a.z+(b.z-a.z)*i/n
-    const warm=i/n<.42 && i<8
+    const warm=i/n<.42 && i<12
     if(blocked(x,z,warm?.29:margin))return false
     const height=ground(x,z)
     if(Math.abs(height-old)>.318)return false
