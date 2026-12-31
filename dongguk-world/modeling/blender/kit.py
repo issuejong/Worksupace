@@ -12,10 +12,49 @@ TILE = dict(mj_wall=4.2, mj_panel=1.2, mj_paver=2.72, mj_path=2.4, mj_court=3.6,
             granite=1.2, asphalt=7., grass=4.8, redway=5.2, dressed=2.4, render=3.1, bark=1.1)
 
 
+class Walk:
+    """What the web needs to know about a place besides its looks: where visitors can stand,
+    slopes that only stop the camera, posts and walls to walk around, and shapes for the map."""
+
+    def __init__(self):
+        self.floors, self.banks, self.posts, self.walls, self.plan = [], [], [], [], []
+
+    def floor(self, pts, y=0., bank=False):
+        """Polygon of (x, z). y is a number, one value per point, or a function of (x, z)."""
+        h = [y(*p) for p in pts] if callable(y) else list(y) if hasattr(y, '__len__') else [y] * len(pts)
+        for t in triangles(pts):
+            (self.banks if bank else self.floors).append([(pts[i][0], h[i], pts[i][1]) for i in t])
+
+    def ring(self, outer, inner, y=0.):
+        """Polygon with one hole."""
+        from mathutils.geometry import tessellate_polygon
+        q = outer + inner
+        for t in tessellate_polygon([[Vector((x, z, 0)) for x, z in p] for p in (outer, inner)]):
+            self.floors.append([(q[i][0], y, q[i][1]) for i in t])
+
+    def post(self, x, z, r, top=90.):
+        """Round obstacle. top is its upper edge; the camera may pass above it."""
+        self.posts.append((x, z, r, top))
+
+    def wall(self, pts, top=90.):
+        self.walls.append((top, list(pts)))
+
+    def block(self, x0, x1, z0, z1, top=90.):
+        self.wall([(x0, z0), (x1, z0), (x1, z1), (x0, z1)], top)
+
+    def draw(self, kind, pts):
+        self.plan.append((kind, list(pts)))
+
+    def merge(self, other):
+        for k, v in vars(other).items():
+            getattr(self, k).extend(v)
+
+
 class Kit:
     def __init__(self):
         self.parts = defaultdict(lambda: ([], [], []))     # material -> vertices, faces, uvs
-        self.boxes, self.discs = [], []                    # walking obstacles
+        self.walk = Walk()
+        self.extra = []                                    # finished objects, such as sculpture
 
     def poly(self, mat, pts, uv=None):
         v, f, t = self.parts[mat]
@@ -80,12 +119,12 @@ class Kit:
             for j in range(sides):
                 k = (j + 1) % sides
                 u, w = j / sides, (j + 1) / sides
-                self.quad(mat, *(tuple(q) for q in (rings[i][j], rings[i + 1][j], rings[i + 1][k], rings[i][k])),
-                          uv=((u, along), (u, along + step), (w, along + step), (w, along)))
+                self.quad(mat, *(tuple(q) for q in (rings[i][j], rings[i][k], rings[i + 1][k], rings[i + 1][j])),
+                          uv=((u, along), (w, along), (w, along + step), (u, along + step)))
             along += step
         if cap:
-            self.poly(mat, [tuple(p) for p in rings[0]])
-            self.poly(mat, [tuple(p) for p in reversed(rings[-1])])
+            self.poly(mat, [tuple(p) for p in reversed(rings[0])])
+            self.poly(mat, [tuple(p) for p in rings[-1]])
 
     def lathe(self, mat, x, z, profile, sides=16, turn=0.):
         """Revolve (radius, y) pairs about a vertical axis at x, z."""

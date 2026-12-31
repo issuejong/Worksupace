@@ -299,7 +299,10 @@ def tower(k):
     back = frame(0, B, 1, 0)
     holes = [window(k, back, x, 3, y0, y1, surround=False, detail=False, seed=3) for x in (-2.3, 2.3) for y0, y1 in LEVELS + [(16.2, 18.4)]]
     k.wall('mj_wall', back, -T, T, -1.5, wall_top + .6, holes)
-    k.quad('membrane', (-T, wall_top - .4, FRONT), (T, wall_top - .4, FRONT), (T, wall_top - .4, B), (-T, wall_top - .4, B))
+    for i in range(5):
+        for j in range(8):
+            a, b, c, d = -T + i * T * .4, -T + (i + 1) * T * .4, FRONT + j * (B - FRONT) / 8, FRONT + (j + 1) * (B - FRONT) / 8
+            k.quad('membrane', *((x, wall_top - .4, z) for x, z in ((a, d), (b, d), (b, c), (a, c))))
     recess = lambda x, y, d: fr(x, y, d - .42)
     tall_window(k, recess, fr)
 
@@ -421,8 +424,21 @@ def portal(k):
         k.box('granite', -2.5 + i * .3, 2.5 - i * .3, COURT + i * .15 - .02, COURT + (i + 1) * .15, FRONT - 2.75 + i * .36, FRONT + .7)
 
 
+def footprint():
+    """Outline at walking height, clockwise from the tower."""
+    porch, right = FRONT - 1.35, [(5.05, FRONT - .9), (6.1, FRONT - .9), (6.1, WING_Z), (PAV, WING_Z), (PAV, PAV_Z), (END, PAV_Z), (END + 1.05, FRONT + 9), (END + 1.05, PAV_BACK - 9),
+                                  (END, PAV_BACK), (PAV, PAV_BACK), (PAV, WING_BACK), (5.05, WING_BACK), (5.05, FRONT + 16.1)]
+    right = [(1.5, FRONT + .7), (1.5, porch), (3.2, porch), (3.2, FRONT - 1.05)] + right
+    return right + [(-x, z) for x, z in reversed(right)]
+
+
 def build():
     k = Kit()
+    k.walk.wall(footprint())
+    k.walk.draw('building', footprint())
+    for i in range(3):
+        a, b, y = -2.5 + i * .3, FRONT - 2.75 + i * .36, COURT + (i + 1) * .15
+        k.walk.floor([(a, b), (-a, b), (-a, FRONT + .7), (a, FRONT + .7)], y)
     wings(k)
     pavilions(k)
     tower(k)

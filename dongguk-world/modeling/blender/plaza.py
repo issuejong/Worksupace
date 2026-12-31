@@ -132,6 +132,7 @@ def ground(k):
             p = (x0 + 1.4 + i * 3 + .2 * math.sin(i * 7 + j), z0 + 1.4 + j * 3 + .2 * math.sin(j * 5 + i))
             pts.append(p)
     v, _, f, *_ = delaunay_2d_cdt([Vector(p) for p in pts], edges, [], 0, 1e-4)
+    border = {}
     for tri in f:
         q = [tuple(v[i]) for i in tri]
         c = (sum(p[0] for p in q) / 3, sum(p[1] for p in q) / 3)
@@ -139,12 +140,32 @@ def ground(k):
         if s is None:
             continue
         mat, turn, h = s
+        for i in range(3):
+            border.setdefault(tuple(sorted((tri[i], tri[i - 1]))), []).append((h, mat))
         if (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (q[1][1] - q[0][1]) > 0:
             q.reverse()
         a, t = math.radians(turn), TILE.get(mat, 1.)
         cs, sn = math.cos(a), math.sin(a)
         # Bank the texture so joints follow each path from its own centre line.
         k.poly(mat, [(x, h, z) for x, z in q], [((x * cs + z * sn) / t, (z * cs - x * sn) / t) for x, z in q])
+    for (i, j), sides in border.items():
+        lo, hi = min(sides), max(sides)
+        if len(sides) == 2 and hi[0] - lo[0] > .005:
+            (a, b), (c, d) = v[i], v[j]
+            k.quad(hi[1], (a, lo[0], b), (c, lo[0], d), (c, hi[0], d), (a, hi[0], b))
+    k.walk.ring([(x0, z0), (x1, z0), (x1, z1), (x0, z1)], KERB)
+    k.walk.floor(KERB, CURB)
+    k.walk.draw('road', [(x0, z0), (x1, z0), (x1, z1), (x0, z1)])
+    k.walk.draw('grass', KERB)
+    disc = lambda c, r: [(c[0] + r * math.cos(i * math.tau / 28), c[1] + r * math.sin(i * math.tau / 28)) for i in range(28)]
+    for (x, z), (dx, dz), half, name in PATHS:
+        a, b = {'W': (0, W), 'E': (0, E), 'N': (N, 0), 'S': (0, S)}.get(name, (0, 44) if name in ('SE', 'NE') else (-44.5, 0))
+        k.walk.draw('plaza', [(x + dx * f - dz * t, z + dz * f + dx * t) for f, t in ((a, -half), (b, -half), (b, half), (a, half))])
+    k.walk.draw('plaza', [(-SLAB, ISLAND[1]), (SLAB, ISLAND[1]), (SLAB, CANOPY[1]), (-SLAB, CANOPY[1])])
+    k.walk.draw('plaza', disc(CANOPY, SLAB))
+    k.walk.draw('plaza', disc(ISLAND, 9.25))
+    k.walk.draw('garden', disc(CANOPY, 6.6))
+    k.walk.draw('garden', disc(ISLAND, 8.35))
     # Kerb faces between the raised plaza and the carriageway.
     for i in range(len(KERB)):
         (a, b), (c, d) = KERB[i], KERB[(i + 1) % len(KERB)]
@@ -219,6 +240,12 @@ def court(k):
     deck = [(-STAIR, 46.2), (STAIR, 46.2), (5.2, 46.5), (14, 47.1), (22, 46.8), (30.5, 47.2), (34.3, 49.7), (40.6, 52.6), (45.2, 52.8), (45.2, 84.2), (-45.3, 84.2),
             (-45.3, 53.4), (-39.5, 53.4), (-34.3, 50.5), (-30.7, 47.1), (-24, 46.6), (-14.7, 47.6), (-8, 46.9)]
     k.sheet('mj_court', deck, COURT)
+    # Only the front of the forecourt is open. The strips beside the hall are not confirmed as paths.
+    front = deck[:7] + [(40.6, 52.6), (45.0, 52.8), (45.0, 55.6), (-45.1, 55.6), (-45.1, 53.4)] + deck[12:]
+    k.walk.floor(front, COURT)
+    k.walk.floor([(-31.4, 55.6), (31.4, 55.6), (31.4, 57.9), (-31.4, 57.9)], COURT)
+    k.walk.draw('road', [(-46.6, 39.15), (47.8, 39.15), (47.8, 48.4), (45.2, 52.8), (45.2, 84.2), (-45.3, 84.2), (-45.3, 48)])
+    k.walk.draw('plaza', deck)
     k.sheet('granite', [(-STAIR, 45.75), (STAIR, 45.75), (STAIR, 46.25), (-STAIR, 46.25)], COURT + .004)
     y = 0.
     for start, n in STEPS:
@@ -228,6 +255,7 @@ def court(k):
             y += RISE
             end = z + TREAD if i < n - 1 else (STEPS[1][0] if start < 40 else 46.0)
             k.quad('granite', (-STAIR, y, z - .02), (STAIR, y, z - .02), (STAIR, y, end), (-STAIR, y, end))
+            k.walk.floor([(-STAIR, z), (STAIR, z), (STAIR, end), (-STAIR, end)], y)
             k.quad('nosing', (-STAIR, y + .002, z - .02), (STAIR, y + .002, z - .02), (STAIR, y + .002, z + .035), (-STAIR, y + .002, z + .035))
     for s in (-1, 1):
         # Granite cheek walls with square blocks at the foot, as in the 2022 and 2025 photographs.
@@ -247,6 +275,7 @@ def court(k):
             t, u = i / n, (i + 1) / n
             q = [(mix(a, d, t), t), (mix(b, c, t), t), (mix(b, c, u), u), (mix(a, d, u), u)]
             k.poly('mj_court', [(p[0], foot + (COURT - foot) * v, p[1]) for p, v in q])
+            k.walk.floor([p for p, _ in q], [foot + (COURT - foot) * v for _, v in q])
         for p, q in ((a, d), (b, c)):
             dx, dz = q[0] - p[0], q[1] - p[1]
             l = math.hypot(dx, dz)
@@ -276,6 +305,7 @@ def bed_height(x, z):
 
 def planting(k):
     for poly, h in [(b, bank_height) for b in BANKS] + [(b, bed_height) for b in BEDS]:
+        k.walk.draw('grass', poly)
         xs, zs = [p[0] for p in poly], [p[1] for p in poly]
         pts = [Vector(p) for p in poly]
         n = len(pts)
@@ -294,6 +324,7 @@ def planting(k):
             if (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (q[1][1] - q[0][1]) > 0:
                 q.reverse()
             k.poly('soil', [(x, h(x, z), z) for x, z in q], [(x / 2.4, z / 2.4) for x, z in q])
+            k.walk.floor(q, h, bank=True)
         # Low granite edging.
         for i in range(n):
             (a, b), (c, d) = poly[i], poly[(i + 1) % n]
@@ -310,6 +341,7 @@ def planting(k):
         a, b = sorted((s * 5.9, s * 31.0))
         k.sheet('soil', [(a, 57.95), (b, 57.95), (b, 59.35), (a, 59.35)], COURT + .06)
         k.box('granite', a, b, COURT, COURT + .13, 57.83, 57.97)
+        k.walk.block(a, b, 57.83, 59.4, COURT + .8)
 
 
 def terrace(k):
@@ -319,11 +351,13 @@ def terrace(k):
         k.quad('mj_wall', *[(x + o, y, z) for y, z in ((low, z0), (low, z1), (COURT - .1, z1), (COURT - .1, z0))])
         k.box('dressed', min(x - .12, x + o + face * .08), max(x + .12, x + o + face * .08), COURT - .1, COURT + .12, z0, z1)
         rail(k, (x, COURT + .12, z0), (x, COURT + .12, z1))
+        k.walk.block(*sorted((x - face * .2, x + face * .46)), z0, z1 + .2)
         for i in range(int((z1 - z0) / 3.4)):
             z = z0 + 1.6 + i * 3.4
             k.box('mj_wall', *sorted((x + o, x + o + face * .22)), low, COURT - .3, z - .28, z + .28)
     k.quad('mj_wall', (-45.3, -1.4, 84.2), (45.2, -1.4, 84.2), (45.2, COURT, 84.2), (-45.3, COURT, 84.2))
     rail(k, (-45.3, COURT, 84.1), (45.2, COURT, 84.1))
+    k.walk.block(-45.7, 45.6, 84., 84.4)
     k.quad('mj_wall', (-45.3, -.4, 53.4), (-44.6, -.4, 46.3), (-44.6, .5, 46.3), (-45.3, COURT + .1, 53.4))
 
 
@@ -350,9 +384,12 @@ def garden(k):
         z0, z1 = 39.15 + i * 4.6, 39.15 + (i + 1) * 4.6
         h = lambda z: -max(0., z - 39.15) * .055
         k.quad('asphalt', (51, h(z0), z0), (45.6 if i > 1 else 36, h(z0), z0), (45.6 if i > 1 else 36, h(z1), z1), (51, h(z1), z1))
-    k.sheet('asphalt', [(-49.5, 35), (-46.6, 35), (-46.6, 41.5), (-49.5, 41.5)], 0.)
-    k.sheet('asphalt', [(-46.6, 39.15), (-36.6, 39.15), (-37.5, 41.4), (-41.1, 44.3), (-44.6, 46.3), (-45.3, 48), (-46.6, 48)], 0.)
-    k.sheet('asphalt', [(33.9, 39.15), (47.8, 39.15), (47.8, 48.4), (45.2, 48.4), (45.0, 46.5), (40.7, 44.6), (36.0, 41.7)], -.006)
+    for pts in ([(-49.5, 35), (-46.6, 35), (-46.6, 41.5), (-49.5, 41.5)],
+                [(-46.6, 39.15), (-36.6, 39.15), (-37.5, 41.4), (-41.1, 44.3), (-44.6, 46.3), (-45.3, 48), (-46.6, 48)],
+                [(34.2, 39.15), (47.8, 39.15), (47.8, 48.4), (45.2, 48.4), (45.0, 46.5), (40.7, 44.6), (36.0, 41.7)]):
+        k.sheet('asphalt', pts, 0.)
+        k.walk.floor(pts, 0.)
+    k.walk.floor([(-STAIR, 39.15), (STAIR, 39.15), (STAIR, 39.2), (-STAIR, 39.2)], 0.)
 
 
 def build():

@@ -1,6 +1,7 @@
 """Trees, clipped shrubs and bank planting. Positions and heights were solved from photographs."""
 import math
 import random
+from collections import defaultdict
 
 from kit import Kit
 from plaza import BANKS, BEDS, CANOPY, COURT, ISLAND, bank_height, bed_height, within
@@ -14,12 +15,21 @@ SPREAD = [(22.0, 4.3, 4.4, 2.9), (25.9, 4.4, 4.0, 2.7), (28.5, 13.5, 4.6, 3.0), 
 
 
 class Grove(Kit):
+    """Foliage. cards holds (x, y, z, width, height, turn, tilt, light) per leaf material. The web
+    draws them as instances, so triangles are only made for the preview render."""
+    preview = False
+
     def __init__(self, seed):
         super().__init__()
         self.r = random.Random(seed)
+        self.cards = defaultdict(list)
+        self.crown = None                          # light at a point of the plant being built
 
     def card(self, mat, c, w, h, turn, tilt):
         """Slightly cupped leaf card. The renderer shades it from its centre outwards."""
+        self.cards[mat].append((*c, w, h, turn, tilt, self.crown(c) if self.crown else 1.))
+        if not self.preview:
+            return
         ct, st, cp, sp = math.cos(turn), math.sin(turn), math.cos(tilt), math.sin(tilt)
         P = lambda u, v, d: (c[0] + u * w * ct + (d * cp - v * h * sp) * st, c[1] + v * h * cp + d * sp, c[2] - u * w * st + (d * cp - v * h * sp) * ct)
         dip = -.16 * w
@@ -137,14 +147,18 @@ def build():
     k = Grove(1906)
     for t in GINKGO:
         k.ginkgo(*t)
+        k.walk.post(t[0], t[1], t[2] * .021 + .12)
     for t in PINE:
         k.pine(*t)
+        k.walk.post(t[0], t[1], t[2] * .025 + .12)
     for x, z, h, R in BANK_PINE:
         k.pine(x, z, h, R, (bed_height if abs(x) > 38 else bank_height)(x, z))
     for t in ROUND:
         k.ball(*t)
+        k.walk.post(t[0], t[1], t[3] * .62)
     for x, z, h, R in SPREAD:
         k.spread(x, z, h, R, COURT if z > 48 else .1)
+        k.walk.post(x, z, .34)
     # Four clipped sectors around the canopy.
     for q in range(4):
         for rad, w in ((5.75, 1.25), (4.75, .95)):

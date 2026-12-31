@@ -23,6 +23,7 @@ def turned(a):
 
 
 def canopy(k):
+    k.walk.post(CX, CZ, 2.98, TOP)                 # columns and the chains between them
     cross = []
     for a in range(4):
         p = turned(a)
@@ -88,8 +89,13 @@ def canopy(k):
             w = 1.22
             k.quad('granite', P(r0, -w, y1 - rise), P(r0, w, y1 - rise), P(r0, w, y1), P(r0, -w, y1))
             inner = r0 - .38 if i < 4 else 2.2
+            k.walk.floor([(p[0], p[2]) for p in (P(r0, -w, 0), P(r0, w, 0), P(inner, w, 0), P(inner, -w, 0))], y1)
             k.quad('granite', P(r0, -w, y1), P(r0, w, y1), P(inner, w, y1), P(inner, -w, y1))
         k.quad('mj_paver', P(6.62, -1.22, CURB), P(6.62, 1.22, CURB), P(4.7, 1.22, CURB), P(4.7, -1.22, CURB))
+        # Hedge and apron between two flights.
+        t0 = math.asin(1.3 / 6.65)
+        k.walk.wall([(p[0], p[2]) for p in [P(6.65 * math.cos(q), 6.65 * math.sin(q), 0) for q in (t0 + j * (math.pi / 2 - 2 * t0) / 8 for j in range(9))]
+                     + [P(1.27, 3.1, 0), P(1.27, 1.27, 0), P(3.1, 1.27, 0)]], 1.15)
         # Rosettes and chain across each opening.
         hang = [P(3.02, v, FLOOR + .98 - .52 * (1 - (v / .98)**2)) for v in [-.98 + j * .14 for j in range(15)]]
         for i in range(14):
@@ -374,11 +380,14 @@ def rock(k, c, r, seed, mat='rock', detail=2):
     faces = [[(c[0] + v.co.x * r[0], c[1] + v.co.z * r[1], c[2] + v.co.y * r[2]) for v in f.verts] for f in bm.faces]
     bm.free()
     for f in faces:
+        f.reverse()
         k.poly(mat, f, [((p[0] + p[2]) / 1.5, p[1] / 1.5) for p in f])
 
 
 def island(k):
     X, Z = ISLAND
+    k.walk.post(X, Z, 8.4, .7)
+    k.walk.post(X, Z + 1.6, 3.4, 2.6)              # elephants
     P = lambda r, t, y: (X + r * math.cos(t), y, Z + r * math.sin(t))
     n = 72
     # t = 90 degrees points south, to the canopy. The granite wall rises towards the north.
@@ -421,6 +430,7 @@ def island(k):
 
 def pagoda(k, x, z, height, tiers, y=.1):
     """Weathered stone pagoda with stepped roofs."""
+    k.walk.post(x, z, height * .27, y + height)
     u = height / (1.15 + tiers * .72 + .35)
     b = lambda w, a, c, m='oldstone': k.box(m, x - w * u / 2, x + w * u / 2, y + a * u, y + c * u, z - w * u / 2, z + w * u / 2)
     b(1.75, 0, .22); b(1.40, .22, .72); b(1.62, .72, .86)
@@ -443,6 +453,7 @@ def pagoda(k, x, z, height, tiers, y=.1):
 
 
 def lantern(k, x, z, height, y=.1):
+    k.walk.post(x, z, .28, y + height)
     s = height / 1.9
     P = [(.42, 0), (.44, .12), (.22, .20), (.13, .26), (.12, .92), (.22, 1.0), (.40, 1.06), (.40, 1.12), (.20, 1.14)]
     k.lathe('oldstone', x, z, [(r * s, y + h * s) for r, h in P], 8, math.pi / 8)
@@ -458,6 +469,7 @@ def poem_stone(k, x, z, turn):
     out = [(-1.32, .30), (-1.29, .52), (-1.16, .74), (-.96, .86), (-.76, .95), (-.55, 1.12), (-.30, 1.20), (-.08, 1.28), (.12, 1.30), (.33, 1.22), (.52, 1.10), (.76, 1.02), (.98, .88), (1.18, .66), (1.30, .42), (1.26, .22), (1.08, .10), (.70, .03), (.10, .01), (-.60, .02), (-1.08, .10)]
     a = math.radians(turn)
     P = lambda u, y, d: (x + u * math.cos(a) - d * math.sin(a), .47 + y, z + u * math.sin(a) + d * math.cos(a))
+    k.walk.wall([(p[0], p[2]) for p in (P(-1.32, 0, -.34), P(1.32, 0, -.34), P(1.32, 0, .34), P(-1.32, 0, .34))], 1.8)
     cx, cy = 0, .55
     inset = lambda s: [(cx + (u - cx) * s, cy + (v - cy) * s * .97) for u, v in out]
     A, B, C = out, inset(.90), inset(.875)
@@ -482,10 +494,11 @@ def bench(k, x, z, turn, y=.1, stone=False):
     a = math.radians(turn)
     c, s = math.cos(a), math.sin(a)
     T = lambda u, h, v: (x + u * c - v * s, y + h, z + u * s + v * c)
+    k.walk.wall([(p[0], p[2]) for p in (T(-1, 0, -.27), T(1, 0, -.27), T(1, 0, .32), T(-1, 0, .32))], y + .95)
 
     def b(mat, u0, u1, h0, h1, v0, v1):
         p = [T(u, h, v) for h in (h0, h1) for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))]
-        for q in ((0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7), (3, 2, 1, 0)):
+        for q in ((4, 5, 1, 0), (5, 6, 2, 1), (6, 7, 3, 2), (7, 4, 0, 3), (7, 6, 5, 4), (0, 1, 2, 3)):
             k.quad(mat, *(p[i] for i in q))
     if stone:
         b('granite', -1.0, 1.0, .34, .46, -.26, .26)
@@ -503,6 +516,7 @@ def bench(k, x, z, turn, y=.1, stone=False):
 
 
 def street_lamp(k, x, z, y=0.):
+    k.walk.post(x, z, .24)
     k.lathe('lampgold', x, z, [(.24, y), (.24, y + .10), (.15, y + .2), (.17, y + .55), (.09, y + .72), (.065, y + 2.9), (.09, y + 3.0), (.05, y + 3.1), (0, y + 3.55)], 10)
     for s in (-1, 1):
         k.tube('lampgold', [(x, y + 2.75, z), (x + s * .28, y + 2.98, z), (x + s * .50, y + 2.92, z)], .028, 6)
@@ -512,6 +526,7 @@ def street_lamp(k, x, z, y=0.):
 
 
 def court_lamp(k, x, z):
+    k.walk.post(x, z, .12)
     y = COURT
     k.lathe('alu', x, z, [(.10, y), (.10, y + .05), (.055, y + .08), (.05, y + 2.75), (.12, y + 2.80), (.12, y + 2.86)], 10)
     k.lathe('lamp', x, z, [(.12, y + 2.86), (.21, y + 3.0), (.21, y + 3.08), (.12, y + 3.2)], 14)
@@ -519,6 +534,7 @@ def court_lamp(k, x, z):
 
 
 def bollard(k, x, z):
+    k.walk.post(x, z, .09, .9)
     k.lathe('iron', x, z, [(.075, CURB), (.075, .70)], 10)
     k.lathe('lamp', x, z, [(.066, .70), (.066, .80)], 10)
     k.lathe('iron', x, z, [(.08, .80), (.08, .85), (0, .87)], 10)
@@ -558,6 +574,7 @@ def furniture(k):
         lantern(k, *p)
     for i, (sx, sz, r, h, d) in enumerate(STONES):
         rock(k, (sx, .1 + h * .42, sz), (r, h * .62, d), i * 11 + 2, detail=3)
+        k.walk.post(sx, sz, (r + d) / 2, .1 + h)
     poem_stone(k, *POEM)
     # Uplighters on the wall of the hall and floodlights around the pond.
     for s in (-1, 1):
@@ -575,9 +592,8 @@ def build():
     canopy(k)
     island(k)
     furniture(k)
-    made = k.objects('monuments')
-    made += buddha()
-    made += elephant('elephant.east', (1.45, .40, -15.9), 6, 1.0, 9000)
-    made += elephant('elephant.west', (-2.0, .40, -16.2), 14, .98, 9000, -.8)
-    made += elephant('elephant.calf', (.45, .42, -19.0), 8, .56, 4500)
-    return made
+    k.extra = buddha()
+    k.extra += elephant('elephant.east', (1.45, .40, -15.9), 6, 1.0, 9000)
+    k.extra += elephant('elephant.west', (-2.0, .40, -16.2), 14, .98, 9000, -.8)
+    k.extra += elephant('elephant.calf', (.45, .42, -19.0), 8, .56, 4500)
+    return k
