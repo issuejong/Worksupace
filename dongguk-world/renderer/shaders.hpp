@@ -451,13 +451,17 @@ void main(){
     color*=(.66+.40*bed+.22*fine)*mix(vec3(1.),vec3(1.20,.98,.72),smoothstep(.48,.72,blot));
     bump=bed*.7+fine*.35;amt=.05;rough=.9;
   }else if(kind==24||kind==26){
-    vec2 st=wpos.xz;
+    bool upright=abs(N.y)<.7;
+    vec2 st=upright?(abs(N.x)>.7?wpos.zy:wpos.xy):wpos.xz;
     float fleck=ridgeNoise(st*74.);
     float wear=ridgeNoise(st*3.21)*.5+.29*ridgeNoise(st*11.)+.21*fleck;
     float chip=smoothstep(.57,.737,wear);
     vec3 paint=color*(.89+.23*fleck);
-    color=mix(paint,vec3(.186,.165,.154),chip*.82);
+    color=mix(paint,vec3(.186,.165,.154),chip*(upright?.16:.82));
     bump=.26*fleck-.31*chip;amt=.011;rough=.87;
+  }else if(kind==32){
+    // Lacquer and dark car windows: a soft sheen, not a mirror.
+    rough=.33;metal=.10;
   }else if(kind==25){
     rough=.238;metal=.416;
   }else if(kind==16){

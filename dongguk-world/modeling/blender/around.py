@@ -46,6 +46,44 @@ def mountains(k):
                 k.quad(f'far{n}', (a, -70, b), (a, top[i], b), (c, top[(i + 1) % turns], d), (c, -70, d))
 
 
+def filler(k):
+    """Low houses where open data has none, so that the valley floor does not lie bare. All of them are guesses."""
+    import random
+    rings, height, wood = DATA['rings'], DATA['height'] / 10, DATA['wood']
+    turns = height.shape[1]
+    points = DATA['points'] / 10
+    real = [points[int(f):int(f + n)].mean(0) for f, n, *_ in DATA['towns']]
+    cells = {}
+    for x, z in real:
+        cells.setdefault((int(x // 30), int(z // 30)), []).append((x, z))
+    r = random.Random(77)
+    for i in range(-48, 49):
+        for j in range(-48, 49):
+            if i % 6 == 0 or j % 5 == 0 or r.random() < .12:
+                continue
+            u, v = i * 17 + r.uniform(-3, 3), j * 16 + r.uniform(-3, 3)
+            x, z = CX + .94 * u - .34 * v, CZ + .34 * u + .94 * v
+            d, a = math.dist((x, z), (CX, CZ)), math.atan2(z - CZ, x - CX) % math.tau / math.tau * turns
+            if not 356 < d < 760:
+                continue
+            n = int(np.searchsorted(rings, d)) - 1
+            f, i0 = (d - rings[n]) / (rings[n + 1] - rings[n]), int(a)
+            if any(wood[m, b % turns] for m in (n, n + 1) for b in (i0, i0 + 1)):
+                continue
+            if any(math.dist(q, (x, z)) < 24 for e in (-1, 0, 1) for g in (-1, 0, 1) for q in cells.get((int(x // 30) + e, int(z // 30) + g), ())):
+                continue
+            g = a - i0
+            y = sum(height[m, b % turns] * p * q for m, p in ((n, 1 - f), (n + 1, f)) for b, q in ((i0, 1 - g), (i0 + 1, g)))
+            w, l, t = r.uniform(9, 14), r.uniform(8, 12), .347 + r.uniform(-.06, .06)
+            c, s = math.cos(t), math.sin(t)
+            ring = [(x + e * w * c - o * l * s, z + e * w * s + o * l * c) for e, o in ((-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5))]
+            top = y - 1.5 + 3.1 * r.choice((2, 3, 3, 4)) + 1
+            name = f'town{r.randrange(6)}'
+            for (e, o), (p, q) in zip(ring, ring[1:] + ring[:1]):
+                k.quad(name, (p, y - 6, q), (e, y - 6, o), (e, top, o), (p, top, q))
+            k.sheet(r.choice(('townroof0', 'townroof1', 'townroof1', 'roofwhite')), ring, top)
+
+
 def town(k):
     points = DATA['points'] / 10
     for first, n, y, h, seed, r in DATA['towns']:
@@ -96,5 +134,6 @@ def build():
     terrain(k)
     mountains(k)
     town(k)
+    filler(k)
     tower(k)
     return k

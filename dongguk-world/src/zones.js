@@ -47,6 +47,8 @@ const finish={
   vermilion:[0,[.40,.045,.028]],jade:[0,[.030,.17,.125]],jadedark:[0,[.012,.085,.055]],dancheong:[0,[.12,.17,.10]],latticework:[0,[.55,1.9,1.5],'mj_lattice'],limeline:[0,[.42,.41,.38]],
   safetynet:[0,[.10,.34,.24]],rustpost:[0,[.22,.075,.045]],tarp:[0,[.03,.12,.42]],polycarbonate:[5,[.07,.075,.075]],gateblue:[0,[.035,.20,.30]],
   turfdark:[3,[.115,.37,.31],'grass','lawn_n'],fencegreen:[0,[.02,.17,.10]],netting:[0,[.6,.6,.6]],playgreen:[24,[.05,.20,.12]],seatyellow:[0,[.60,.42,.10]],seatblue:[0,[.12,.24,.52]],
+  towndark:[0,[.085,.085,.09]],tank:[0,[.55,.42,.12]],
+  carpaint:[32,[1,1,1]],carglass:[32,[.016,.020,.023]],tyre:[0,[.022,.022,.023]],headlight:[25,[.80,.82,.84]],brakelight:[25,[.42,.02,.015]],
   markred:[0,[.72,.075,.022]],markorange:[0,[.80,.22,.030]],whitegranite:[17,[.50,.49,.465]],creamwall:[0,[.60,.53,.41]],ochrewall:[0,[.55,.29,.075]],bluepanel:[25,[.016,.15,.32]],palegreen:[18,[.57,.62,.40]],playgrey:[24,[.17,.19,.23]],
   exposed:[19,[.52,.50,.455]],channel:[20,[.20,.42,.38]],panel_white:[18,[.74,.74,.72]],soffit:[18,[.60,.59,.56]],roofrust:[0,[.36,.14,.10]],roofrose:[0,[.45,.27,.22]],banner:[0,[.10,.07,.20]],cloth:[0,[.72,.72,.70]],
   leafdark:[28,[.23,.27,.15],'mass_broad'],pinedark:[28,[.27,.31,.20],'mass_pine'],

@@ -3,6 +3,7 @@ The web draws every copy from a single set of meshes."""
 import math
 import random
 
+import cars
 from flora import GOLDEN, Grove
 from kit import Kit
 
@@ -133,5 +134,5 @@ MAKE = dict(
     cherry=lambda: broad(14, 7.6, 4.4, .22, ((.44, .66, 6, .40), (.64, .66, 6, .40), (.84, .30, 3, .40))),
     pine_a=lambda: pine(5, 9.4, 3.9), pine_b=lambda: pine(12, 7., 3.2, 7), spire=lambda: spire(4, 13, 2.6),
     ginkgo_a=lambda: broad(31, 11.5, 3.4, .22, ((.30, .55, 5, .46), (.48, .66, 6, .44), (.66, .52, 5, .42), (.82, .30, 3, .40), (.96, 0, 1, .34)), 'leaf_ginkgo', 1.2),
-    bush_a=lambda: bush(2, 1.1, .8), bush_b=lambda: bush(9, 1.7, 1.1, 'leaf_broad'), ball=lambda: ball(6),
+    bush_a=lambda: bush(2, 1.1, .8), bush_b=lambda: bush(9, 1.7, 1.1, 'leaf_broad'), ball=lambda: ball(6), **cars.MAKE,
 )

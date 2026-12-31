@@ -25,7 +25,7 @@ from kit import MATERIALS, Walk, weld
 
 ASSETS = HERE.parents[1] / 'public/assets'
 ZONES = dict(plaza=('myeongjin', 'plaza', 'monuments', 'flora'), around=('around',), center=('bongwan', 'lawhall'),
-             ground=('terrain', 'woods'), south=('library', 'science', 'engineering', 'wonheung'), north=('info', 'student', 'haklim', 'manhae'), east=('hyehwa', 'social', 'culture', 'temple', 'gates', 'stadium'))
+             ground=('terrain', 'woods', 'marks', 'town'), south=('library', 'science', 'engineering', 'wonheung'), north=('info', 'student', 'haklim', 'manhae'), east=('hyehwa', 'social', 'culture', 'temple', 'gates', 'stadium'))
 REACH = 4.5                                       # metres that count towards sky visibility
 LIMIT = 65000                                     # vertices per mesh, so indices stay 16 bit
 DRAFT = 'DRAFT' in os.environ                     # skip the light pass while shaping a model
@@ -269,6 +269,8 @@ def template(name, start):
         mat = ob.data.materials[0].name
         if mat in props.ROUND:
             weld(ob).data.shade_smooth()
+            if mat == 'carpaint':
+                ob.data.set_sharp_from_angle(angle=.62)
         groups.setdefault(mat, []).append(corners(ob))
         if mat in made.tones:
             tone[mat] = np.repeat(np.array(made.tones[mat]), 6)
