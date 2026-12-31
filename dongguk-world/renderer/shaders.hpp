@@ -114,13 +114,29 @@ float ridgeNoise(vec2 uv){
   return mix(mix(hash(p),hash(p+vec2(1.,0.)),t.x),
              mix(hash(p+vec2(0.,1.)),hash(p+vec2(1.)),t.x),t.y);
 }
-// Wooded slopes seen from afar: crowns some eight metres wide, lit by the sun, fading with
-// distance. far is the haze already between here and mountains drawn nearer than they are.
+// Wooded slopes seen from afar: every crown is a dome some seven metres wide around a jittered point,
+// sunlit on one side and dark where it meets its neighbours. They melt into their mean before they get
+// too small to draw. far is the haze already between here and mountains drawn nearer than they are.
 vec3 forest(vec3 p,vec3 n,float far,float d){
-  vec2 coord=vec2(p.x+.42*p.z,1.7*p.y+.31*p.z-.12*p.x)/7.4;
-  float crown=ridgeNoise(coord)*.55+ridgeNoise(coord*2.3+5.)*.30+ridgeNoise(coord*.37)*.15;
-  float stand=ridgeNoise(p.xz*.013+3.)*.6+ridgeNoise(p.xz*.041)*.4;
-  vec3 green=mix(vec3(.022,.041,.019),vec3(.178,.245,.080),smoothstep(.24,.80,crown));
+  vec2 coord=vec2(p.x+.42*p.z,1.12*p.y+.31*p.z-.12*p.x)/6.8;
+  float stand=ridgeNoise(p.xz*.013+3.)*.6+ridgeNoise(p.xz*.041)*.4,crown=.52,tone=.5;
+  float fine=1.-smoothstep(.16,.62,max(fwidth(coord.x),fwidth(coord.y)));
+  if(fine>0.){
+    coord+=.34*vec2(ridgeNoise(coord*2.7),ridgeNoise(coord*2.7+9.))-.17;
+    vec2 cell=floor(coord),to=vec2(0.),id=cell;
+    float best=9.;
+    for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+      vec2 c=cell+vec2(float(i),float(j)),o=c+.5+.40*vec2(hash(c)*2.-1.,hash(c+17.3)*2.-1.)-coord;
+      float r=dot(o,o)*mix(.8,1.35,hash(c+5.1));
+      if(r<best){best=r;to=o;id=c;}
+    }
+    float leafy=ridgeNoise(coord*5.)*.5+ridgeNoise(coord*13.+3.)*.5;
+    vec3 dome=normalize(vec3(-to*1.5,sqrt(max(.04,.62-best))));
+    float lit=saturate(.38+.62*dot(dome,vec3(-.43,.77,.47))+.95*(leafy-.5));
+    crown=mix(crown,lit*(1.-.75*smoothstep(.20,.62,best+.25*(leafy-.5))),fine);
+    tone=mix(tone,hash(id+3.),fine);
+  }
+  vec3 green=mix(vec3(.016,.030,.014),vec3(.205,.275,.092),crown*mix(.72,1.18,tone));
   green*=mix(vec3(.78,.94,.98),vec3(1.12,1.04,.86),smoothstep(.3,.72,stand));
   // Up close the closed canopy breaks into sprays with dark gaps between them.
   float close=1.-smoothstep(24.,110.,d);
@@ -206,13 +222,25 @@ vec3 stoneBlocks(vec3 color,vec2 st,vec2 scale,float width,float contrast,out fl
   grout=max(joint.x,joint.y);
   return color*(.91+.17*hash(floor(block)))*(1.-grout*contrast);
 }
-// Town around the campus. Footprints are mapped, windows are a pattern.
-vec3 city(vec3 p,vec3 n,vec3 tint,float dist){
-  vec2 cell=vec2(abs(n.x)>.6?p.z:p.x,p.y)/vec2(1.9,3.18);
-  vec2 q=fract(cell);
-  float pane=step(.17,q.x)*step(q.x,.88)*step(.3,q.y)*step(q.y,.9);
-  float seed=hash(floor(cell));
-  vec3 a=mix(tint,vec3(.123,.19,.24)*(.5+.8*seed),pane*step(abs(n.y),.72));
+// Town around the campus. Footprints are mapped, windows are a pattern: recessed panes in frames,
+// some with curtains, under a shaded head. The detail melts away with distance.
+vec3 city(vec3 p,vec3 n,vec3 tint,float dist,vec3 view){
+  vec2 st=vec2(abs(n.x)>.6?p.z:p.x,p.y),unit=vec2(1.9,3.18),cell=st/unit;
+  vec2 q=fract(cell),in_=(q-vec2(.17,.30))*unit,size=vec2(.71,.60)*unit;
+  float wall=step(abs(n.y),.72),seed=hash(floor(cell)),near=1.-smoothstep(70.,260.,dist);
+  float pane=step(0.,in_.x)*step(in_.x,size.x)*step(0.,in_.y)*step(in_.y,size.y)*wall;
+  // Metres to the nearest edge of the pane, and to the bar in its middle.
+  float edge=min(min(in_.x,size.x-in_.x),min(in_.y,size.y-in_.y)),bar=abs(in_.x-size.x*.5);
+  float frame=pane*near*max(1.-smoothstep(.045,.07,edge),1.-smoothstep(.022,.04,bar));
+  float drawn=step(.62,seed)*step(size.y*(.25+.6*hash(floor(cell)+7.)),in_.y);
+  vec3 glass=vec3(.123,.19,.24)*(.5+.8*seed);
+  glass=mix(glass,vec3(.34,.33,.30),.55*drawn*near)*mix(1.,.45+.55*smoothstep(0.,.34,size.y-in_.y),near);
+  glass+=vec3(.16,.23,.31)*pow(1.-abs(dot(n,view)),3.)*near;
+  float grime=ridgeNoise(st*vec2(1.7,.23))*.5+ridgeNoise(st*vec2(.31,.9))*.5;
+  float slab=(1.-smoothstep(.03,.06,abs(q.y-.04)*unit.y))*wall,sill=step(-.12,in_.y)*step(in_.y,0.)*step(-.06,in_.x)*step(in_.x,size.x+.06)*wall;
+  vec3 face=tint*mix(1.,(.86+.24*grime)*(1.-.20*slab)*(1.+.22*sill),near);
+  vec3 a=mix(face,glass,pane);
+  a=mix(a,tint*.75+vec3(.05),frame);
   a*=.40+1.05*max(0.,dot(sun,n));
   return mix(a,vec3(.36,.52,.72),1.-exp(-dist/2100.));
 }
@@ -247,7 +275,7 @@ void main(){
   if(kind==8){
     frag=vec4(forest(wpos,N,base.r,d),1.);return;
   }
-  if(kind==15){frag=vec4(city(wpos,N,albedo*base,d),1.);return;}
+  if(kind==15){frag=vec4(city(wpos,N,albedo*base,d,V),1.);return;}
   // Leaves keep a sharper level than filtering asks for. Otherwise a spray melts into one blob.
   vec4 map=mapped==1?texture(image,uv,kind==6?-1.1:0.):vec4(1.);
   vec3 color=albedo*base*map.rgb;
@@ -342,11 +370,15 @@ void main(){
     N=normalize(bent+wn*.80);
     color*=(.86+.20*radial.y+.22*dot(radial,radial))*(.32+.68*sky);rough=.95;
   }else if(kind==28){
-    // Dark middle of a crown. It gives way before it can fill the lens.
+    // Shaded inner leaves of a crown. The picture is laid on from the nearest side, so it never stretches,
+    // and the dark between its leaves is open. Towards the outline more of it opens up.
+    vec3 w=abs(N);
+    vec3 leaf=texture(image,(w.y>max(w.x,w.z)?wpos.xz:w.x>w.z?wpos.zy:wpos.xy)*.62).rgb;
+    float near=1.-smoothstep(26.,80.,d),rim=1.-abs(dot(normalize(wn),V));
+    if(dot(leaf,vec3(.3,.6,.1))<mix(.045,.150,smoothstep(.25,.85,rim))*near)discard;
+    // It gives way before it can fill the lens.
     if(d<4.5&&hash(gl_FragCoord.xy+17.)>smoothstep(2.2,4.5,d))discard;
-    // Gaps between the leaves, too fine to matter far away.
-    if(ridgeNoise(uv*6.5)*.62+ridgeNoise(uv*15.+4.)*.38>mix(.50,1.,smoothstep(16.,60.,d)))discard;
-    rough=.95;
+    color=albedo*base*leaf;rough=.95;
   }else if(kind==7){
     color+=vec3(.028,.022,.019);amt=.016;rough=.93;
   }else if(kind==9){
@@ -455,7 +487,8 @@ void main(){
     vec2 st=upright?(abs(N.x)>.7?wpos.zy:wpos.xy):wpos.xz;
     float fleck=ridgeNoise(st*74.);
     float wear=ridgeNoise(st*3.21)*.5+.29*ridgeNoise(st*11.)+.21*fleck;
-    float chip=smoothstep(.57,.737,wear);
+    // Rubber and sand wear evenly instead of flaking like paint.
+    float chip=kind==24&&base.r>.28?0.:smoothstep(.57,.737,wear);
     vec3 paint=color*(.89+.23*fleck);
     color=mix(paint,vec3(.186,.165,.154),chip*(upright?.16:.82));
     bump=.26*fleck-.31*chip;amt=.011;rough=.87;
@@ -519,7 +552,7 @@ void main(){
     r.y+=.0067*sin(wpos.y*2.)+.0048*sin((wpos.x+wpos.z)*2.8)+.021*paneOffset;
     vec3 skyline=textureLod(probe,r,.135).rgb;
     float fresnel=pow(1.-NoV,3.);
-    float coating=base.g>.054?.49:.31;
+    float coating=base.g>.054?.36:.29;
     if(wpos.z>54.&&wpos.z<60.&&abs(wpos.x)<45.)coating*=.54;
     result+=mix(vec3(dot(skyline,vec3(.3,.6,.1))),skyline,.62)*vec3(.35,.45,.47)*(.88+paneOffset*.27)*(coating+fresnel);
   }else if(kind==25&&baking==0){
