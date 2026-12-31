@@ -16,8 +16,15 @@ ROWS = [
     ('broad_b', 12, (50, 52), (52.6, 92), 8), ('ginkgo_a', 11, (246.4, -136), (221, -92.6), 8), ('broad_a', 10, (187.8, -46.6), (184.6, -44.6), 1), ('cherry', 7, (-76, -44.6), (-60, -46.4), 4),
     ('pine_a', 8, (-80, 21.4), (-65, 24), 4), ('broad_a', 10.5, (-77, 28.6), (-64, 23), 3), ('broad_c', 7, (-9, 86.6), (22, 86.6), 5), ('cherry', 7, (-29, 86), (-20, 72.4), 3), ('broad_a', 9.5, (-14, 78), (24, 78), 5),
     ('spire', 13, (208.6, -8), (208.6, 20), 4), ('pine_a', 7.4, (176, -28), (184, -14), 3), ('pine_b', 5.6, (174, 34), (182, 50), 4), ('cherry', 6, (173, -4), (183, -2), 2), ('broad_c', 6.4, (175, 44), (180, 36), 2),
-    ('pine_b', 5.4, (84, 105.6), (97, 100.8), 3), ('pine_b', 4.6, (96.6, 64.4), (96.6, 50), 3), ('pine_b', 4.6, (121.4, 64.4), (121.4, 50), 3),
+    ('pine_b', 5.4, (94.6, 101), (98.6, 99.4), 1), ('pine_b', 4.6, (96.6, 64.4), (96.6, 50), 3), ('pine_b', 4.6, (121.4, 64.4), (121.4, 50), 3),
     ('broad_c', 7, (-123, -181.6), (-111, -181.6), 0), ('pine_b', 5, (-139, -181.8), (-97, -181.8), 6),
+]
+# Open ground in the photographs: beside the temple stairs, around the centennial stone and the bell, at both gates and in
+# front of the theatre.
+CLEAR = [
+    [(101.6, 68), (117.6, 67), (121, 88), (104, 90)], [(77, 99), (95, 99), (96, 110), (79, 110)], [(66, 76), (92, 76), (92, 84), (84, 92), (82, 101), (74, 101), (66, 90)],
+    [(279, 106), (296, 103), (298, 113), (290, 121), (282, 113)], [(243, -152), (273, -148), (274, -131), (240, -135)], [(249, -122), (263, -122), (263.4, -95), (249, -95)],
+    [(212.5, -62), (223.6, -41), (238, -41), (240.8, -78), (243.4, -96), (238, -101), (228, -86)],
 ]
 GARDENS = [('hyehwa lawn', 5.4), ('hyehwa lawn south', 5.6), ('school lawn', 5.8)]
 
@@ -55,6 +62,11 @@ def build():
     for d in layout.DECKS:                                 # nothing grows through a platform
         x, z = [p[0] for p in d['pts']], [p[1] for p in d['pts']]
         wood[(g.X > min(x) - 2.5) & (g.X < max(x) + 2.5) & (g.Z > min(z) - 2.5) & (g.Z < max(z) + 2.5)] = False
+    for pts in CLEAR:
+        inside = np.zeros_like(wood)
+        for (x, z), (u, w) in zip(pts, pts[1:] + pts[:1]):
+            inside ^= ((g.Z < z) != (g.Z < w)) & (g.X < (u - x) * (g.Z - z) / ((w - z) or 1e-9) + x)
+        wood &= ~inside
     gap = ring(~wood, 14)                                  # to anything that is not forest floor
     near = ring(walked, 24)                                # to anything people pass
     cell = lambda x, z: (int(round((z - LOW[1]) / GRID)), int(round((x - LOW[0]) / GRID)))
@@ -128,7 +140,7 @@ def canopy(k, g, gap, near, wood):
         for i in range(n + 1):
             x, z = P[j, i]
             d = math.dist((x, z), (CX, CZ))
-            if d > REACH + 4:
+            if d > REACH - .5 or g.at(x, z) is None:       # beyond the ground there is nothing to stand on
                 continue
             c, b = int(round((x - LOW[0]) / GRID)), int(round((z - LOW[1]) / GRID))
             inner = 0 <= c < len(g.xs) and 0 <= b < len(g.zs)

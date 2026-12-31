@@ -10,9 +10,10 @@ const TAU=Math.PI*2
 const {sin,cos,PI}=Math
 const zones=['plaza','center','around','ground','south','north','east']
 // Lettering of the zones. A bar between characters stacks them from top to bottom.
-function plaque(scene,{text,at:[x,y,z],turn,size:[w,h],ink,back}){
+function plaque(scene,{text,at:[x,y,z],turn,size:[w,h],ink,back,lie}){
   const el=document.createElement('canvas'),c=el.getContext('2d')
-  const W=el.width=Math.round(768*Math.min(1,w/h)),H=el.height=Math.round(768*Math.min(1,h/w))
+  const most=Math.min(768,Math.max(160,Math.max(w,h)*230))
+  const W=el.width=Math.round(most*Math.min(1,w/h)),H=el.height=Math.round(most*Math.min(1,h/w))
   if(back){c.fillStyle=back;c.fillRect(0,0,W,H)}
   const parts=text.split('|'),row=H/parts.length
   const size=Math.round((parts.length>1?Math.min(W,row):H)*(back?.63:.79))
@@ -20,7 +21,7 @@ function plaque(scene,{text,at:[x,y,z],turn,size:[w,h],ink,back}){
   c.font=(back?600:800)+' '+size+'px system-ui,sans-serif'
   parts.forEach((part,k)=>{
     const u=W/2,v=row*(k+.5)
-    if(!back){
+    if(!back&&!lie){
       // Raised letters: their sides first, then a crisp face.
       c.fillStyle='#464649'
       for(let i=8;i>=2;i-=2)c.fillText(part,u+i*.45,v+i,W*.93)
@@ -31,7 +32,7 @@ function plaque(scene,{text,at:[x,y,z],turn,size:[w,h],ink,back}){
   const map=new T.CanvasTexture(el);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
   const obj=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshLambertMaterial({map}))
   if(!back)obj.material.userData.kind=13
-  obj.position.set(x,y,z);obj.rotation.y=turn*PI/180
+  obj.position.set(x,y,z);obj.rotation.set(lie?-PI/2:0,turn*PI/180,0,'YXZ')
   obj.castShadow=obj.receiveShadow=true
   scene.add(obj)
 }

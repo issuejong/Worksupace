@@ -6,7 +6,7 @@ import random
 from flora import GOLDEN, Grove
 from kit import Kit
 
-ROUND = ('leafdark', 'pinedark', 'carpaint')              # shaded as one smooth surface
+ROUND = ('leafdark', 'pinedark', 'hedgecore', 'carpaint')              # shaded as one smooth surface
 
 
 class Tree(Grove):
@@ -98,6 +98,20 @@ def bush(seed, h, R, leaf='leaf_hedge'):
     return k.finish()
 
 
+def ball(seed, R=.85, h=1.5):
+    """Clipped round shrub: a closed dome with short shoots all over."""
+    k = Tree(seed)
+    rows, sides = 6, 12
+    P = lambda i, j: (R * .97 * math.cos(-.35 + 1.92 * i / rows) * math.cos(j * math.tau / sides), h * .46 + h * .52 * math.sin(-.35 + 1.92 * i / rows), R * .97 * math.cos(-.35 + 1.92 * i / rows) * math.sin(j * math.tau / sides))
+    for i in range(rows):
+        for j in range(sides):
+            q = [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)]
+            t = [(j * .55, i * .4), (j * .55, i * .4 + .4), (j * .55 + .55, i * .4 + .4), (j * .55 + .55, i * .4)]
+            k.poly('hedgecore', q if i < rows - 1 else q[:2] + q[3:], t if i < rows - 1 else t[:2] + t[3:])
+    k.clump('leaf_hedge', (0, h * .46, 0), (R * .98, h * .52, R * .98), 46, .46, (0, .3, 0), -.5, .62, .1, 1.)
+    return k.finish()
+
+
 def spire(seed, h, R):
     """Dawn redwood and young conifers: a narrow cone."""
     k = Tree(seed)
@@ -119,5 +133,5 @@ MAKE = dict(
     cherry=lambda: broad(14, 7.6, 4.4, .22, ((.44, .66, 6, .40), (.64, .66, 6, .40), (.84, .30, 3, .40))),
     pine_a=lambda: pine(5, 9.4, 3.9), pine_b=lambda: pine(12, 7., 3.2, 7), spire=lambda: spire(4, 13, 2.6),
     ginkgo_a=lambda: broad(31, 11.5, 3.4, .22, ((.30, .55, 5, .46), (.48, .66, 6, .44), (.66, .52, 5, .42), (.82, .30, 3, .40), (.96, 0, 1, .34)), 'leaf_ginkgo', 1.2),
-    bush_a=lambda: bush(2, 1.1, .8), bush_b=lambda: bush(9, 1.7, 1.1, 'leaf_broad'),
+    bush_a=lambda: bush(2, 1.1, .8), bush_b=lambda: bush(9, 1.7, 1.1, 'leaf_broad'), ball=lambda: ball(6),
 )

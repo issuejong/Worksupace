@@ -122,6 +122,15 @@ vec3 forest(vec3 p,vec3 n,float far,float d){
   float stand=ridgeNoise(p.xz*.013+3.)*.6+ridgeNoise(p.xz*.041)*.4;
   vec3 green=mix(vec3(.022,.041,.019),vec3(.178,.245,.080),smoothstep(.24,.80,crown));
   green*=mix(vec3(.78,.94,.98),vec3(1.12,1.04,.86),smoothstep(.3,.72,stand));
+  // Up close the closed canopy breaks into sprays with dark gaps between them.
+  float close=1.-smoothstep(24.,110.,d);
+  if(close>0.){
+    vec3 w=abs(n);
+    vec2 st=w.y>.72?p.xz:w.x>w.z?p.zy:p.xy;
+    float spray=ridgeNoise(st*1.15)*.42+ridgeNoise(st*3.7+7.)*.36+ridgeNoise(st*9.1)*.22;
+    green*=mix(1.,.22+1.75*smoothstep(.33,.74,spray),close);
+    if(spray<.40*close)discard;
+  }
   float haze=far+(1.-far)*(1.-exp(-d/4600.));
   return mix(green*(.50+.95*max(0.,dot(n,sun))),mix(vec3(.30,.40,.43),vec3(.335,.505,.745),min(1.,far*1.15)),haze);
 }
@@ -415,6 +424,32 @@ void main(){
     float grain=ridgeNoise(wpos.xz*37.);
     color*=.89+.15*grain+.067*ridgeNoise(wpos.xz*1.27);
     bump=grain*.11-joint*.45;rough=.72;amt=.013;
+  }else if(kind==29){
+    // Red and pale squares of a metre, nine tiles each. Far away they melt into their mean.
+    vec2 cell=floor(wpos.xz),st=fract(wpos.xz*3.);
+    float grain=ridgeNoise(wpos.xz*31.),fine=1.-smoothstep(.25,.9,max(fwidth(wpos.x),fwidth(wpos.z)));
+    float pale=mix(.5,mod(cell.x+cell.y,2.),fine);
+    vec2 edge=min(st,1.-st)/3.;
+    float joint=(1.-smoothstep(.002,.007,min(edge.x,edge.y)))*(1.-smoothstep(6.,24.,d));
+    vec3 red=base*(.86+.20*hash(floor(wpos.xz*3.)));
+    color=mix(red,vec3(.60,.565,.50)*(.92+.11*hash(floor(wpos.xz*3.)+9.)),pale)*(.90+.16*grain)*(1.-.35*joint);
+    bump=grain*.08-joint*.3;amt=.007;rough=.78;
+  }else if(kind==30){
+    // Thin split stones in uneven courses, some of them rusty.
+    vec2 st=abs(N.x)>.7?wpos.zy:wpos.xy;
+    float row=floor(st.y/.052),u=st.x/.46+hash(vec2(row,3.))*7.;
+    vec2 cell=vec2(floor(u),row),in_=vec2(fract(u)*.46,fract(st.y/.052)*.052);
+    float tone=hash(cell),rust=step(.70,hash(cell+5.3)),grain=ridgeNoise(st*vec2(17.,53.));
+    float gap=1.-smoothstep(.002,.008,min(min(in_.y,.052-in_.y),min(in_.x,.46-in_.x)));
+    float fine=1.-smoothstep(9.,34.,d);
+    color*=mix(1.,.62+.72*tone,.35+.65*fine)*mix(vec3(1.),vec3(1.22,.98,.70),rust*(.4+.6*fine))*(.86+.24*grain)*(1.-.62*gap*fine);
+    bump=(tone*.5-gap)*fine+grain*.1;amt=.012;rough=.88;
+  }else if(kind==31){
+    // Natural boulder: slanting layers, rusty patches and chipped edges.
+    vec2 st=vec2(wpos.x*.72+wpos.z*.69,wpos.y+.16*(wpos.x-wpos.z));
+    float bed=ridgeNoise(st*vec2(.9,7.)),fine=ridgeNoise(st*vec2(5.,31.)),blot=ridgeNoise(st*1.3+11.);
+    color*=(.66+.40*bed+.22*fine)*mix(vec3(1.),vec3(1.20,.98,.72),smoothstep(.48,.72,blot));
+    bump=bed*.7+fine*.35;amt=.05;rough=.9;
   }else if(kind==24||kind==26){
     vec2 st=wpos.xz;
     float fleck=ridgeNoise(st*74.);

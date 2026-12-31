@@ -182,3 +182,32 @@ def chains(parts):
                 line.append(nxt[0])
             out.append(line)
     return out
+
+
+def emblem(k, fr, x, y, r, d=.1):
+    """The university mark: a flower of loose blades in yellow, orange and red."""
+    for a, mat in ((-78, 'yellow'), (-50, 'markorange'), (-22, 'yellow'), (4, 'markred'), (30, 'yellow'), (56, 'markorange'), (84, 'yellow'), (112, 'markorange'), (150, 'markred'), (186, 'markorange'), (222, 'yellow'), (254, 'markorange')):
+        t = math.radians(a)
+        u, v = (math.sin(t), math.cos(t)), (math.cos(t), -math.sin(t))
+        p = [(u[0] * q * r + v[0] * w * r, u[1] * q * r + v[1] * w * r) for q, w in ((.36, -.07), (.36, .07), (.96, .15), (1.02, 0), (.96, -.15))]
+        k.poly(mat, [fr(x + a_, y + b_, d) for a_, b_ in p][::-1])
+        for (a_, b_), (c_, e_) in zip(p, p[1:] + p[:1]):
+            k.quad('panel_grey', fr(x + a_, y + b_, d - .09), fr(x + c_, y + e_, d - .09), fr(x + c_, y + e_, d), fr(x + a_, y + b_, d))
+
+
+def hedge(k, line, width, height, mat='leafcore', sink=.3):
+    """Clipped hedge with rounded shoulders. line holds (x, y, z) of the ground along its middle."""
+    prof = [(-.5, -sink), (-.5, height * .72), (-.36, height * .95), (0, height * 1.02), (.36, height * .95), (.5, height * .72), (.5, -sink)]
+    for (ax, ay, az), (bx, by, bz) in zip(line, line[1:]):
+        l = math.dist((ax, az), (bx, bz))
+        n = (-(bz - az) / l * width, (bx - ax) / l * width)
+        for (o, h), (q, g) in zip(prof, prof[1:]):
+            m = max(1, round(l / 1.4))
+            for i in range(m):
+                t, s = i / m, (i + 1) / m
+                P = lambda u, w, e: (ax + (bx - ax) * u + n[0] * w, ay + (by - ay) * u + e, az + (bz - az) * u + n[1] * w)
+                k.quad(mat, P(t, o, h), P(s, o, h), P(s, q, g), P(t, q, g))
+    for (x, y, z), (qx, _, qz) in ((line[0], line[1]), (line[-1], line[-2])):
+        l = math.dist((x, z), (qx, qz))
+        n = (-(qz - z) / l * width, (qx - x) / l * width)
+        k.poly(mat, [(x + n[0] * o, y + h, z + n[1] * o) for o, h in prof])

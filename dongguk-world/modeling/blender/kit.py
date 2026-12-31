@@ -65,9 +65,10 @@ class Kit:
         """One copy of a thing from props.py. turn is the bearing its front faces, from +z towards +x."""
         self.places.setdefault(name, []).append((x, y, z, turn, size, *tint))
 
-    def sign(self, text, at, turn, width, height, ink='#ffffff', back=None):
-        """Letters centred at a point. turn is the bearing they face, from +z towards +x."""
-        self.signs.append(dict(text=text, at=[round(v, 3) for v in at], turn=turn, size=[width, height], ink=ink, back=back))
+    def sign(self, text, at, turn, width, height, ink='#ffffff', back=None, lie=False):
+        """Letters centred at a point. turn is the bearing they face, from +z towards +x.
+        Letters painted on the ground lie down and are read from that side."""
+        self.signs.append(dict(text=text, at=[round(v, 3) for v in at], turn=turn, size=[width, height], ink=ink, back=back, **(dict(lie=True) if lie else {})))
 
     def label(self, fr, text, x, y, d, width, height, ink='#ffffff', back=None):
         """Letters on a wall frame, centred at x, y and lifted d off the wall."""
@@ -211,6 +212,23 @@ class Kit:
             V.extend(move(p) for p in v)
             F.extend(tuple(i + n for i in q) for q in f)
             T.extend(t)
+
+    def add(self, other, cx=0., cz=0., degrees=0.):
+        """Take over everything another kit made, turned about (cx, cz). Positive angles turn +x towards +z."""
+        a = math.radians(degrees)
+        c, s = math.cos(a), math.sin(a)
+        at = lambda x, z: (cx + (x - cx) * c - (z - cz) * s, cz + (x - cx) * s + (z - cz) * c)
+        lift = lambda p: (lambda q: (q[0], p[1], q[1]))(at(p[0], p[2]))
+        self.merge(other, lift)
+        w, o = self.walk, other.walk
+        w.floors.extend([lift(p) for p in f] for f in o.floors)
+        w.banks.extend([lift(p) for p in f] for f in o.banks)
+        w.posts.extend((*at(x, z), r, top) for x, z, r, top in o.posts)
+        w.walls.extend((top, [at(*p) for p in pts]) for top, pts in o.walls)
+        w.plan.extend((kind, [at(*p) for p in pts]) for kind, pts in o.plan)
+        self.signs.extend(dict(q, at=[round(v, 3) for v in lift(q['at'])], turn=round(q['turn'] - degrees, 2)) for q in other.signs)
+        for name, rows in other.places.items():
+            self.places.setdefault(name, []).extend((*lift(p[:3]), p[3] - a, *p[4:]) for p in rows)
 
     def objects(self, name, smooth=()):
         """One Blender object per material. Faces keep their own corners so edges stay crisp."""
