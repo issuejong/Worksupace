@@ -2,22 +2,21 @@
 
 ## 공개 지도와 학교 관련 자료
 
-[OpenStreetMap 기여자](https://www.openstreetmap.org/copyright)의 건물과 광장, 길 도형을 지역 좌표로 변환했다. ODbL 1.0에 따라 입력 부분집합 [광장](https://dongguk-world.vercel.app/assets/outlines.tsv)과 [주변 보행로와 북·동쪽 건물](https://dongguk-world.vercel.app/assets/paths.tsv)를 공개한다. 보행면, 충돌 판정, 조형물과 건축적 세부는 프로젝트에서 구성했다. [자료별 날짜와 사실 확인](research/evidence.md)을 참고한다. 거리뷰 이미지, 학교 사진, 지도 타일은 배포물에 포함하지 않았다.
+캠퍼스 밖 건물 윤곽은 [OpenStreetMap 기여자](https://www.openstreetmap.org/copyright)의 자료를 지역 좌표로 바꾸고 단순화했다. ODbL 1.0에 따라 웹에서 쓰는 자료를 [주변 건물 좌표](https://dongguk-world.vercel.app/assets/around.tsv)로 공개한다. 만드는 방법은 [around.py](research/around.py)에, 결과는 [around.npz](modeling/blender/around.npz)에 있다.
 
-캠퍼스 밖 건물 윤곽도 같은 지도에서 가져와 단순화했다. 결과는 [around.npz](modeling/blender/around.npz), 만드는 방법은 [around.py](research/around.py)에 있다. 남산과 먼 산의 높이는 [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)(Mapzen, SRTM 등 공개 고도 자료)를 썼다. 교내 높이는 서울특별시 열린데이터광장의 [등고선과 표고점](https://data.seoul.go.kr/dataList/OA-22241/F/1/datasetView.do)을 기준으로 삼았다.
+캠퍼스 안의 건물과 길, 북쪽·서쪽 주택가의 지붕 자리는 카카오맵 스카이뷰(2025년)를 보고 직접 재거나 [코드](research/town.py)로 찾았다. 입면은 학교 누리집과 학교 신문의 사진을 보고 다시 그렸다. 사진과 지도 화면은 치수와 색을 읽고 비교하는 데만 썼고, 이미지는 저장소와 배포물에 넣지 않았다. 보행면, 충돌 판정, 조형물과 건축적 세부는 프로젝트에서 구성했다. [자료별 날짜와 사실 확인](research/evidence.md), [건물별 근거와 추정](research/2026-12-31/campus.md)을 참고한다.
+
+남산과 먼 산의 높이는 [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)(Mapzen, SRTM 등 공개 고도 자료)를 썼다. 교내 높이는 서울특별시 열린데이터광장의 [등고선과 표고점](https://data.seoul.go.kr/dataList/OA-22241/F/1/datasetView.do)을 기준으로 삼았다.
 
 ## Poly Haven 재질
 
-아래 에셋은 [Poly Haven CC0](https://polyhaven.com/license)로 제공된다. WebP로 다시 인코딩한 색상, 요철과 표면 특성 지도를 셰이더에서 함께 사용한다. 석재와 포장재는 현장 재질에 근접하도록 고른 예시다.
+아래 에셋은 [Poly Haven CC0](https://polyhaven.com/license)로 제공된다. WebP로 다시 인코딩한 색상, 요철과 표면 특성 지도를 셰이더에서 함께 사용한다. 명진관 돌벽과 광장 포장, 화강석, 나뭇잎 재질은 [textures.py](modeling/blender/textures.py)와 [leaves.py](modeling/blender/leaves.py)로 직접 그렸고, 판넬 줄눈·콘크리트·쪼갠 돌·바둑판 보도 등은 셰이더가 계산한다.
 
 | 에셋 | 제작자 | 적용 |
 | --- | --- | --- |
-| [Stone Tile Wall](https://polyhaven.com/a/stone_tile_wall), [Granite Tile](https://polyhaven.com/a/granite_tile) | Charlotte Baglioni | 명진관 석벽과 확장 구간의 얇은 석재 마감 |
-| [Concrete Tile Facade](https://polyhaven.com/a/concrete_tile_facade), [Concrete Pavement](https://polyhaven.com/a/concrete_pavement) | Charlotte Baglioni | 본관과 계단, 넓은 보도 |
-| [Grass Ground](https://polyhaven.com/a/grass_ground) | Charlotte Baglioni | 잔디와 격자형 포장의 식생 |
+| [Grass Ground](https://polyhaven.com/a/grass_ground) | Charlotte Baglioni | 잔디, 흙, 숲 바닥 |
+| [Concrete Pavement](https://polyhaven.com/a/concrete_pavement) | Charlotte Baglioni | 시멘트벽과 넓은 보도 |
 | [Granite Wall](https://polyhaven.com/a/granite_wall) | Dimitrios Savva | 옹벽 |
-| [Brushed Concrete](https://polyhaven.com/a/brushed_concrete) | Dimitrios Savva, Dario Barresi | 창턱과 계단 마감 |
-| [Concrete Pavers](https://polyhaven.com/a/concrete_pavers) | Amal Kumar | 광장과 도서관 옆 보도 |
 | [Asphalt 02](https://polyhaven.com/a/asphalt_02), [Bark Brown 01](https://polyhaven.com/a/bark_brown_01), [Red Brick 03](https://polyhaven.com/a/red_brick_03) | Rob Tuytel | 도로, 나무껍질과 벽돌 외벽 |
 | [Kloofendal 48d Partly Cloudy](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | Greg Zaal, Jarod Guest | HDR 상반구를 로그 인코딩하고 일광 방위에 맞춰 배경과 유리에 반영 |
 

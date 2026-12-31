@@ -82,8 +82,8 @@ def haklim(k):
         k.box('sandpanel', x0, x1, TOP, TOP + h, z0, z1, skip='b')
         k.sheet('roofwhite', [(x0 + .3, z0 + .3), (x1 - .3, z0 + .3), (x1 - .3, z1 - .3), (x0 + .3, z1 - .3)], TOP + h + .01)
         if glass:
-            fr = frame(x1, z1, -1, 0)
-            curtain(k, fr, .8, x1 - x0 - .8, TOP + .8, TOP + h - .5, 1.2, 1.2, .05, 'glass_teal', 'alu', .06, .07, 1)
+            for fr, l in ((frame(x0, z1, 1, 0), x1 - x0), (frame(x0, z0, 0, 1), z1 - z0), (frame(x1, z1, 0, -1), z1 - z0)):
+                curtain(k, fr, .35, l - .35, TOP + .7, TOP + h - .35, 1.2, 1.2, .06, 'glass_teal', 'alu', .06, .07, 1)
     for i in range(7):
         k.box('plank', -88 + i * .7, -87.8 + i * .7, TOP + 2.5, TOP + 2.62, -206.4, -202.4)
     for x in (-88, -83.8):

@@ -42,7 +42,7 @@ const finish={
   solar:[25,[.012,.018,.045]],darkgranite:[25,[.045,.05,.055]],terracotta:[0,[.42,.13,.06]],brickdark:[0,[.16,.075,.05]],
   cement:[9,[1.75,1.80,1.85],'walkway','walkway_n'],rosy:[0,[.52,.31,.24]],ochre:[0,[.30,.17,.075]],darkbrick:[12,[.95,.62,.56],'brick','brick_n'],
   sandpanel:[18,[.47,.40,.31]],ribbed:[20,[.66,.67,.68]],ivorytile:[9,[2.6,2.85,3.3],'walkway','wall_n'],mint:[0,[.55,.62,.58]],redpanel:[0,[.30,.03,.03]],yellowtile:[9,[2.7,2.5,1.9],'walkway','wall_n'],
-  fadedwhite:[26,[.52,.50,.46]],poemstone:[31,[.43,.385,.31]],ledgestone:[30,[.40,.375,.33]],hedgecore:[0,[.62,.74,.44],'mass_broad'],
+  fadedwhite:[26,[.52,.50,.46]],poemstone:[31,[.43,.385,.31]],ledgestone:[30,[.40,.375,.33]],creamledge:[30,[.70,.61,.46]],hedgecore:[0,[.62,.74,.44],'mass_broad'],
   charcoal:[18,[.075,.078,.082]],greygranite:[18,[.17,.172,.17]],greystone:[18,[.40,.40,.38]],beigepanel:[18,[.52,.48,.40]],orange:[0,[.62,.20,.035]],
   vermilion:[0,[.40,.045,.028]],jade:[0,[.030,.17,.125]],jadedark:[0,[.012,.085,.055]],dancheong:[0,[.12,.17,.10]],latticework:[0,[.55,1.9,1.5],'mj_lattice'],limeline:[0,[.42,.41,.38]],
   safetynet:[0,[.10,.34,.24]],rustpost:[0,[.22,.075,.045]],tarp:[0,[.03,.12,.42]],polycarbonate:[5,[.07,.075,.075]],gateblue:[0,[.035,.20,.30]],

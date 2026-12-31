@@ -1,16 +1,18 @@
 # 동국대 서울캠퍼스 산책
 
-[팔정도에서 시작](https://dongguk-world.vercel.app/) · [중앙도서관](https://dongguk-world.vercel.app/#library) · [신공학관](https://dongguk-world.vercel.app/#engineering) · [상록원](https://dongguk-world.vercel.app/#sangnokwon) · [정보문화관 P동](https://dongguk-world.vercel.app/#info-p) · [Q동](https://dongguk-world.vercel.app/#info-q) · [학생회관](https://dongguk-world.vercel.app/#student-center) · [검증 기록](research/evidence.md)
+[팔정도에서 시작](https://dongguk-world.vercel.app/) · [정각원](https://dongguk-world.vercel.app/#temple) · [대운동장](https://dongguk-world.vercel.app/#stadium) · [혜화문](https://dongguk-world.vercel.app/#gate) · [정문](https://dongguk-world.vercel.app/#main-gate) · [치수와 근거](research/2026-12-31/campus.md) · [검증 기록](research/evidence.md)
 
-스마트폰 브라우저에서 서울캠퍼스의 야외 구간을 3인칭 또는 1인칭으로 걷는 비공식 3D 웹이다. 설치나 회원가입 없이 WebGL 2와 WebAssembly가 지원되는 브라우저에서 실행할 수 있다. 학교 현황을 일부 반영한 모형이며 실제 이동과 접근성 판단에는 [학교 안내도](https://www.dongguk.edu/campus/map/seoul)를 확인한다. 건물 내부는 탐색 범위에 포함되지 않는다.
+스마트폰 브라우저에서 동국대학교 서울캠퍼스 전체를 3인칭 또는 1인칭으로 걷는 비공식 3D 웹이다. 설치나 회원가입 없이 WebGL 2와 WebAssembly가 지원되는 브라우저에서 실행할 수 있다. 2025년 항공사진과 2026년까지 공개된 사진을 보고 만든 모형이며, 실제 이동과 접근성 판단에는 [학교 안내도](https://www.dongguk.edu/campus/map/seoul)를 확인한다. 건물 내부는 탐색 범위에 포함되지 않는다.
 
-![팔정도에서 명진관을 바라보는 3인칭 화면](research/student/plaza.jpg)
+![팔정도에서 명진관을 바라보는 3인칭 화면](research/2026-12-31/web/plaza.jpg)
 
-| [중앙도서관으로 이동](https://dongguk-world.vercel.app/#library) | [신공학관으로 이동](https://dongguk-world.vercel.app/#engineering) | [상록원으로 이동](https://dongguk-world.vercel.app/#sangnokwon) |
+| [정각원](https://dongguk-world.vercel.app/#temple) | [혜화관 앞 큰길](https://dongguk-world.vercel.app/#hyehwa) | [혜화문](https://dongguk-world.vercel.app/#gate) |
 | --- | --- | --- |
-| ![중앙도서관 산책 화면](research/student/library.jpg) | ![신공학관 산책 화면](research/student/engineering.jpg) | ![상록원 산책 화면](research/student/sangnokwon.jpg) |
+| ![돌계단 아래에서 본 정각원](research/2026-12-31/web/temple.jpg) | ![혜화관과 사회과학관 사이 큰길](research/2026-12-31/web/avenue.jpg) | ![혜화문 기둥과 막아 둔 차도](research/2026-12-31/web/hyehwa-gate.jpg) |
+| [문화관](https://dongguk-world.vercel.app/#culture) | [만해관과 종각](https://dongguk-world.vercel.app/#law) | [학림관](https://dongguk-world.vercel.app/#haklim) |
+| ![이해랑예술극장 입구](research/2026-12-31/web/culture.jpg) | ![종각 옆에서 본 만해관](research/2026-12-31/web/law.jpg) | ![학림관 정면](research/2026-12-31/web/haklim.jpg) |
 
-[건물과 조경의 변경 전후 비교](research/2026-12-14/realism/README.md) · [상공 사진과 거리뷰에서 확인한 내용](research/evidence.md#2026년-12월-14일-상공-사진과-거리뷰-대조)
+화면은 모두 이 웹에서 찍었다. 사진과 나란히 놓고 고친 과정은 [치수와 근거](research/2026-12-31/campus.md)에 적었다. 비교에 쓴 사진은 저작권 때문에 저장소에 넣지 않았다.
 
 ## 처음 걸어보기
 
@@ -29,35 +31,20 @@
 
 터치스크린이 있는 PC에서도 손가락으로 밀 때는 터치 조작이, 마우스로 드래그할 때는 마우스 조작이 적용된다. [시선 회전과 확대·축소 코드](src/main.js)와 [터치·마우스 조작 테스트](tests/mobile.cjs)에서 동작을 확인할 수 있다.
 
-## 팔정도에서 정보문화관과 학생회관까지
+## 갈 수 있는 곳
 
-팔정도에서 지도를 열고 **걸어서 가기 → 학생회관**을 선택한다. 본관과 다향관 사이에서 만해광장을 끼고 내려가면 원흥관 앞을 지나 정보문화관 P동의 곡면 벽돌 외벽이 보인다. 노란 차양이 있는 P동 현관 옆으로 학생회관 앞마당이 이어진다.
+지도와 목록에 있는 29곳은 모두 걸어서 이어진다. 주소 끝에 `#`과 이름을 붙이면 그곳에서 시작한다.
 
-Q동을 보려면 지도에서 **정보문화관 Q동**을 선택한다. P동 앞마당에서 원흥관 쪽 목재 계단으로 돌아가 건물 사이 보행로를 따른다. P동을 관통하거나 앞마당에서 아래층으로 내려가는 지름길은 확인되지 않아 열지 않았다.
-
-| [11 · 정보문화관 P동](https://dongguk-world.vercel.app/#info-p) | [12 · 정보문화관 Q동](https://dongguk-world.vercel.app/#info-q) | [13 · 학생회관](https://dongguk-world.vercel.app/#student-center) |
-| --- | --- | --- |
-| ![정보문화관 P동의 좁고 긴 창과 출입구](research/north/info-p.jpg) | ![정보문화관 Q동의 콘크리트 현관과 유리문](research/north/info-q.jpg) | ![학생회관 앞 주차면에서 본 정면](research/north/student-center.jpg) |
-
-위 화면은 Chrome의 390 × 844 모바일 화면 설정으로 촬영했다. [상공 사진, 거리뷰, 캠퍼스맵과 표고 자료를 대조한 기록](research/evidence.md#정보문화관과-학생회관)을 참고한다.
-
-## 중앙도서관에서 신공학관을 거쳐 상록원까지
-
-1. [중앙도서관](https://dongguk-world.vercel.app/#library)에서 지도를 열고 ‘걸어서 가기’를 선택한 뒤 신공학관을 누른다.
-2. 신공학관을 둘러본 뒤 도서관 정문 쪽으로 돌아온다. 신공학관 앞에서 도서관 뒤편으로 바로 내려가는 왼쪽 샛길은 없다.
-3. 명진관과 도서관 사이의 길을 따라 과학관을 지나면 상록원이 보인다. 과학관과 상록원 사이의 계단이나 주차 구역 끝의 나무 계단으로 올라갈 수 있다.
-
-높이와 계단 단수, 동선은 모델에서 정한 값이다.
-
-[잘못된 연결을 제거한 근거](research/evidence.md#신공학관-앞-왼쪽-갈림길-정정), [2026년 9월 거리뷰와 대조한 부분](research/evidence.md#2026년-9월-거리뷰-대조)과 [스마트폰 화면과 경로 시험](research/2026-12-14/README.md)을 확인할 수 있다.
-
-| 광장 | 확장 구간 |
+| 구역 | 장소 |
 | --- | --- |
-| [팔정도](https://dongguk-world.vercel.app/#plaza) | [중앙도서관](https://dongguk-world.vercel.app/#library) |
-| [명진관](https://dongguk-world.vercel.app/#myeongjin) | [신공학관](https://dongguk-world.vercel.app/#engineering) |
-| [본관](https://dongguk-world.vercel.app/#main) | [상록원](https://dongguk-world.vercel.app/#sangnokwon) |
-| [코끼리상](https://dongguk-world.vercel.app/#elephants) | [과학관](https://dongguk-world.vercel.app/#science) |
-| [건학 120주년 축시비](https://dongguk-world.vercel.app/#monument) | [도서관 계단](https://dongguk-world.vercel.app/#steps) |
+| 광장 | [팔정도](https://dongguk-world.vercel.app/#plaza) · [명진관](https://dongguk-world.vercel.app/#myeongjin) · [본관](https://dongguk-world.vercel.app/#main) · [코끼리상](https://dongguk-world.vercel.app/#elephants) · [건학 120주년 축시비](https://dongguk-world.vercel.app/#monument) · [법학관·만해관](https://dongguk-world.vercel.app/#law) · [다향관](https://dongguk-world.vercel.app/#dahyang) |
+| 남서쪽 | [중앙도서관](https://dongguk-world.vercel.app/#library) · [신공학관](https://dongguk-world.vercel.app/#engineering) · [과학관](https://dongguk-world.vercel.app/#science) · [상록원](https://dongguk-world.vercel.app/#sangnokwon) · [도서관 계단](https://dongguk-world.vercel.app/#steps) · [원흥관](https://dongguk-world.vercel.app/#wonheung) |
+| 북서쪽 | [정보문화관 P동](https://dongguk-world.vercel.app/#info-p) · [Q동](https://dongguk-world.vercel.app/#info-q) · [학생회관](https://dongguk-world.vercel.app/#student-center) · [만해광장](https://dongguk-world.vercel.app/#manhae-square) · [만해동산](https://dongguk-world.vercel.app/#manhae-hill) · [학림관](https://dongguk-world.vercel.app/#haklim) · [체육관](https://dongguk-world.vercel.app/#gym) · [후문](https://dongguk-world.vercel.app/#back-gate) |
+| 동쪽 | [정각원](https://dongguk-world.vercel.app/#temple) · [동국백년비](https://dongguk-world.vercel.app/#century) · [혜화관](https://dongguk-world.vercel.app/#hyehwa) · [사회과학관·경영관](https://dongguk-world.vercel.app/#social) · [문화관·학술관](https://dongguk-world.vercel.app/#culture) · [대운동장](https://dongguk-world.vercel.app/#stadium) · [혜화문](https://dongguk-world.vercel.app/#gate) · [정문](https://dongguk-world.vercel.app/#main-gate) |
+
+- 신공학관 앞에서 도서관 뒤편으로 바로 내려가는 왼쪽 샛길은 없다. 도서관 정문 쪽으로 돌아가야 한다. [연결을 없앤 근거](research/evidence.md#신공학관-앞-왼쪽-갈림길-정정)
+- 정보문화관 P동을 관통하거나 앞마당에서 아래층으로 내려가는 길도 확인되지 않아 열지 않았다.
+- 로터스관 자리는 2026년 모습대로 공사장이고, 혜화문은 차가 다니지 못하게 막혀 있다.
 
 ## 실행과 검증
 
@@ -70,16 +57,28 @@ npm run dev
 ```
 
 - `npm run build`로 정적 파일을 만든 뒤 `npm run preview`로 번들을 확인한다. `node tests/production.mjs`는 로컬 dist와 공개 사이트의 HTML, 모델, 렌더러, 경로와 출처 파일을 비교한다.
-- 개발 서버의 [34개 보행자 시야](http://localhost:5173/tests/route-views.html)에서 경사, 가림과 바닥을 비교한다. [10분 반복 측정](http://localhost:5173/tests/benchmark.html?seconds=600&mobile=1)은 탭을 전면에 둔 채 실행한다. 측정값은 해당 탭의 출력과 콘솔에서만 확인할 수 있다.
+- 시험은 파일별로 나눠 동시에 돌릴 수 있다. `route-a`, `route-b`, `route-c`가 29곳 사이의 모든 길을 실제 이동 함수로 걷는다.
+- 개발 서버의 [29곳 도착 화면](http://localhost:5173/tests/route-views.html)에서 경사, 가림과 바닥을 한 번에 본다. `http://localhost:5173/tests/photo-views.html?at=x,y,z,방향,위아래,기울기&f=초점거리`로 사진과 같은 구도를 만든다. [10분 반복 측정](http://localhost:5173/tests/benchmark.html?seconds=600&mobile=1)은 탭을 전면에 둔 채 실행한다. 측정값은 해당 탭의 출력과 콘솔에서만 확인할 수 있다.
 - Chrome이 있는 환경에서 `npm install --prefix tests` 후 `node tests/mobile.cjs https://dongguk-world.vercel.app/ /tmp/dgu-mobile`로 캐시를 비운 첫 조작 시간, 터치, 확대, 가로 회전과 경로 안내를 점검한다. [시험 결과와 비교 화면](research/2026-12-14/README.md)에 기기 조건을 기록했다.
 
 ## 모델과 렌더러 수정
 
-1. 작업 전 프로젝트 기획과 [현황 조사](research/evidence.md)에서 날짜, 자료별 재사용 범위와 실측 여부를 확인한다. 범위가 달라지면 근거와 결정 이유를 함께 갱신한다.
-2. C++17 컴파일러를 준비하고 `npm run model`을 실행한다. [팔정도와 건축물](modeling/campus.cpp), [남서쪽 보행면과 건물](modeling/south.hpp), [세부 입면과 가로 시설물](modeling/frontages.hpp), [만해광장 옆 내리막](modeling/north-road.hpp), [정보문화관과 학생회관](modeling/north.hpp)이 모델, 경로 입력, 압축 파일을 만든다. 이동·충돌 코드만 바꿔도 `npm run paths`를 실행해 경로와 검증용 해시를 갱신한다.
-3. `npm run renderer`로 [C++ 렌더러](renderer/renderer.cpp)를 `public/assets/walk.wasm`에 다시 빌드한다. WebAssembly 대상이 포함된 clang 15 이상만 있으면 된다. [구현과 성능 제한](renderer/README.md)을 참고한다.
-4. 팔정도, 명진관, 본관과 배경은 [Blender 코드](modeling/blender/build.py)로 만든다. `npm run zones -- plaza`처럼 구역 이름(`plaza`, `center`, `around`)을 주면 `public/assets`의 압축 모델과 `src`의 보행 데이터를 갱신한다. 새 구역은 [zones.js](src/zones.js)에 재질을, [paths.js](src/paths.js)와 [world.js](src/world.js)에 이름을 더한다. 치수는 [기준표](research/2026-12-31/README.md)와 [전체 평면](research/2026-12-31/campus.md)을 따른다. 사진과 같은 구도는 `tests/photo-views.html`에서 확인한다.
-5. 재질을 다시 압축할 때는 `python3 modeling/materials.py`로 원본을 받고 Poly Haven 체크섬을 대조한다. 이후 `npm install --prefix modeling`과 `npm run materials`를 실행한다. 원본 재질 폴더와 압축 전 GLB는 Git에서 제외한다. [출처와 변경 사항](CREDITS.md)을 확인한다.
+1. 작업 전 [전체 평면과 높이](research/2026-12-31/campus.md), [팔정도와 명진관 기준](research/2026-12-31/README.md), [이전 조사](research/evidence.md)에서 날짜와 측정·추정 여부를 확인한다. 범위가 달라지면 근거와 결정 이유를 함께 갱신한다.
+2. 건물과 땅은 모두 Blender 5.2의 [파이썬 코드](modeling/blender/build.py)로 만든다. `npm run zones -- east`처럼 구역 이름을 주면 `public/assets`의 압축 모델과 `src`의 보행 자료를 함께 만들고 길찾기를 갱신한다. 이름을 빼면 일곱 구역을 세 개씩 동시에 만든다. 모양을 잡는 동안에는 `DRAFT=1 npm run zones -- --only-models east`로 음영 계산과 길찾기를 건너뛴다.
+
+| 구역 | 만드는 코드 | 내용 |
+| --- | --- | --- |
+| `ground` | [layout.py](modeling/blender/layout.py), [terrain.py](modeling/blender/terrain.py), [woods.py](modeling/blender/woods.py), [marks.py](modeling/blender/marks.py), [town.py](modeling/blender/town.py) | 도로와 비탈, 계단, 나무, 차선과 주차된 차, 주변 주택가 |
+| `plaza` | [plaza.py](modeling/blender/plaza.py), [myeongjin.py](modeling/blender/myeongjin.py), [monuments.py](modeling/blender/monuments.py), [flora.py](modeling/blender/flora.py) | 팔정도, 명진관, 조형물 |
+| `center` | [bongwan.py](modeling/blender/bongwan.py), [lawhall.py](modeling/blender/lawhall.py) | 본관, 법학관·만해관, 다향관 |
+| `south` | [library.py](modeling/blender/library.py), [science.py](modeling/blender/science.py), [engineering.py](modeling/blender/engineering.py), [wonheung.py](modeling/blender/wonheung.py) | 중앙도서관, 과학관, 상록원, 신공학관, 남산학사, 원흥관 |
+| `north` | [info.py](modeling/blender/info.py), [student.py](modeling/blender/student.py), [haklim.py](modeling/blender/haklim.py), [manhae.py](modeling/blender/manhae.py) | 정보문화관, 학생회관, 계산관, 학림관, 체육관, 만해광장, 후문 |
+| `east` | [hyehwa.py](modeling/blender/hyehwa.py), [social.py](modeling/blender/social.py), [culture.py](modeling/blender/culture.py), [temple.py](modeling/blender/temple.py), [gates.py](modeling/blender/gates.py), [stadium.py](modeling/blender/stadium.py) | 혜화관, 사회과학관·경영관, 문화관, 학술관, 박물관, 정각원, 종각, 두 문, 대운동장 |
+| `around` | [around.py](modeling/blender/around.py) | 남산, 시가지, 먼 산 |
+
+3. 길과 건물 윤곽은 [layout.py](modeling/blender/layout.py) 한 곳에 있다. 재질은 [zones.js](src/zones.js)에 이름을 더하고, 되풀이하는 나무·차·가로등은 [props.py](modeling/blender/props.py)와 [cars.py](modeling/blender/cars.py)에 한 번만 만든 뒤 `kit.put`으로 놓는다. 이동·충돌 코드나 장소 목록만 바꿨을 때는 `npm run paths`를 실행한다.
+4. `npm run renderer`로 [C++ 렌더러](renderer/renderer.cpp)를 `public/assets/walk.wasm`에 다시 빌드한다. WebAssembly 대상이 포함된 clang 15 이상만 있으면 된다. [구현과 성능 제한](renderer/README.md)을 참고한다.
+5. 재질을 다시 압축할 때는 `python3 modeling/materials.py`로 원본을 받고 Poly Haven 체크섬을 대조한다. 이후 `npm install --prefix modeling`과 `npm run materials`를 실행한다. `mj_`로 시작하는 재질은 [textures.py](modeling/blender/textures.py)가 직접 그린다. 원본 재질 폴더는 Git에서 제외한다. [출처와 변경 사항](CREDITS.md)을 확인한다.
 
 ## 학생 캐릭터
 

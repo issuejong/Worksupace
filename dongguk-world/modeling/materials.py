@@ -6,20 +6,14 @@ import subprocess
 
 originals={
     'granite':('granite_wall',('Diffuse',)),
-    'path':('concrete_pavers',('Diffuse',)),
     'grass':('grass_ground',('Diffuse',)),
-    'tile':('concrete_tile_facade',('Diffuse',)),
     'asphalt':('asphalt_02',('Diffuse',)),
     'bark':('bark_brown_01',('Diffuse',)),
-    'ashlar':('stone_tile_wall',('Diffuse','nor_gl','arm')),
     'wall':('granite_wall',('nor_gl',)),
-    'pavers':('concrete_pavers',('nor_gl','arm')),
     'road':('asphalt_02',('nor_gl','arm')),
     'lawn':('grass_ground',('nor_gl',)),
     'brick':('red_brick_03',('Diffuse','nor_gl')),
     'walkway':('concrete_pavement',('Diffuse','nor_gl')),
-    'slab':('brushed_concrete',('Diffuse',)),
-    'polished':('granite_tile',('Diffuse','nor_gl')),
 }
 def fetch(url):
     return subprocess.check_output(['curl','-A','DonggukWalk AssetBuild/1.0','-fsSL','--retry','2','--max-time','40',url])

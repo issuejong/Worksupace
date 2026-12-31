@@ -162,7 +162,7 @@ def back_gate(k):
     y = -36.7
     fr = frame(-158.3, -249.1, -1, 0)                  # x runs west for someone who looks up from the street
     L = 6.7
-    k.bar('ledgestone', fr, 0, L, y - 1, y + 2.75, -.5, 0, back=True)
+    k.bar('creamledge', fr, 0, L, y - 1, y + 2.75, -.5, 0, back=True)
     k.label(fr, 'dongguk', 1.95, y + 1.95, .12, 3.3, 1.05, '#8a8478')
     k.label(fr, 'UNIVERSITY', 1.95, y + 1.12, .12, 3.3, .66, '#8a8478')
     emblem(k, fr, 4.75, y + 1.6, 1.08, .2)
