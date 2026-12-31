@@ -228,6 +228,10 @@ void postPass(){
   bindArray(0);triangle();
 }
 } // namespace
+#ifndef __wasi__
+// The WASI SDK adds its own start function. There is nothing to construct here.
+PUBLIC(_initialize) void initialize(){}
+#endif
 PUBLIC(start) void start(int mobile,int maxTex,int white){
   r.sun=normalize({52,78.f,-47});r.eco=mobile;
   int shadow=maxTex<2048?1024:2048;

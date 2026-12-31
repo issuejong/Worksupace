@@ -1,5 +1,6 @@
 #pragma once
-#include <cmath>
+// Compiles to a single f32.sqrt, so the module needs no C library.
+inline float root(float x){return __builtin_sqrtf(x);}
 struct V3 {
   float x,y,z;
   V3 operator+(V3 a) const {return {x+a.x,y+a.y,z+a.z};}
@@ -8,7 +9,7 @@ struct V3 {
 };
 inline float dot(V3 a,V3 b){return a.x*b.x+a.y*b.y+a.z*b.z;}
 inline V3 cross(V3 a,V3 b){return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};}
-inline V3 normalize(V3 a){return a*(1.f/sqrtf(dot(a,a)));}
+inline V3 normalize(V3 a){return a*(1.f/root(dot(a,a)));}
 struct Matrix {
   float e[16];
   static Matrix identity(){return {{1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1}};}
@@ -30,7 +31,7 @@ struct Frustum {
       const int k=i/2; const float s=(i%2==0?1.f:-1.f);
       const auto m=v.e;
       V3 n{m[3]+s*m[k],m[7]+s*m[k+4],m[11]+s*m[k+8]};
-      float f=1.f/sqrtf(dot(n,n));
+      float f=1.f/root(dot(n,n));
       planes[i]={n*f,(m[15]+s*m[k+12])*f};
     }
   }

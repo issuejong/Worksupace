@@ -41,7 +41,7 @@ Set cluster(float* attributes,unsigned* indices,uint n){
     auto& g=grid[i];
     if(g.count==0)continue;
     V3 mid=(g.high+g.low)*.5f,span=g.high-mid;
-    all[count++]={mid,sqrtf(dot(span,span)),offset,g.count,i/(SIDE*SIDE)};
+    all[count++]={mid,root(dot(span,span)),offset,g.count,i/(SIDE*SIDE)};
     g.start=offset;offset+=g.count;
   }
   for(unsigned i=0;i<n;i+=3){
