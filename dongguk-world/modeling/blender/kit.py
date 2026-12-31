@@ -55,6 +55,7 @@ class Kit:
         self.parts = defaultdict(lambda: ([], [], []))     # material -> vertices, faces, uvs
         self.walk = Walk()
         self.extra = []                                    # finished objects, such as sculpture
+        self.bake = True                                   # measure sky visibility
 
     def poly(self, mat, pts, uv=None):
         v, f, t = self.parts[mat]

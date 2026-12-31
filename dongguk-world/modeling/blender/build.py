@@ -23,7 +23,7 @@ import numpy as np
 from kit import Walk
 
 ASSETS = HERE.parents[1] / 'public/assets'
-ZONES = dict(plaza=('myeongjin', 'plaza', 'monuments', 'flora'))
+ZONES = dict(plaza=('myeongjin', 'plaza', 'monuments', 'flora'), around=('around',))
 REACH = 4.5                                       # metres that count towards sky visibility
 LIMIT = 65000                                     # vertices per mesh, so indices stay 16 bit
 
@@ -207,19 +207,34 @@ def survey(zone, walk):
 def build(zone):
     start = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    cards, obs, walk = {}, [], Walk()
+    cards, obs, walk, bake = {}, [], Walk(), False
     for name in ZONES[zone]:
         made = importlib.import_module(name).build()
         for mat, c in getattr(made, 'cards', {}).items():
             cards.setdefault(mat, []).extend(c)
         obs += made.objects(name) + made.extra
         walk.merge(made.walk)
+        bake |= made.bake
     bpy.context.view_layer.update()
     groups = {}
     for ob in obs:
         groups.setdefault(ob.data.materials[0].name, []).append(corners(ob))
     groups = {k: [np.concatenate(a) for a in zip(*v)] for k, v in groups.items()}
     print('MODEL', round(time.time() - start, 1), 's')
+    groups = light(groups, start) if bake else {k: (upright(p), upright(q), t, np.ones(len(p))) for k, (p, q, t, _) in groups.items()}
+    pack(zone, groups, cards)
+    if walk.floors or walk.plan:
+        survey(zone, walk)
+    print('DONE', round(time.time() - start, 1), 's')
+
+
+def upright(a):
+    """Blender axes back to metres with y up."""
+    return np.column_stack([a[:, 0], a[:, 2], -a[:, 1]])
+
+
+def light(groups, start):
+    """Sky visibility per corner. Turns faces that look into the masonry and drops buried ones."""
     p, q, way = (np.concatenate([g[i] for g in groups.values()]) for i in (0, 1, 3))
     # Close to the corner, well inside the face, and behind it. Trim often buries the corner itself.
     s = np.concatenate([p + way * .1 + q * .012, p + way * .42 + q * .012, p + way * .1 - q * .012])
@@ -242,13 +257,9 @@ def build(zone):
         keep = np.repeat((ao.max(1) > 0) | ~small, 3)
         hidden += (~keep).sum() // 3
         q = np.where(np.repeat(flip, 3)[:, None], -q, q)
-        # Back to metres with y up.
-        turn = lambda a: np.column_stack([a[:, 0], a[:, 2], -a[:, 1]])
-        groups[k] = (turn(p)[keep], turn(q)[keep], t[keep], ao.ravel()[keep])
+        groups[k] = (upright(p)[keep], upright(q)[keep], t[keep], ao.ravel()[keep])
     print('HIDDEN', hidden, 'triangles dropped,', turned, 'turned')
-    pack(zone, groups, cards)
-    survey(zone, walk)
-    print('DONE', round(time.time() - start, 1), 's')
+    return groups
 
 
 if __name__ == '__main__':
