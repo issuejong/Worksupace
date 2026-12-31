@@ -44,7 +44,7 @@ inline Matrix camera(V3 eye,V3 forward,V3 up){
   V3 z=normalize(forward)*-1.f,x=normalize(cross(up,z)),y=cross(z,x);
   return {{x.x,y.x,z.x,0,x.y,y.y,z.y,0,x.z,y.z,z.z,0,-dot(x,eye),-dot(y,eye),-dot(z,eye),1}};
 }
-inline Matrix lens(float sx,float sy,float shift,float n=.075f,float f=565.f){
+inline Matrix lens(float sx,float sy,float shift,float n=.075f,float f=3000.f){
   float a=(f+n)/(n-f),b=2.f*f*n/(n-f);
   return {{sx,0,0,0,0,sy,0,0,0,shift,a,-1,0,0,b,0}};
 }

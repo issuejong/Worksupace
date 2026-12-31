@@ -28,6 +28,9 @@ void main(){
   vec3 cloud=c/(.92+c)*1.32;
   vec3 sky=mix(vec3(.71,.843,.992),cloud,smoothstep(.0,.31,e));
   sky*=mix(vec3(.9,.96,1.),vec3(.56,.79,1.),smoothstep(.11,.74,e)*(1.-smoothstep(.29,.82,cloud.r)));
+  // Deepen the clear part to a July afternoon and leave the clouds white.
+  float blue=1.-smoothstep(.56,.92,sky.r/max(sky.b,.01));
+  sky*=mix(vec3(1.),mix(vec3(.66,.83,.94),vec3(.44,.67,.98),smoothstep(.02,.36,e)),blue);
   sky+=vec3(1.,.84,.62)*(.115*pow(mu,8.)+.38*pow(mu,550.)+3.7*pow(mu,3200.));
   frag=vec4(sky,1.);
 })";
@@ -55,14 +58,14 @@ precision highp float;
 uniform sampler2D image;
 uniform int cutout;
 in vec2 uv;
-void main(){if(cutout==1 && texture(image,uv).a<.41)discard;}
+void main(){if(cutout==1 && texture(image,uv,-.7).a<.41)discard;}
 )";
 constexpr auto LIT_V=R"(#version 300 es
 precision highp float;
 layout(location=0) in vec3 pos;
 layout(location=1) in vec3 norm;
 layout(location=2) in vec2 UV;
-layout(location=3) in vec3 tint;
+layout(location=3) in vec4 tint;
 layout(location=4) in mat4 instance;
 layout(location=8) in vec3 instanceColor;
 out vec3 local;
@@ -70,6 +73,7 @@ uniform mat4 vp,model;
 )" STUDENT_SKIN R"(
 out vec3 wpos,wn,albedo;
 out vec2 uv;
+out float sky;
 void main(){
   mat4 m=model*instance;
   if(weights.x>0.)m=m*skin();
@@ -78,7 +82,7 @@ void main(){
   // Inverse transpose for the orthogonal, non-uniformly scaled instances.
   vec3 s=vec3(dot(a[0],a[0]),dot(a[1],a[1]),dot(a[2],a[2]));
   wn=normalize(a*(norm/max(s,vec3(.000001))));
-  local=pos;uv=UV;wpos=v.xyz;albedo=tint*instanceColor;
+  local=pos;uv=UV;wpos=v.xyz;albedo=tint.rgb*tint.rgb*instanceColor;sky=tint.a;
   gl_Position=vp*v;
 })";
 #undef STUDENT_SKIN
@@ -87,8 +91,9 @@ precision highp float;
 precision highp sampler2DShadow;
 in vec3 wpos,wn,albedo,local;
 in vec2 uv;
+in float sky;
 out vec4 frag;
-uniform vec3 eye,base,sun,walker;
+uniform vec3 eye,base,sun,walker,area;
 uniform mat4 light0,light1,light2;
 uniform sampler2DShadow region,detail,person;
 uniform sampler2D image,turf,normalMap,armMap,groundShade;
@@ -109,15 +114,16 @@ float ridgeNoise(vec2 uv){
   return mix(mix(hash(p),hash(p+vec2(1.,0.)),t.x),
              mix(hash(p+vec2(0.,1.)),hash(p+vec2(1.)),t.x),t.y);
 }
-vec3 forest(vec3 p,vec3 bark,float d){
-  vec2 coord=vec2(dot(p.xz,vec2(.82,.57))+.31*p.y,p.y);
-  float g=ridgeNoise(coord*.074)*.52+ridgeNoise(coord*.16)*.28+
-          ridgeNoise(coord*.57)*.13+ridgeNoise(coord*1.21)*.07;
-  float canopy=ridgeNoise(coord*vec2(2.,1.3));
-  vec3 green=mix(vec3(.027,.076,.058),vec3(.163,.236,.111),smoothstep(.2,.86,g));
-  vec3 local=mix(green,bark,.3)*(.62+.81*canopy);
-  float haze=.30+.62*smoothstep(86.,390.,d)+.067*(1.-smoothstep(-5.,27.,p.y));
-  return mix(local,vec3(.51,.645,.769),haze);
+// Wooded slopes seen from afar: crowns some eight metres wide, lit by the sun, fading with
+// distance. far is the haze already between here and mountains drawn nearer than they are.
+vec3 forest(vec3 p,vec3 n,float far,float d){
+  vec2 coord=vec2(p.x+.42*p.z,1.7*p.y+.31*p.z-.12*p.x)/7.4;
+  float crown=ridgeNoise(coord)*.55+ridgeNoise(coord*2.3+5.)*.30+ridgeNoise(coord*.37)*.15;
+  float stand=ridgeNoise(p.xz*.013+3.)*.6+ridgeNoise(p.xz*.041)*.4;
+  vec3 green=mix(vec3(.022,.041,.019),vec3(.178,.245,.080),smoothstep(.24,.80,crown));
+  green*=mix(vec3(.78,.94,.98),vec3(1.12,1.04,.86),smoothstep(.3,.72,stand));
+  float haze=far+(1.-far)*(1.-exp(-d/4600.));
+  return mix(green*(.50+.95*max(0.,dot(n,sun))),mix(vec3(.30,.40,.43),vec3(.335,.505,.745),min(1.,far*1.15)),haze);
 }
 vec3 tone(vec3 x){
   // Preserve chroma and detail in shadowed cloth before rolling off highlights.
@@ -132,14 +138,14 @@ bool inView(vec3 p){return all(lessThan(abs(p-.5),vec3(.498)));}
 // give footpaths contact shade at trunks and planter edges without screen halos.
 float skylineAO(vec3 p,vec3 n){
   vec3 surface=p+n*.157;
-  vec2 cell=vec2(surface.x+90.,4.-surface.z)/400.+.5;
+  vec2 cell=vec2(surface.x-area.x,area.y-surface.z)/area.z+.5;
   if(any(greaterThan(abs(cell-.5),vec2(.489))))return 1.;
   vec2 q=vec2(.947,.322);
   float occ=0.;
   for(int k=0;k<8;k++){
     float r=k<4?.35:1.24;
     vec2 d=q*r;
-    float h=(.5-texture(canopy,cell+d/400.).r)*180.-surface.y;
+    float h=(.5-texture(canopy,cell+d/area.z).r)*180.-surface.y;
     float weight=saturate(.78*n.y+dot(q,n.xz*vec2(1.,-1.))+.27);
     occ+=weight*smoothstep(r*.13,r*1.47,h)*(1.-.64*smoothstep(2.,10.,h));
     q=mat2(-.7374,.6755,-.6755,-.7374)*q;
@@ -191,15 +197,15 @@ vec3 stoneBlocks(vec3 color,vec2 st,vec2 scale,float width,float contrast,out fl
   grout=max(joint.x,joint.y);
   return color*(.91+.17*hash(floor(block)))*(1.-grout*contrast);
 }
-// The far city is an original atmospheric backdrop, not survey data.
+// Town around the campus. Footprints are mapped, windows are a pattern.
 vec3 city(vec3 p,vec3 n,vec3 tint,float dist){
   vec2 cell=vec2(abs(n.x)>.6?p.z:p.x,p.y)/vec2(1.9,3.18);
   vec2 q=fract(cell);
   float pane=step(.17,q.x)*step(q.x,.88)*step(.3,q.y)*step(q.y,.9);
   float seed=hash(floor(cell));
   vec3 a=mix(tint,vec3(.123,.19,.24)*(.5+.8*seed),pane*step(abs(n.y),.72));
-  a*=.45+.69*max(0.,dot(sun,n));
-  return mix(a,vec3(.667,.779,.911),.23+.72*smoothstep(48.,303.,dist));
+  a*=.40+1.05*max(0.,dot(sun,n));
+  return mix(a,vec3(.36,.52,.72),1.-exp(-dist/2100.));
 }
 vec3 room(vec3 view,vec3 n){
   vec2 tangent=normalize(n.zx*vec2(1.,-1.));
@@ -230,10 +236,11 @@ void main(){
   vec3 V=delta/max(.01,d);
   if(dot(N,V)<.0)N=-N;
   if(kind==8){
-    frag=vec4(forest(wpos,albedo,d),1.);return;
+    frag=vec4(forest(wpos,N,base.r,d),1.);return;
   }
   if(kind==15){frag=vec4(city(wpos,N,albedo*base,d),1.);return;}
-  vec4 map=mapped==1?texture(image,uv):vec4(1.);
+  // Leaves keep a sharper level than filtering asks for. Otherwise a spray melts into one blob.
+  vec4 map=mapped==1?texture(image,uv,kind==6?-1.1:0.):vec4(1.);
   vec3 color=albedo*base*map.rgb;
   float rough=.83,amb=1.,metal=.0;
   float bump=dot(color,vec3(.3,.6,.1)),amt=.0;
@@ -317,12 +324,13 @@ void main(){
     }else{metal=.76;rough=.18;}
   }else if(kind==6){
     if(map.a<.35)discard;
+    // Leaves right in front of the lens dissolve instead of filling the screen.
+    if(d<2.2&&hash(gl_FragCoord.xy)>smoothstep(.7,2.2,d))discard;
     // A rounded branch normal helps neighbouring cutouts read as one crown.
     vec2 radial=uv*2.-1.;
-    vec3 bent=vec3(radial.x*.13,.83+radial.y*.21,radial.x*-.22);
-    N=normalize(bent+wn*.165);
-    color=mix(vec3(dot(color,vec3(.28,.57,.15))),color,.88);
-    color*=.76+.34*radial.y+.35*dot(radial,radial);rough=.95;
+    vec3 bent=vec3(radial.x*.13,.36+radial.y*.24,radial.x*-.22);
+    N=normalize(bent+wn*.80);
+    color*=.86+.20*radial.y+.22*dot(radial,radial);rough=.95;
   }else if(kind==7){
     color+=vec3(.028,.022,.019);amt=.016;rough=.93;
   }else if(kind==9){
@@ -440,16 +448,18 @@ void main(){
   float k=(rough+1.)*(rough+1.)*.125;
   float G=.25/max(.002,(NoL*(1.-k)+k)*(NoV*(1.-k)+k));
   vec3 energy=F*G*D;
-  vec3 direct=(color*(1.-metal)*(1.-F)/pi+energy)*vec3(3.57,3.32,2.96)*NoL*sh;
+  vec3 direct=(color*(1.-metal)*(1.-F)/pi+energy)*vec3(4.10,3.80,3.30)*NoL*sh;
   if(baking==0&&d<58.&&kind!=6&&kind!=14&&kind!=5){
     float ao=skylineAO(wpos,N);
     amb*=mix(ao,1.,smoothstep(31.,58.,d));
     direct*=mix(.65,1.,ao);
   }
+  // Blue skylight from above, warm light returned by sunlit paving from below.
   float hemi=.5+.5*N.y;
-  vec3 indirect=mix(vec3(.279,.219,.179),vec3(.337,.465,.638),hemi);
-  indirect*=mix(.76,1.056,sh);
-  vec3 result=direct+color*indirect*amb;
+  vec3 indirect=mix(vec3(.375,.317,.247),vec3(.331,.437,.585),hemi);
+  indirect*=mix(.80,1.03,sh);
+  amb*=.20+.80*pow(sky,.82);
+  vec3 result=direct*mix(.80,1.,smoothstep(0.,.32,sky))+color*indirect*amb;
   if(kind==6){
     float through=pow(saturate(dot(-V,sun)),2.);
     result+=color*vec3(.79,.845,.39)*(.23+through)*(.62+.38*sh);
@@ -470,7 +480,7 @@ void main(){
     result+=textureLod(probe,reflect(-V,N),1.26).rgb*(.085+.39*pow(1.-NoV,3.));
   }
   if(kind==1||kind==3||kind==4||kind==9||kind==27){
-    float coverage=texture(groundShade,(wpos.xz+vec2(260.,205.))/400.).r;
+    float coverage=texture(groundShade,(wpos.xz-area.xy)/area.z+.5).r;
     result*=mix(1.,coverage,smoothstep(.48,.85,N.y));
   }
   // Contact softens around the soles as the walker steps off each riser.
@@ -479,8 +489,8 @@ void main(){
     float r2=dot(feet,feet);
     result*=1.-.52*exp(-15.*r2)-.18*exp(-2.3*r2);
   }
-  float fog=1.-exp(-.0000062*d*d);
-  vec3 colorOut=mix(tone(result*1.07),vec3(.677,.783,.92),fog);
+  float fog=1.-exp(-d*d/(d+240.)*.00042);
+  vec3 colorOut=mix(tone(result*1.42),vec3(.42,.62,.88),fog);
   frag=vec4(colorOut,1.);
 })";
 }

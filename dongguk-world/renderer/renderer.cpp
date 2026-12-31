@@ -42,11 +42,12 @@ struct Frame {
     if(shadow)depthOnly();
     else if(cube){
       image.init(CUBE,LINEAR,false);
-      for(int i=0;i<6;i++)allocate(FACE+i,RGBA8,w,h,RGBA,BYTE);
+      for(int i=0;i<6;i++)allocate(FACE+i,SRGB8_ALPHA8,w,h,RGBA,BYTE);
       attach(COLOR0,FACE,image.handle);
     }else{
       image.init(TEX,LINEAR,false);
-      allocate(TEX,RGBA8,w,h,RGBA,BYTE);
+      // Shaders write linear light. An sRGB target spends its eight bits on the shadows.
+      allocate(TEX,SRGB8_ALPHA8,w,h,RGBA,BYTE);
       attach(COLOR0,TEX,image.handle);
     }
     check();fbo(0);
@@ -76,7 +77,16 @@ struct Mesh {
     bindArray(vao);
     visibility::Run r;
     if(parts.size)r.render(parts,model,f,eye,pass);
-    else{r.length=count;r.submit(instances);}
+    else{
+      int copies=instances;
+      if(kind==6&&instances>200&&pass!=1){
+        // Far crowns keep their outline with fewer cards.
+        const V3 d=center-eye;
+        const float away=root(dot(d,d))-radius;
+        if(away>45)copies=int(instances*(away>180?.34f:45.f/away*.88f+.12f));
+      }
+      r.length=count;r.submit(copies);
+    }
     return r;
   }
 };
@@ -90,6 +100,7 @@ struct {
   Texture fallbackCube,white,grass,skyTexture,groundShade;
   Matrix wideLight,nearLight,playerLight;
   V3 sun{},detailOrigin{},probeOrigin{};
+  V3 area{};                            // centre x, centre z and width of the campus square
   Program lit,cast,post,sky;
   int svp,smodel,scut,sbones,lbones;
   int lvp,lmodel,leye,lwalker,lbase,lkind,lmap,l0,l1,l2,lbake,ldata;
@@ -124,6 +135,7 @@ void setupShaders(){
   one(l.slot("normalMap"),6);one(l.slot("armMap"),7);one(l.slot("canopy"),8);one(l.slot("groundShade"),9);
   r.ldata=l.slot("surfaceData");
   three(l.slot("sun"),r.sun.x,r.sun.y,r.sun.z);
+  three(l.slot("area"),r.area.x,r.area.y,r.area.z);
   two(l.slot("texel"),1.f/r.wide.width,1.f/r.near.width);
   auto& p=r.post;
   p.start(gpu::FULL,gpu::POST);
@@ -232,14 +244,20 @@ void postPass(){
 // The WASI SDK adds its own start function. There is nothing to construct here.
 PUBLIC(_initialize) void initialize(){}
 #endif
-PUBLIC(start) void start(int mobile,int maxTex,int white){
-  r.sun=normalize({52,78.f,-47});r.eco=mobile;
-  int shadow=maxTex<2048?1024:2048;
+PUBLIC(start) void start(int mobile,int maxTex,int white,float centreX,float centreZ,float width){
+  // An early July afternoon: azimuth 255 degrees, 48 degrees high, as in the reference photograph.
+  // The plaza axis (+z) points to 197.7 degrees and the sky image has its sun at the same height.
+  r.sun=normalize({-.5633f,.7431f,.3610f});r.eco=mobile;
+  r.area={centreX,centreZ,width};
+  visibility::originX=centreX;visibility::originZ=centreZ;visibility::cellSize=width/visibility::SIDE;
+  visibility::reach=mobile?78:135;
+  int shadow=maxTex<2048?1024:mobile||maxTex<4096?2048:4096;
   r.wide.init(shadow,shadow,true);
-  int local=mobile?1536:shadow;
+  int local=mobile?1536:2048;
   if(local>maxTex)local=1024;
   r.near.init(local,local,true);
   r.character.init(384,384,true);
+  if(shadow>2048)shadow=2048;
   r.skyline.init(shadow,shadow,true,false,true);
   int face=mobile?192:320;
   r.cube.init(face,face,false,true);
@@ -267,9 +285,9 @@ PUBLIC(staging) unsigned char* staging(){return scratch;}
 PUBLIC(capacity) uint capacity(){return CAPACITY;}
 PUBLIC(mesh) int mesh(uint verts,uint indices,int copies,int kind,ID tex,ID normal,ID arm,
                       int dynamic,int shadow,float cr,float cg,float cb,float x,float y,float z,float radius){
-  // Staging record: position3, normal3, UV2, color3 | indices | model16, color3 per instance.
-  const uint vbytes=verts*44,ibytes=indices*4,cbytes=copies*76;
-  if(r.total>=MAX_MESHES||verts>CAPACITY/44||indices>CAPACITY/4||unsigned(copies)>CAPACITY/76||
+  // Staging record: position3, packed normal, UV2, packed tint and sky | indices | model16, color3 per instance.
+  const uint vbytes=verts*28,ibytes=indices*4,cbytes=copies*76;
+  if(r.total>=MAX_MESHES||verts>CAPACITY/28||indices>CAPACITY/4||unsigned(copies)>CAPACITY/76||
      vbytes+ibytes+cbytes>CAPACITY || copies<1 || !indices || indices%3)return -1;
   const auto* index=reinterpret_cast<const uint*>(scratch+vbytes);
   for(uint i=0;i<indices;i++)if(index[i]>=verts)return -1;
@@ -281,14 +299,14 @@ PUBLIC(mesh) int mesh(uint verts,uint indices,int copies,int kind,ID tex,ID norm
   m.base={cr,cg,cb};m.center={x,y,z};m.radius=radius;
   buffer(VERTEX,newBuffer());
   data(VERTEX,vbytes,scratch,STATIC);
-  attr(0,3,FLOAT,44,0,0);attr(1,3,FLOAT,44,12,0);attr(2,2,FLOAT,44,24,0);attr(3,3,FLOAT,44,32,0);
+  attr(0,3,FLOAT,false,28,0,0);attr(1,3,SIGNED,true,28,12,0);attr(2,2,FLOAT,false,28,16,0);attr(3,4,BYTE,true,28,24,0);
   if(!dynamic&&copies==1&&kind!=8&&kind!=16&&kind!=17){
     m.parts=visibility::cluster(reinterpret_cast<float*>(scratch),reinterpret_cast<uint*>(scratch+vbytes),indices);
   }
   buffer(ELEMENT,newBuffer());data(ELEMENT,ibytes,scratch+vbytes,STATIC);
   buffer(VERTEX,newBuffer());data(VERTEX,cbytes,scratch+vbytes+ibytes,STATIC);
-  for(int i=0;i<4;i++)attr(4+i,4,FLOAT,76,16*i,1);
-  attr(8,3,FLOAT,76,64,1);
+  for(int i=0;i<4;i++)attr(4+i,4,FLOAT,false,76,16*i,1);
+  attr(8,3,FLOAT,false,76,64,1);
   bindArray(0);
   return int(r.total++);
 }
@@ -298,7 +316,7 @@ PUBLIC(skin) int skin(uint id,uint count){
   bindArray(r.meshes[id].vao);
   buffer(VERTEX,newBuffer());
   data(VERTEX,count*32,scratch,STATIC);
-  attr(9,4,FLOAT,32,0,0);attr(10,4,FLOAT,32,16,0);
+  attr(9,4,FLOAT,false,32,0,0);attr(10,4,FLOAT,false,32,16,0);
   bindArray(0);
   return 1;
 }
@@ -325,9 +343,10 @@ PUBLIC(frame) void frame(float x,float y,float z,float dx,float dy,float dz,
   r.drawCount=r.faces=0;
   enable(DEPTH_TEST);
   if(r.initial){
-    r.wideLight=sunProjection({-90,-6,4},r.sun,232,540);
+    const float half=r.area.z*.5f;
+    r.wideLight=sunProjection({r.area.x,-4,r.area.y},r.sun,half*1.16f,half*3.4f);
     depthPass(r.wideLight,r.wide,false);
-    Matrix top={{1.f/200,0,0,0,0,0,-1.f/90,0,0,-1.f/200,0,0,90.f/200,4.f/200,0,1}};
+    Matrix top={{1/half,0,0,0,0,0,-1.f/90,0,0,-1/half,0,0,-r.area.x/half,r.area.y/half,0,1}};
     depthPass(top,r.skyline,false);
   }
   V3 delta=walker-r.detailOrigin;

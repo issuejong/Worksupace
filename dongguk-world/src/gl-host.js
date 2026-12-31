@@ -41,8 +41,8 @@ export function host(gl,images){
     newBuffer:()=>id(gl.createBuffer()),
     buffer:(t,i)=>gl.bindBuffer(t,table[i]),
     data:(t,n,p,h)=>gl.bufferData(t,new Uint8Array(memory.buffer,p,n),h),
-    attr(i,n,t,stride,byteOffset,divisor){
-      gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,t,false,stride,byteOffset)
+    attr(i,n,t,normalized,stride,byteOffset,divisor){
+      gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,t,!!normalized,stride,byteOffset)
       gl.vertexAttribDivisor(i,divisor)
     },
     newTexture:()=>id(gl.createTexture()),

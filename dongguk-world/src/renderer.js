@@ -1,6 +1,9 @@
 import {Matrix4,Vector3,RepeatWrapping} from 'three'
 import {host} from './gl-host.js'
 
+// Square of ground covered by the wide shadow map, the height field and the contact mask.
+export const area={x:20,z:20,size:640}
+
 const types={path:1,granite:2,grass:3,asphalt:4,glass:5,lit:5,bark:7,tile:9,metal:10,brass:10,limestone:11,brick:12}
 const identity=new Matrix4(),center=new Vector3(),direction=new Vector3()
 
@@ -16,11 +19,12 @@ export async function renderer(gl,mobile){
   const base=gpu.staging()
   const staging=new Float32Array(gpu.memory.buffer,base,gpu.capacity()/4)
   const u32=new Uint32Array(gpu.memory.buffer,base,gpu.capacity()/4)
+  const u8=new Uint8Array(gpu.memory.buffer,base,gpu.capacity())
   const white=document.createElement('canvas')
   white.width=white.height=2
   const pen=white.getContext('2d');pen.fillStyle='white';pen.fillRect(0,0,2,2)
   images.push(white)
-  gpu.start(+mobile,gl.getParameter(gl.MAX_TEXTURE_SIZE),gpu.texture(0,0,0,0,0))
+  gpu.start(+mobile,gl.getParameter(gl.MAX_TEXTURE_SIZE),gpu.texture(0,0,0,0,0),area.x,area.z,area.size)
   function upload(t){
     if(!t)return 0
     if(!textures.has(t)){
@@ -33,16 +37,20 @@ export async function renderer(gl,mobile){
   function add(o){
     const g=o.geometry,mat=o.material,dynamic=o.userData.actor===true
     const pos=g.attributes.position,normal=g.attributes.normal
-    const uv=g.attributes.uv,tint=g.attributes.color
+    const uv=g.attributes.uv,tint=g.attributes.color,sky=g.attributes.sky
     const vertices=pos.count,index=g.index,num=index?index.count:vertices
     const copies=o.isInstancedMesh?o.count:1
-    if(vertices*11+num+19*copies>staging.length)throw Error('Mesh exceeds staging memory '+o.name)
+    if(vertices*7+num+19*copies>staging.length)throw Error('Mesh exceeds staging memory '+o.name)
     let at=0
     for(let i=0;i<vertices;i++){
       staging[at++]=pos.getX(i);staging[at++]=pos.getY(i);staging[at++]=pos.getZ(i)
-      staging[at++]=normal?normal.getX(i):0;staging[at++]=normal?normal.getY(i):1;staging[at++]=normal?normal.getZ(i):0
+      // Normals are signed bytes. Tints are square roots so that dark colours keep their steps.
+      const n=at++*4
+      u8[n]=normal?Math.round(normal.getX(i)*127):0;u8[n+1]=normal?Math.round(normal.getY(i)*127):127;u8[n+2]=normal?Math.round(normal.getZ(i)*127):0;u8[n+3]=0
       staging[at++]=uv?uv.getX(i):0;staging[at++]=uv?uv.getY(i):0
-      staging[at++]=tint?tint.getX(i):1;staging[at++]=tint?tint.getY(i):1;staging[at++]=tint?tint.getZ(i):1
+      const c=at++*4
+      for(let k=0;k<3;k++)u8[c+k]=tint?Math.min(255,Math.round(Math.sqrt(Math.max(0,tint.getComponent(i,k)))*255)):255
+      u8[c+3]=sky?Math.round(sky.getX(i)*255):255
     }
     if(index){u32.set(index.array,at);at+=num}
     else for(let j=0;j<num;j++)u32[at++]=j

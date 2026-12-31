@@ -21,7 +21,7 @@ extern "C" {
   ID    newBuffer() GLIMPORT(newBuffer);
   void  buffer(GLenum,ID) GLIMPORT(buffer);
   void  data(GLenum,uint,const void*,GLenum) GLIMPORT(data);
-  void  attr(int,int,GLenum,int,int,int) GLIMPORT(attr);
+  void  attr(int,int,GLenum,bool,int,int,int) GLIMPORT(attr);
   ID    newTexture() GLIMPORT(newTexture);
   void  active(GLenum) GLIMPORT(active);
   void  bind(GLenum,ID) GLIMPORT(bind);
@@ -55,7 +55,7 @@ constexpr GLenum WRAP_S=0x2802, WRAP_T=0x2803, WRAP_R=0x8072, MAG=0x2800, MIN=0x
 constexpr GLenum LINEAR=0x2601, MIPMAP=0x2703, NEAREST=0x2600, CLAMP=0x812f, REPEAT=0x2901;
 constexpr GLenum COMPARE=0x884c, COMPARE_REF=0x884e;
 constexpr GLenum RGB8=0x8051, RGBA8=0x8058, SRGB8_ALPHA8=0x8c43, RGBA=0x1908;
-constexpr GLenum DEPTH24=0x81a6, DEPTH=0x1902, BYTE=0x1401, UINT=0x1405;
+constexpr GLenum DEPTH24=0x81a6, DEPTH=0x1902, BYTE=0x1401, SIGNED=0x1400, UINT=0x1405;
 constexpr GLenum COLOR0=0x8ce0, DEPTH_ATTACHMENT=0x8d00;
 constexpr GLenum DEPTH_BIT=0x100, COLOR_BIT=0x4000;
 constexpr GLenum OFFSET_FILL=0x8037, DEPTH_TEST=0xb71, CULL=0xb44, BACK=0x405, LEQUAL=0x203, LESS=0x201;

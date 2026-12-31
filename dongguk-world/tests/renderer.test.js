@@ -28,17 +28,17 @@ function device(){
   const instance=new WebAssembly.Instance(module,{gl,wasi_snapshot_preview1:{random_get:()=>0}})
   const gpu=instance.exports
   gpu._initialize()
-  gpu.start(1,4096,gpu.texture(0,0,0,0,0))
+  gpu.start(1,4096,gpu.texture(0,0,0,0,0),0,0,640)
   gpu.resize(585,1266,1)
   const base=gpu.staging()
   const buf=new Float32Array(gpu.memory.buffer,base,gpu.capacity()/4)
-  const indices=new Uint32Array(gpu.memory.buffer,base+3*44,3)
+  const indices=new Uint32Array(gpu.memory.buffer,base+3*28,3)
   const identity=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]
   const add=(actor=0,z=4,kind=0)=>{
-    buf.fill(0,0,55)
-    for(let i=0;i<3;i++)buf.set([i-1,i%2,z,0,0,1,0,0,1,1,1],i*11)
+    buf.fill(0,0,43)
+    for(let i=0;i<3;i++)buf.set([i-1,i%2,z],i*7)
     indices.set([0,1,2])
-    buf.set([...identity,1,1,1],36)
+    buf.set([...identity,1,1,1],24)
     return gpu.mesh(3,3,1,kind,0,0,0,actor,1,1,1,1,0,0,z,1)
   }
   const frame=x=>{

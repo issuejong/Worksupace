@@ -10,7 +10,7 @@ uniform vec2 pixel;
 uniform float strength;
 float luma(vec3 c){return dot(c,vec3(.299,.587,.114));}
 float distanceAt(vec2 uv){
-  const float near=.075,far=565.;
+  const float near=.075,far=3000.;
   float z=texture(zbuffer,uv).r;
   return (near*far)/(far-z*(far-near));
 }
