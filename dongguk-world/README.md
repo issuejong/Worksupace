@@ -77,8 +77,9 @@ npm run dev
 
 1. 작업 전 프로젝트 기획과 [현황 조사](research/evidence.md)에서 날짜, 자료별 재사용 범위와 실측 여부를 확인한다. 범위가 달라지면 근거와 결정 이유를 함께 갱신한다.
 2. C++17 컴파일러를 준비하고 `npm run model`을 실행한다. [팔정도와 건축물](modeling/campus.cpp), [남서쪽 보행면과 건물](modeling/south.hpp), [세부 입면과 가로 시설물](modeling/frontages.hpp), [만해광장 옆 내리막](modeling/north-road.hpp), [정보문화관과 학생회관](modeling/north.hpp)이 모델, 경로 입력, 압축 파일을 만든다. 이동·충돌 코드만 바꿔도 `npm run paths`를 실행해 경로와 검증용 해시를 갱신한다.
-3. [WASI SDK](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-35) 35.0 기준으로 `WASI_SDK_PATH=/path/to/wasi-sdk npm run renderer`를 실행하면 [C++ 렌더러](renderer/renderer.cpp)가 `public/assets/walk.wasm`으로 빌드된다. [구현과 성능 제한](renderer/README.md)을 참고한다.
-4. 재질을 다시 압축할 때는 `python3 modeling/materials.py`로 원본을 받고 Poly Haven 체크섬을 대조한다. 이후 `npm install --prefix modeling`과 `npm run materials`를 실행한다. 원본 재질 폴더와 압축 전 GLB는 Git에서 제외한다. [출처와 변경 사항](CREDITS.md)을 확인한다.
+3. `npm run renderer`로 [C++ 렌더러](renderer/renderer.cpp)를 `public/assets/walk.wasm`에 다시 빌드한다. WebAssembly 대상이 포함된 clang 15 이상만 있으면 된다. [구현과 성능 제한](renderer/README.md)을 참고한다.
+4. 팔정도, 명진관, 본관과 배경은 [Blender 코드](modeling/blender/build.py)로 만든다. `npm run zones -- plaza`처럼 구역 이름(`plaza`, `center`, `around`)을 주면 `public/assets`의 압축 모델과 `src`의 보행 데이터를 갱신한다. 새 구역은 [zones.js](src/zones.js)에 재질을, [paths.js](src/paths.js)와 [world.js](src/world.js)에 이름을 더한다. 치수는 [기준표](research/2026-12-31/README.md)와 [전체 평면](research/2026-12-31/campus.md)을 따른다. 사진과 같은 구도는 `tests/photo-views.html`에서 확인한다.
+5. 재질을 다시 압축할 때는 `python3 modeling/materials.py`로 원본을 받고 Poly Haven 체크섬을 대조한다. 이후 `npm install --prefix modeling`과 `npm run materials`를 실행한다. 원본 재질 폴더와 압축 전 GLB는 Git에서 제외한다. [출처와 변경 사항](CREDITS.md)을 확인한다.
 
 ## 학생 캐릭터
 

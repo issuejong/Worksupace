@@ -4,6 +4,8 @@
 
 [OpenStreetMap 기여자](https://www.openstreetmap.org/copyright)의 건물과 광장, 길 도형을 지역 좌표로 변환했다. ODbL 1.0에 따라 입력 부분집합 [광장](https://dongguk-world.vercel.app/assets/outlines.tsv)과 [주변 보행로와 북·동쪽 건물](https://dongguk-world.vercel.app/assets/paths.tsv)를 공개한다. 보행면, 충돌 판정, 조형물과 건축적 세부는 프로젝트에서 구성했다. [자료별 날짜와 사실 확인](research/evidence.md)을 참고한다. 거리뷰 이미지, 학교 사진, 지도 타일은 배포물에 포함하지 않았다.
 
+캠퍼스 밖 건물 윤곽도 같은 지도에서 가져와 단순화했다. 결과는 [around.npz](modeling/blender/around.npz), 만드는 방법은 [around.py](research/around.py)에 있다. 남산과 먼 산의 높이는 [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)(Mapzen, SRTM 등 공개 고도 자료)를 썼다. 교내 높이는 서울특별시 열린데이터광장의 [등고선과 표고점](https://data.seoul.go.kr/dataList/OA-22241/F/1/datasetView.do)을 기준으로 삼았다.
+
 ## Poly Haven 재질
 
 아래 에셋은 [Poly Haven CC0](https://polyhaven.com/license)로 제공된다. WebP로 다시 인코딩한 색상, 요철과 표면 특성 지도를 셰이더에서 함께 사용한다. 석재와 포장재는 현장 재질에 근접하도록 고른 예시다.
