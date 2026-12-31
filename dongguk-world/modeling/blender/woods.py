@@ -5,6 +5,7 @@ import random
 
 import numpy as np
 
+import layout
 from kit import Kit
 from terrain import AROUND, CX, CZ, GRID, LOW, REACH, ground
 
@@ -51,6 +52,9 @@ def build():
     leafy = [-1] + [names.index(n) for n in ('park', 'school lawn south')]
     wood = np.isin(g.label, leafy)
     walked = np.isin(g.label, [i for i, s in enumerate(g.shapes) if not s['soft']]) | (g.label == -2)
+    for d in layout.DECKS:                                 # nothing grows through a platform
+        x, z = [p[0] for p in d['pts']], [p[1] for p in d['pts']]
+        wood[(g.X > min(x) - 2.5) & (g.X < max(x) + 2.5) & (g.Z > min(z) - 2.5) & (g.Z < max(z) + 2.5)] = False
     gap = ring(~wood, 14)                                  # to anything that is not forest floor
     near = ring(walked, 24)                                # to anything people pass
     cell = lambda x, z: (int(round((z - LOW[1]) / GRID)), int(round((x - LOW[0]) / GRID)))

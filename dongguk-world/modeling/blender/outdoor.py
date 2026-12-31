@@ -38,6 +38,13 @@ def flight(k, s, g):
                 line[i][2] = near[0]
     L, R = edges(line, s['width'])
     mat, stone = s['mat'], s['mat'] == 'granite'
+    centre = lambda i, t: (line[i][0] + (line[i + 1][0] - line[i][0]) * t, line[i][1] + (line[i + 1][1] - line[i][1]) * t)
+
+    def foot(p, i, t, y):
+        """Where the side of a step ends: a little below the soil beside it."""
+        c = centre(i, t)
+        l = math.dist(p, c) or 1
+        return min(y - .95, g.y(p[0] + (p[0] - c[0]) / l * .5, p[1] + (p[1] - c[1]) / l * .5, y) - .4)
     mix = lambda a, b, t: (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
     for i in range(len(line) - 1):
         (x, z, y), (v, w, h) = line[i], line[i + 1]
@@ -48,7 +55,7 @@ def flight(k, s, g):
             k.quad(mat, (a[0], y, a[1]), (b[0], y, b[1]), (d[0], h, d[1]), (c[0], h, c[1]))
             k.walk.floor([a, b, d, c], [y, y, h, h])
             for p, q in ((a, c), (b, d)):
-                k.quad('retain', (p[0], y - 1, p[1]), (q[0], h - 1, q[1]), (q[0], h, q[1]), (p[0], y, p[1]))
+                k.quad('retain', (p[0], foot(p, i, 0, y), p[1]), (q[0], foot(q, i, 1, h), q[1]), (q[0], h, q[1]), (p[0], y, p[1]))
             continue
         n = max(1, math.ceil(abs(rise) / .172))
         for j in range(n):
@@ -64,7 +71,7 @@ def flight(k, s, g):
                 o = (E(t0 + .05 / l) if rise > 0 else E(t1 - .05 / l))
                 k.quad('nosing', (p[0], top + .003, p[1]), (q[0], top + .003, q[1]), (o[1][0], top + .003, o[1][1]), (o[0][0], top + .003, o[0][1]))
             for u, o in ((a, c), (b, d)):
-                k.quad('retain' if stone else mat, (u[0], lev - .95, u[1]), (o[0], lev - .95, o[1]), (o[0], lev, o[1]), (u[0], lev, u[1]))
+                k.quad('retain' if stone else mat, (u[0], foot(u, i, t0, lev), u[1]), (o[0], foot(o, i, t1, lev), o[1]), (o[0], lev, o[1]), (u[0], lev, u[1]))
     if s['cheek'] and stone:
         inner = edges(line, s['width'] + .02)
         outer = edges(line, s['width'] + .5)
@@ -74,14 +81,14 @@ def flight(k, s, g):
                 p, q, u, v = a[i], a[i + 1], b[i], b[i + 1]
                 k.quad('granite', (p[0], y, p[1]), (q[0], h, q[1]), (v[0], h, v[1]), (u[0], y, u[1]))
                 for e, f in ((p, q), (u, v)):
-                    k.quad('granite', (e[0], y - 1.5, e[1]), (f[0], h - 1.5, f[1]), (f[0], h, f[1]), (e[0], y, e[1]))
+                    k.quad('granite', (e[0], min(y - 1.5, foot(e, i, 0, y)), e[1]), (f[0], min(h - 1.5, foot(f, i, 1, h)), f[1]), (f[0], h, f[1]), (e[0], y, e[1]))
             for i in (0, -1):
                 y, p, u = line[i][2] + .2, a[i], b[i]
                 k.quad('granite', (p[0], y - 1.5, p[1]), (u[0], y - 1.5, u[1]), (u[0], y, u[1]), (p[0], y, p[1]))
     inset = edges(line, s['width'] - .16)
     for name, side in zip(('left', 'right'), inset):
         if s['rail'] in ('both', name):
-            railing(k, [(p[0], q[2] + .02, p[1]) for p, q in zip(side, line)], .92, 'alu' if stone else 'steel', 1.7, 1)
+            railing(k, [(p[0], q[2] + .02, p[1]) for p, q in zip(side, line)], .92, s.get('tone') or ('alu' if stone else 'steel'), 1.7, 1)
 
 
 def deck(k, d, g):

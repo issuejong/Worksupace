@@ -26,12 +26,25 @@ class Tree(Grove):
             super().card(*q)
         return self
 
+    def core(self, mat, c, r, rows=5, sides=9, low=-1.):
+        """Uneven middle of a clump, so that no round ball shows between the leaves."""
+        a0, n = math.asin(low), max(1, round(math.tau * max(r[0], r[2]) / 1.5))
+        bump = {(i, j): self.r.uniform(.72, 1.22) for i in range(rows + 1) for j in range(sides)}
+
+        def P(i, j):
+            t, a, b = a0 + (math.pi / 2 - a0) * i / rows, (j + .5 * (i % 2)) * math.tau / sides, bump[i, 0 if i in (0, rows) else j % sides]
+            return c[0] + r[0] * b * math.cos(t) * math.cos(a), c[1] + r[1] * b * math.sin(t), c[2] + r[2] * b * math.cos(t) * math.sin(a)
+        for i in range(rows):
+            for j in range(sides):
+                q, t = [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)], [(j * n / sides, i * .6), (j * n / sides, i * .6 + .6), ((j + 1) * n / sides, i * .6 + .6), ((j + 1) * n / sides, i * .6)]
+                self.poly(mat, q[:2] + q[3:] if i == rows - 1 else q, t[:2] + t[3:] if i == rows - 1 else t)
+
     def crown(self, leaf, core, blobs, count, size, flat=1., loose=.26):
         """blobs are (x, y, z, radius, height, shade). The first ones also get an opaque middle."""
         cy = sum(b[1] for b in blobs) / len(blobs)
         for i, (x, y, z, r, h, shade, solid) in enumerate(blobs):
             if solid:
-                self.core(core, (x, y, z), (r * .56, h * .56, r * .56), 4 if i == 0 else 3, 8 if i == 0 else 6, -.8)
+                self.core(core, (x, y, z), (r * .50, h * .52, r * .50), 4 if i == 0 else 3, 8 if i == 0 else 6, -.8)
             n = max(5, round(count * r * r))
             out = (x, (y - cy) * .8 + .4, z)
             self.clump(leaf, (x, y, z), (r, h, r), n, size, out if x or z else (0, 1, 0), -.86, shade, loose, flat)
@@ -54,7 +67,7 @@ def broad(seed, h, R, low=.30, rings=((.40, .60, 5, .46), (.60, .70, 6, .44), (.
             if i < 2 and j % 2 == 0:
                 q = top(max(low, t - .22))
                 k.trunk([q, ((q[0] + p[0]) / 2, (q[1] + p[1]) / 2 + .1, (q[2] + p[2]) / 2), p], .05 + h * .006, .03, 'twig', 4)
-    k.crown(leaf, 'leafdark', blobs, 4.4, size)
+    k.crown(leaf, 'leafdark', blobs, 5.2, size)
     return k.finish()
 
 

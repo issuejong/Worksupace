@@ -38,8 +38,10 @@ const finish={
   stepstone:[9,[1.15,1.10,1.0],'mj_paver','mj_paver_n'],bench:[9,[1.05,1.0,.92],'mj_panel','mj_panel_n'],cobble:[9,[1.25,1.22,1.15],'mj_lattice','mj_lattice_n'],
   checker:[9,[1.10,1.08,1.05],'mj_paver','mj_paver_n'],flagstone:[23,[.42,.40,.37]],playground:[24,[.40,.36,.29]],sand:[24,[.46,.39,.28]],
   turf:[3,[.42,1.10,.55],'grass','lawn_n'],track:[24,[.33,.095,.055]],brickwall:[12,[1.73,1.11,.96],'brick','brick_n'],tile:[0,[.10,.105,.115]],roofgreen:[0,[.12,.27,.21]],
-  channel:[20,[.20,.42,.38]],panel_white:[18,[.74,.74,.72]],soffit:[18,[.60,.59,.56]],roofrust:[0,[.36,.14,.10]],roofrose:[0,[.45,.27,.22]],banner:[0,[.10,.07,.20]],cloth:[0,[.72,.72,.70]],
-  leafdark:[28,[.17,.20,.12],'mass_broad'],pinedark:[28,[.27,.31,.20],'mass_pine'],
+  railblue:[10,[.085,.22,.34]],peach:[0,[.62,.45,.34]],louvre:[0,[.52,.33,.11]],louvre_lilac:[0,[.40,.24,.42]],metalpanel:[25,[.42,.40,.37]],
+  solar:[25,[.012,.018,.045]],darkgranite:[25,[.045,.05,.055]],terracotta:[0,[.42,.13,.06]],brickdark:[0,[.16,.075,.05]],
+  exposed:[19,[.52,.50,.455]],channel:[20,[.20,.42,.38]],panel_white:[18,[.74,.74,.72]],soffit:[18,[.60,.59,.56]],roofrust:[0,[.36,.14,.10]],roofrose:[0,[.45,.27,.22]],banner:[0,[.10,.07,.20]],cloth:[0,[.72,.72,.70]],
+  leafdark:[28,[.23,.27,.15],'mass_broad'],pinedark:[28,[.27,.31,.20],'mass_pine'],
   leaf_ginkgo:[6,[1.08,1.1,1.04],'leaf_ginkgo'],leaf_pine:[6,[1.95,1.95,1.3],'leaf_pine'],
   leaf_broad:[6,[1,1,1],'leaf_broad'],leaf_hedge:[6,[.92,.98,.74],'leaf_hedge']
 }

@@ -69,6 +69,11 @@ class Kit:
         """Letters centred at a point. turn is the bearing they face, from +z towards +x."""
         self.signs.append(dict(text=text, at=[round(v, 3) for v in at], turn=turn, size=[width, height], ink=ink, back=back))
 
+    def label(self, fr, text, x, y, d, width, height, ink='#ffffff', back=None):
+        """Letters on a wall frame, centred at x, y and lifted d off the wall."""
+        a, b = fr(x, y, d), fr(x, y, d + 1)
+        self.sign(text, a, round(math.degrees(math.atan2(b[0] - a[0], b[2] - a[2])), 2), width, height, ink, back)
+
     def poly(self, mat, pts, uv=None):
         v, f, t = self.parts[mat]
         n = len(v)
