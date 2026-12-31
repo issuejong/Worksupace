@@ -86,6 +86,8 @@ def build():
     parapet(k, pts, TOP, .7, .4, 'panel_grey', 'roofleaf')
     k.quad('soffit', (216, FIRST - .2, 24), (230.5, FIRST - .2, 24), (230.5, FIRST - .2, 45), (216, FIRST - .2, 45))
     # Recessed entrance at the corner: steps, piers and a stone flank.
+    for a, b, c, d in ((230.45, 45, 230.45, 41.6), (219.4, 24.2, 216, 24.2)):
+        k.quad('sandpanel', (a, G - 1, b), (c, G - 1, d), (c, FIRST - .2, d), (a, FIRST - .2, b))
     for s in range(4):
         k.box('granite', 215.6 + s * .36, 230.6, G - .6, G + .15 * (s + 1), 24.2 + 0 * s, 45.4 - s * .36, skip='b')
     for x, z in ((217.1, 43.9), (217.1, 34.4), (217.1, 25.4), (224.2, 43.9), (229.6, 43.9)):

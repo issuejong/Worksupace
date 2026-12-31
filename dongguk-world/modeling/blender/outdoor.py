@@ -195,6 +195,18 @@ def emblem(k, fr, x, y, r, d=.1):
             k.quad(mat, fr(x + a_, y + b_, d - .16), fr(x + c_, y + e_, d - .16), fr(x + c_, y + e_, d), fr(x + a_, y + b_, d))
 
 
+def board(k, fr, x, y, d, title, w=.94, h=2.9):
+    """Name board of a building: grey-brown panel under a white head with the mark of the university."""
+    k.bar('boardgrey', fr, x - w / 2, x + w / 2, y - .4, y + h - .62, d - .1, d, back=True)
+    k.bar('panel_white', fr, x - w / 2 - .02, x + w / 2 + .02, y + h - .62, y + h, d - .12, d + .02, back=True)
+    k.label(fr, 'dongguk', x - .12, y + h - .24, d + .04, w * .6, .2, '#6b6460')
+    k.label(fr, 'UNIVERSITY', x - .12, y + h - .42, d + .04, w * .6, .14, '#6b6460')
+    emblem(k, fr, x + w * .3, y + h - .32, .13, d + .05)
+    k.label(fr, title, x, y + h - .98, d + .02, w * .88, .22, '#ffffff', '#6f6660')
+    p, _, q = fr(x, 0, d)
+    k.walk.post(p, q, .5, y + h)
+
+
 def hedge(k, line, width, height, mat='leafcore', sink=.3):
     """Clipped hedge with rounded shoulders. line holds (x, y, z) of the ground along its middle."""
     prof = [(-.5, -sink), (-.5, height * .72), (-.36, height * .95), (0, height * 1.02), (.36, height * .95), (.5, height * .72), (.5, -sink)]

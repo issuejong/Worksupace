@@ -123,8 +123,8 @@ def octets(a):
     return ((d << 1) ^ (d >> 7)).astype('u1').tobytes()
 
 
-def scale(a):
-    lo, hi = a.min(0), a.max(0)
+def scale(a, box=None):
+    lo, hi = box or (a.min(0), a.max(0))
     span = np.maximum(hi - lo, 1e-6)
     return np.rint((a - lo) / span * 65535).astype('u2'), [round(float(v), 5) for v in (*lo, *span)]
 
@@ -144,13 +144,15 @@ def split(p):
     return done
 
 
-def streams(groups, meshes, body):
-    """Append the vertex and index streams of every material and describe them in meshes."""
+def streams(groups, meshes, body, shared=True):
+    """Append the vertex and index streams of every material and describe them in meshes. Materials share one
+    lattice, so that corners which meet stay together after rounding."""
     tris = 0
+    lattice = (np.min([g[0].min(0) for g in groups.values()], 0), np.max([g[0].max(0) for g in groups.values()], 0)) if shared else None
     for name, (p, q, t, ao) in sorted(groups.items()):
         for part in split(p):
             i = (part[:, None] * 3 + np.arange(3)).ravel()
-            P, box = scale(p[i])
+            P, box = scale(p[i], lattice)
             T, tile = scale(t[i])
             N = np.rint(q[i] * 127).astype('i1')
             A = np.rint(np.clip(ao[i], 0, 1) * 255).astype('u1')
@@ -176,7 +178,7 @@ def streams(groups, meshes, body):
 
 def pack(zone, groups, cards, signs, props):
     info, body = dict(version=1, zone=zone, meshes=[], leaves=[], props=[], signs=signs), []
-    tris = streams(groups, info['meshes'], body)
+    tris = streams(groups, info['meshes'], body, zone != 'around')      # the hills reach too far for one lattice
     for name, c in sorted(cards.items()):
         c = np.array(c, 'f8')
         c = c[np.lexsort((np.floor(c[:, 2] / 6), np.floor(c[:, 0] / 6)))]

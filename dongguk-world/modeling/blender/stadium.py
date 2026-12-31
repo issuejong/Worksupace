@@ -152,12 +152,47 @@ def practice(k):
             k.bar('fencegreen', fr, 0, l, y + h - .03, y + h + .03, -.03, .03, back=True)
     k.box('orange', 191.6, 204, y, y + 3.1, 128.6, 130.9, skip='b')          # yellow school bus parked at the edge
     k.box('glass', 191.55, 204.05, y + 1.4, y + 2.4, 128.55, 130.95, skip='tb')
+    sculpture(k)
+
+
+def sculpture(k):
+    """Studio of the sculptors, two white concrete storeys with a gallery along the north and west sides.
+    After photographs of 2026-08-30."""
+    from facade import edges, glazing, parapet
+    from outdoor import railing
     pts = [(184.5, 187.5), (244.5, 186), (244.5, 196), (184.5, 198.5)]
-    from facade import edges, parapet, punched
-    for fr, L in edges(pts):
-        n = max(1, round(L / 4.4))
-        punched(k, fr, L, -18, -8.4, [(L * (j + .5) / n - 1.4, L * (j + .5) / n + 1.4, -11.6, -9.6) for j in range(n)], 'cement', -.2, 3, (.35,), 'glass', 'steel')
-    parapet(k, pts, -8.4, .4, .3, 'cement', 'roofgreen')
+    g, up, roof = -14., -10.7, -7.5
+    for i, (fr, L) in enumerate(edges(pts)):
+        n = max(1, round(L / 5.))
+        w = L / n
+        rows = ((g + .3, g + 2.6), (up + .5, up + 2.3)) if i in (0, 3) else ((up + .8, up + 2.2),)
+        holes = [(j * w + .7, (j + 1) * w - .7, c, d) for j in range(n) for c, d in rows]
+        k.wall('exposed', fr, 0, L, -20, roof, holes, cell=5.)
+        for h in holes:
+            glazing(k, fr, *h, 4, (h[2] + .7,), -.12, 'glass', 'steel', .06, .06, 1)
+        if i not in (0, 3):
+            continue
+        out = 2.6
+        a, b = (-.1, L + out) if i == 0 else (-out, L + .1)       # both arms meet in the north-western corner
+        for y, t in ((up, .75), (roof + .5, .55)):
+            k.bar('whitewall', fr, a, b, y - t, y + .18, -.1, out, back=True)
+        for j in range(n + 1):
+            x = min(max(j * w, .3), L - .3)
+            k.bar('whitewall', fr, x - .28, x + .28, g - 4, roof, out - .5, out + .05, back=True)
+        for y in (up + .18, roof + .68):
+            line = [fr(x, y, out - .1) for x in ((a + .1, L + out - .1) if i == 0 else (-out + .1, b - .1))]
+            railing(k, line, 1.1, 'alu', 1.7, 3)
+    # Block wall with a red coping along the lane.
+    line = [(172.6, 162, -16.6), (175.1, 172, -15.2), (181., 182.2, -13.6)]
+    for (a, b, y), (c, d, h) in zip(line, line[1:]):
+        k.quad('whitestone', (a, y - 2, b), (c, h - 2, d), (c, h + 1.1, d), (a, y + 1.1, b))
+        k.quad('whitestone', (a + .3, y - 4, b), (c + .3, h - 4, d), (c + .3, h + 1.1, d), (a + .3, y + 1.1, b))
+        k.quad('redpanel', (a - .05, y + 1.18, b), (c - .05, h + 1.18, d), (c + .35, h + 1.18, d), (a + .35, y + 1.18, b))
+        k.quad('redpanel', (a - .05, y + 1.05, b), (c - .05, h + 1.05, d), (c - .05, h + 1.18, d), (a - .05, y + 1.18, b))
+    # Yellow letters on the western gallery.
+    k.sign('DONGGUKSCULPTURE', (181.8, up + 1.05, 190.6), -90, 4.4, .66, '#d9a72a')
+    parapet(k, pts, roof, .5, .3, 'whitewall', 'roofgreen')
+    k.walk.wall([(181.8, 184.9), (244.6, 183.3), (244.6, 196.2), (181.8, 198.7)], roof)
     k.walk.draw('building', pts)
 
 

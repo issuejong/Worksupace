@@ -43,6 +43,26 @@ test('Blender에서 내보낸 구역은 인덱스와 법선, 잎 카드가 모�
     for(const {cards} of leaves)for(const c of cards)assert.ok(c.length===8&&c.every(Number.isFinite)&&c[3]>0&&c[4]>0)
   }
 })
+test('건물 밑과 이음새까지 땅이 이어져 하늘이 비치는 곳이 없다',()=>{
+  // Every spot of a one metre grid lies under some roughly level face of the ground or the plaza.
+  const size=640,covered=new Uint8Array(size*size)
+  for(const name of ['ground','plaza'])for(const {geometry:g} of unpack(new Uint8Array(readFileSync('public/assets/'+name+'.bin'))).meshes){
+    const p=g.attributes.position.array,t=g.index.array
+    for(let i=0;i<t.length;i+=3){
+      const [ax,az,bx,bz,cx,cz]=[0,1,2].flatMap(k=>[p[t[i+k]*3]+300,p[t[i+k]*3+2]+300]),det=(bx-ax)*(cz-az)-(cx-ax)*(bz-az)
+      if(Math.abs(det)<1e-6)continue
+      for(let x=Math.max(0,Math.ceil(Math.min(ax,bx,cx)));x<=Math.min(size-1,Math.max(ax,bx,cx));x++)for(let z=Math.max(0,Math.ceil(Math.min(az,bz,cz)));z<=Math.min(size-1,Math.max(az,bz,cz));z++){
+        const u=((x-ax)*(cz-az)-(cx-ax)*(z-az))/det,v=((bx-ax)*(z-az)-(x-ax)*(bz-az))/det
+        if(u>-.01&&v>-.01&&u+v<1.01)covered[x*size+z]=1
+      }
+    }
+  }
+  const open=[]
+  for(let x=0;x<size;x++)for(let z=0;z<size;z++)if(!covered[x*size+z]&&Math.hypot(x-320,z-320)<340)open.push([x-300,z-300])
+  // The forecourt hall and the pond bring their own floors.
+  const holes=open.filter(([x,z])=>!(Math.abs(x)<46&&z>48&&z<85)&&Math.hypot(x,z+18.3)>9)
+  assert.deepEqual(holes.slice(0,8),[],holes.length+' spots')
+})
 test('명진관 앞 횡단보도에서 직진하면 계단 18단을 올라 현관 앞에 선다',()=>{
   for(const stride of [.032,.4,4.3,71]){
     const p={...stops[1]}

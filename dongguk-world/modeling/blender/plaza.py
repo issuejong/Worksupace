@@ -283,7 +283,7 @@ def court(k):
             l = math.hypot(dx, dz)
             nx, nz = -dz / l * .15, dx / l * .15
             for o in (-1, 1):
-                k.quad('granite', (p[0] + o * nx, -.3, p[1] + o * nz), (q[0] + o * nx, 1.8, q[1] + o * nz), (q[0] + o * nx, COURT + .16, q[1] + o * nz), (p[0] + o * nx, .16, p[1] + o * nz))
+                k.quad('granite', (p[0] + o * nx, -.3, p[1] + o * nz), (q[0] + o * nx, -.3, q[1] + o * nz), (q[0] + o * nx, COURT + .16, q[1] + o * nz), (p[0] + o * nx, .16, p[1] + o * nz))
             k.quad('granite', (p[0] - nx, .16, p[1] - nz), (q[0] - nx, COURT + .16, q[1] - nz), (q[0] + nx, COURT + .16, q[1] + nz), (p[0] + nx, .16, p[1] + nz))
 
 
@@ -333,10 +333,12 @@ def planting(k):
             if math.dist((a, b), (c, d)) < .3:
                 continue
             y0, y1 = h(a, b), h(c, d)
+            if min(b, d) > 49 and abs(a - c) > 1:          # along the forecourt the edging covers its rim
+                y0, y1 = max(y0, COURT + .04), max(y1, COURT + .04)
             l = math.dist((a, b), (c, d))
             nx, nz = -(d - b) / l * .09, (c - a) / l * .09
             for o in (-1, 1):
-                k.quad('granite', (a + o * nx, min(y0, 2.5) - .55, b + o * nz), (c + o * nx, min(y1, 2.5) - .55, d + o * nz), (c + o * nx, y1 + .07, d + o * nz), (a + o * nx, y0 + .07, b + o * nz))
+                k.quad('granite', (a + o * nx, -.3, b + o * nz), (c + o * nx, -.3, d + o * nz), (c + o * nx, y1 + .07, d + o * nz), (a + o * nx, y0 + .07, b + o * nz))
             k.quad('granite', (a - nx, y0 + .07, b - nz), (c - nx, y1 + .07, d - nz), (c + nx, y1 + .07, d + nz), (a + nx, y0 + .07, b + nz))
     # Narrow bed along the foot of the facade.
     for s in (-1, 1):
@@ -361,7 +363,11 @@ def terrace(k):
     k.quad('mj_wall', (-45.3, -1.4, 84.2), (-31.4, -1.4, 84.2), (-31.4, COURT, 84.2), (-45.3, COURT, 84.2))
     rail(k, (-45.3, COURT, 84.1), (-31.4, COURT, 84.1))
     k.walk.block(-45.7, -31.2, 84., 84.4)
-    k.quad('mj_wall', (-45.3, -.4, 53.4), (-44.6, -.4, 46.3), (-44.6, .5, 46.3), (-45.3, COURT + .1, 53.4))
+    # The roads fall away beside the corner beds, so their outer edges stand on walls.
+    for s, x, z0, z1, z2, low in ((-1, 45.52, 46.3, 48., 53.4, -1.), (1, 45.42, 46.5, 48.4, 52.8, -3.)):
+        for (a, b, y, e), (c, d, h, f) in zip(((44.6 if s < 0 else 45., z0, .42, 44.4), (x, z1, .85, 44.6)), ((x, z1, .85, 44.6), (x, z2, COURT + .1, 45.1))):
+            k.quad('mj_wall', (s * a, low, b), (s * c, low, d), (s * c, h, d), (s * a, y, b))
+            k.quad('dressed', (s * a, y, b), (s * c, h, d), (s * f, h, d), (s * e, y, b))     # reaches over the edging
 
 
 def rail(k, a, b, h=1.05):

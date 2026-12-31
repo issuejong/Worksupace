@@ -5,6 +5,8 @@ import math
 from facade import curtain, edges, glazing, pane, parapet, reveal
 from kit import Kit, frame
 from layout import FOOT
+from outdoor import hedge
+from terrain import ground
 
 YARD = -15.                                        # forecourt of Wonheunggwan 2
 ROOF1, ROOF1E, ROOF1W, ROOF2, ROOFB = 4.2, -1.4, -5.2, -4.4, -5.6
@@ -124,47 +126,91 @@ def second(k):
 
 
 def annex(k):
-    pts = FOOT['wonheungb']
-    top = ROOFB
+    """Brick annex. Its front looks north over a paved yard: a glazed stair with fins on the left, two windows
+    and a slanted glass porch on the right, where the aerial view shows its pale roof."""
+    pts, top, y = FOOT['wonheungb'], ROOFB, ANNEX
     for i, (fr, L) in enumerate(edges(pts)):
-        (x0, z0), (x1, z1) = pts[i], pts[(i + 1) % len(pts)]
-        if z0 == z1 == 11.5:                          # south front: glazed stair with fins, brick with two windows
-            a = L - 4.4                                # x runs east, the glass is on the west
-            fr = frame(-145, 11.5, 1, 0)
-            holes = [(.4, 4.6, ANNEX, top - 1.)] + [(6.2, 9.6, ANNEX + y, ANNEX + y + 2.2) for y in (4.9, 8.5)]
-            k.wall('brickwall', fr, 0, L, ANNEX - 4, top, holes, cell=3.)
-            glazing(k, fr, .4, 4.6, ANNEX, top - 1., 4, [ANNEX + j * 1.3 for j in range(1, 9)], -.15, 'glass_teal', 'alu', .05, .06, 1)
+        if i == 0:                                    # x runs west
+            holes = [(.5, 4.7, y, top - 1.)] + [(6., 9.6, y + h, y + h + 2.2) for h in (4.9, 8.5)]
+            k.wall('brickwall', fr, 0, L, y - 4, top, holes, cell=3.)
+            glazing(k, fr, .5, 4.7, y, top - 1., 4, [y + j * 1.3 for j in range(1, 9)], -.15, 'glass_teal', 'alu', .05, .06, 1)
             for j in range(17):
-                k.bar('alu', fr, .3, 4.7, ANNEX + .7 + j * .62, ANNEX + .76 + j * .62, 0, .28)
-            k.bar('whitestone', fr, .3, 4.7, top - 1., top - .55, -.1, .05)
+                k.bar('alu', fr, .4, 4.8, y + .7 + j * .62, y + .76 + j * .62, 0, .28)
+            k.bar('whitestone', fr, .4, 4.8, top - 1., top - .45, -.1, .05)
             for a, b, c, d in holes[1:]:
                 reveal(k, fr, a, b, c, d, -.16, 'whitestone')
                 glazing(k, fr, a, b, c, d, 3, (c + .6,), -.16, 'glass_teal', 'alu', .06, .07)
-                k.bar('whitestone', fr, a - .2, b + .2, d, d + .55, -.05, .06)
-            # Glass porch at the corner.
-            y = ANNEX
-            k.bar('whitestone', fr, 6., 11.8, y + 2.9, y + 3.55, 0, 3.)
-            g = frame(-139, 14.4, 1, 0)
-            glazing(k, g, .1, 5.6, y, y + 2.9, 3, (y + 2.2,), 0, 'glass', 'alu', .09, .09)
-            glazing(k, frame(-133.4, 14.4, 0, -1), 0, 2.9, y, y + 2.9, 2, (y + 2.2,), 0, 'glass', 'alu', .09, .09)
-            glazing(k, frame(-139, 11.5, 0, 1), 0, 2.9, y, y + 2.9, 2, (y + 2.2,), 0, 'glass', 'alu', .09, .09)
+                k.bar('whitestone', fr, a - .2, b + .2, d, d + .6, -.05, .06)
         else:
             n = max(1, round(L / 4.2))
-            holes = [(L * (j + .5) / n - 1.1, L * (j + .5) / n + 1.1, ANNEX + y, ANNEX + y + 2.) for j in range(n) for y in (1.1, 4.9, 8.5)]
-            k.wall('brickwall', fr, 0, L, ANNEX - 5, top, holes, cell=3.)
+            holes = [(L * (j + .5) / n - 1.1, L * (j + .5) / n + 1.1, y + h, y + h + 2.) for j in range(n) for h in (1.1, 4.9, 8.5)]
+            k.wall('brickwall', fr, 0, L, y - 5, top, holes, cell=3.)
             for a, b, c, d in holes:
                 reveal(k, fr, a, b, c, d, -.16, 'whitestone')
                 glazing(k, fr, a, b, c, d, 2, (c + .6,), -.16, 'glass_film', 'alu', .05, .06)
                 k.bar('whitestone', fr, a - .1, b + .1, d, d + .4, -.05, .05)
-        for y in range(3, 12, 1):
-            k.bar('brickdark', fr, 0, L, ANNEX + y, ANNEX + y + .05, 0, .02)
+        for h in range(3, 12):
+            for a, b in ((0, .4), (4.8, L)) if i == 0 else ((0, L),):
+                k.bar('brickdark', fr, a, b, y + h, y + h + .05, 0, .02)
         k.bar('whitestone', fr, -.05, L + .05, top - .1, top + .35, -.35, .06)
     parapet(k, pts, top - .1, .4, .3, 'whitestone', 'roofleaf')
-    # Skylight of the assembly room to the north.
-    for (a, b), (c, d) in (((-146.6, -17), (-143, -20.6)), ((-143, -20.6), (-139.4, -17)), ((-139.4, -17), (-143, -13.4)), ((-143, -13.4), (-146.6, -17))):
-        k.poly('glass_film', [(a, -14.6, b), (c, -14.6, d), (-143, -12.6, -17)])
-        k.quad('whitewall', (a, -18.5, b), (c, -18.5, d), (c, -14.6, d), (a, -14.6, b))
-    k.sign('원흥별관', (-136.4, ANNEX + 3.24, 14.56), 0, 2.2, .38, '#3b4146')
+    # Porch: glass on a slanted plan below a wider stone-faced roof.
+    roof = [(-145.2, -13.6), (-145.2, -15.2), (-141.1, -18.2), (-137.4, -15.4), (-139.2, -13.6)]
+    k.prism('whitestone', roof, y + 2.9, y + 3.6, top='roofwhite')
+    k.sheet('soffit', roof, y + 2.89)
+    line = [(-144.9, -13.6), (-144.9, -15.), (-141.2, -17.6), (-139.5, -16.3), (-139.5, -13.6)]
+    for (a, b), (c, d) in zip(line, line[1:]):
+        l = math.dist((a, b), (c, d))
+        glazing(k, frame(c, d, a - c, b - d), 0, l, y, y + 2.9, max(1, round(l / 1.35)), (y + 2.25,), 0, 'glass', 'alu', .09, .09)
+    k.box('whitestone', -139.7, -139.35, y, y + 2.9, -16.5, -16.1, skip='tb')
+    k.walk.wall(line, y + 3.5)
+    k.box('panel_white', -146.3, -144.8, y - .5, y + 2.7, -.8, 7., skip='b')      # lean-to on the west side
+    k.walk.block(-146.3, -144.8, -.8, 7., y + 2.7)
+    yard(k, y)
+
+
+def parasol(k, x, z, y, mat):
+    k.tube('alu', [(x, y, z), (x, y + 2.5, z)], .03, 5)
+    for i in range(8):
+        a, b = i * math.tau / 8, (i + 1) * math.tau / 8
+        k.poly(mat, [(x, y + 2.7, z), (x + 1.4 * math.cos(b), y + 2.1, z + 1.4 * math.sin(b)), (x + 1.4 * math.cos(a), y + 2.1, z + 1.4 * math.sin(a))])
+    k.lathe('panel_white', x, z, [(.45, y + .72), (0, y + .74)], 10)
+    k.walk.post(x, z, .42, y + 1.)
+
+
+def yard(k, y):
+    """Parasols, a roofed notice board, a brick planter with a blue rail and the timber deck in the west."""
+    parasol(k, -135.4, -17.6, y, 'tarp')
+    parasol(k, -132.6, -18.4, y, 'fencegreen')
+    for x in (-138.4, -136.9):
+        k.box('plank', x - .06, x + .06, y, y + 2., -15.36, -15.24, skip='b')
+    k.box('cloth', -138.3, -137., y + .8, y + 1.75, -15.33, -15.27)
+    for s in (-1, 1):
+        k.quad('roofbrown', (-138.8, y + 2.35, -15.3), (-136.5, y + 2.35, -15.3), (-136.5, y + 1.95, -15.3 + s * .55), (-138.8, y + 1.95, -15.3 + s * .55))
+    k.walk.block(-138.5, -136.8, -15.5, -15.1, y + 2)
+    k.box('brickwall', -139.4, -134.6, y - .3, y + .55, -21.7, -21.3, skip='b')
+    k.box('whitestone', -139.5, -134.5, y + .55, y + .67, -21.8, -21.2)
+    k.tube('railblue', [(-139.4, y + .95, -21.5), (-134.6, y + .95, -21.5)], .05, 6)
+    for x in (-139.2, -137., -134.8):
+        k.box('railblue', x - .03, x + .03, y + .67, y + .95, -21.53, -21.47, skip='tb')
+    k.walk.block(-139.5, -134.5, -21.8, -21.2, y + .9)
+    for i in range(14):                               # deck boards run north to south
+        k.box('plank', -149.4 + i * .4, -149.03 + i * .4, y - .1, y + .025, -23.2, -14.6, skip='b')
+    for x in (-148.4, -146.2):
+        k.box('plank', x - .22, x + .22, y + .38, y + .45, -21.6, -16.2)
+        for z in (-21.2, -18.9, -16.6):
+            k.box('steel', x - .18, x + .18, y, y + .38, z - .05, z + .05, skip='tb')
+        k.walk.block(x - .25, x + .25, -21.7, -16.1, y + .5)
+
+
+def garden(k):
+    """Three rows of clipped hedge between the door of the first building and the parked cars."""
+    g = ground()
+    P = lambda s, d: (-131 - .934 * s + .357 * d, -49 - .357 * s - .934 * d)
+    for d, a, b, w in ((2.2, 25.2, 35.4, 1.3), (3.9, 24.6, 35.8, 1.4), (5.7, 24.2, 36.4, 1.6)):
+        line = [P(a + (b - a) * i / 5, d) for i in range(6)]
+        hedge(k, [(x, g.y(x, z, -19.6), z) for x, z in line], w, .95, 'hedgecore')
+        k.walk.wall([P(a, d - w / 2), P(b, d - w / 2), P(b, d + w / 2), P(a, d + w / 2)], -18.4)
 
 
 def build():
@@ -172,8 +218,8 @@ def build():
     first(k)
     second(k)
     annex(k)
+    garden(k)
     for pts, top in ((MAIN, ROOF1), (END, ROOF1E), (FOOT['wonheung1w'], ROOF1W), (FOOT['wonheung2'], ROOF2), (FOOT['wonheungb'], ROOFB)):
         k.walk.wall(pts, top)
         k.walk.draw('building', pts)
-    k.walk.wall([(-139, 11.5), (-133.4, 11.5), (-133.4, 14.4), (-139, 14.4)], ANNEX + 3.5)
     return k

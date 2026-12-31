@@ -7,7 +7,7 @@ import numpy as np
 
 import layout
 from kit import Kit
-from terrain import AROUND, CX, CZ, GRID, LOW, REACH, ground
+from terrain import AROUND, CX, CZ, GRID, LOW, REACH, ground, within
 
 # Planted rows: (kind, height, from, to, number). Read from the aerial view.
 ROWS = [
@@ -17,6 +17,7 @@ ROWS = [
     ('pine_a', 8, (-80, 21.4), (-65, 24), 4), ('broad_a', 10.5, (-77, 28.6), (-64, 23), 3), ('broad_c', 7, (-9, 86.6), (22, 86.6), 5), ('cherry', 7, (-29, 86), (-20, 72.4), 3), ('broad_a', 9.5, (-14, 78), (24, 78), 5),
     ('spire', 13, (208.6, -8), (208.6, 20), 4), ('pine_a', 7.4, (176, -28), (184, -14), 3), ('pine_b', 5.6, (174, 34), (182, 50), 4), ('cherry', 6, (173, -4), (183, -2), 2), ('broad_c', 6.4, (175, 44), (180, 36), 2),
     ('pine_b', 5.4, (94.6, 101), (98.6, 99.4), 1), ('pine_b', 4.6, (96.6, 64.4), (96.6, 50), 3), ('pine_b', 4.6, (121.4, 64.4), (121.4, 50), 3),
+    ('spire', 3.2, (-153.6, -58.7), (-153.6, -58.7), 1), ('spire', 4.6, (-157.4, -60.1), (-157.4, -60.1), 1), ('spire', 3.6, (-162, -61.9), (-162, -61.9), 1),
     ('broad_c', 7, (-123, -181.6), (-111, -181.6), 0), ('pine_b', 5, (-139, -181.8), (-97, -181.8), 6),
 ]
 # Open ground in the photographs: beside the temple stairs, around the centennial stone and the bell, at both gates and in
@@ -24,8 +25,13 @@ ROWS = [
 CLEAR = [
     [(101.6, 68), (117.6, 67), (121, 88), (104, 90)], [(77, 99), (95, 99), (96, 110), (79, 110)], [(66, 76), (92, 76), (92, 84), (84, 92), (82, 101), (74, 101), (66, 90)],
     [(279, 106), (296, 103), (298, 113), (290, 121), (282, 113)], [(243, -152), (273, -148), (274, -131), (240, -135)], [(249, -122), (263, -122), (263.4, -95), (249, -95)],
+    [(-153.2, -58.), (-165.3, -62.7), (-162.8, -69.2), (-150.9, -64.)], [(-150, -13), (-150, -25), (-139, -26), (-130, -22), (-130, -13)],      # hedges and yard of Wonheunggwan
+    [(175, 171), (246, 168), (246, 186), (184.4, 187.4), (184.4, 201), (180, 201)],      # sculpture studio
+    [(-105.8, -96.7), (-125.5, -113.1), (-134.6, -102.2), (-115, -85.8)],      # behind the stage
     [(-166, -242), (-140, -242), (-142, -236), (-146, -228), (-160, -226), (-164, -232)], [(212.5, -62), (223.6, -41), (238, -41), (240.8, -78), (243.4, -96), (238, -101), (228, -86)],
 ]
+# Banks where only small trees stand, so that the front above them shows as in the photographs.
+LOW_TREES = [[(40.8, 96), (62, 110), (61, 131), (22, 130), (22, 118.4), (40.8, 118.4)], [(-116, -184), (-80, -184), (-80, -172), (-116, -172)]]
 NORTH = -242.
 GARDENS = [('hyehwa lawn', 5.4), ('hyehwa lawn south', 5.6), ('school lawn', 5.8)]
 
@@ -66,10 +72,8 @@ def build():
         x, z = [p[0] for p in d['pts']], [p[1] for p in d['pts']]
         wood[(X > min(x) - 2.5) & (X < max(x) + 2.5) & (Z > min(z) - 2.5) & (Z < max(z) + 2.5)] = False
     for pts in CLEAR:
-        inside = np.zeros_like(wood)
-        for (x, z), (u, w) in zip(pts, pts[1:] + pts[:1]):
-            inside ^= ((Z < z) != (Z < w)) & (X < (u - x) * (Z - z) / ((w - z) or 1e-9) + x)
-        wood &= ~inside
+        wood &= ~within(X, Z, pts)
+    small = np.any([within(X, Z, pts) for pts in LOW_TREES], 0)
     gap = ring(~wood, 14)                                  # to anything that is not forest floor
     near = ring(walked, 24)                                # to anything people pass
     cell = lambda x, z: (int(round((z - NORTH) / GRID)), int(round((x - LOW[0]) / GRID)))
@@ -115,6 +119,8 @@ def build():
         south = z > 90 or x > 240
         kind = r.choices(('broad_a', 'broad_b', 'broad_c', 'pine_a', 'pine_b', 'cherry', 'bush_b'), (3, 1.4, 3, 1.4, .8, 1.6, 1.6) if front else (4, 3 if south else 1.6, 2.4, 1.6, .4, .4, .5))[0]
         h = dict(broad_a=10, broad_b=12.4, broad_c=8, pine_a=9, pine_b=6.6, cherry=7, bush_b=1.8)[kind]
+        if small[j, c]:
+            kind, h = ('cherry', 'pine_b', 'bush_b')[int(x) % 3], (4.4, 4., 1.8)[int(x) % 3]
         plant(kind, x, z, h * r.uniform(.78, 1.16))
     # Low growth along the edges hides where the soil meets the kerb.
     spots = np.argwhere(wood & (gap >= 1) & (gap <= 3) & (near <= 3))

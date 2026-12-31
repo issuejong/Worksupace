@@ -6,6 +6,7 @@ import math
 from facade import curtain, edges, glazing, pane, parapet, reveal, ribbon
 from kit import Kit, frame
 from layout import FOOT
+from outdoor import board
 
 FRONT = [(-177.5, -121.8), (-172.8, -116.7), (-168.9, -111), (-166.1, -105), (-164.3, -99), (-163.3, -93), (-163.4, -87), (-164.4, -81), (-166.8, -74.8)]
 BODY = FRONT + [(-177, -73), (-182, -84), (-196, -116.2)]
@@ -143,9 +144,8 @@ def q_hall(k):
     k.bar('exposed', fr, a, b, y + 2.75, y + 3.5, 0, 2.7)
     glazing(k, fr, a + .5, b - .5, y, y + 2.75, 4, (y + 2.15,), 1.1, 'glass', 'alu', .1, .1, 2)
     k.bar('granite', fr, a - .4, b + .4, y - 1, y + .06, 0, 3.4)
-    k.label(fr, 'Q', a + 3.6, y + 3.86, 2.6, .8, .9, '#56534e')
-    k.bar('metalpanel', fr, a - 1.6, a - .75, y - .5, y + 2.1, 2.4, 2.62)
-    k.label(fr, '정보문화관(Q)', a - 1.17, y + 1.5, 2.66, .8, .2, '#ffffff', '#6a625c')
+    k.label(fr, 'Q', a + 1.7, y + 3.92, 2.6, .8, .9, '#56534e')
+    board(k, fr, b + .1, y, 3.3, '정보문화관(Q)')
     q = [fr(x, 0, d) for x, d in ((a, 0), (b, 0), (b, 1.2), (a, 1.2))]
     k.walk.wall([(u, w) for u, _, w in q], y + 3.4)
     for x in (a + .25, b - .25):

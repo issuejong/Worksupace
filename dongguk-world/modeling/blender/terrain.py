@@ -3,6 +3,7 @@
 Road centre lines carry measured heights. A smooth surface through them gives every paved spot its
 level, and the natural slopes bend to meet it. Where two surfaces end at different heights the gap is
 closed by a kerb or a retaining wall, so nothing can be seen through."""
+import heapq
 import math
 from pathlib import Path
 
@@ -49,6 +50,17 @@ def within(x, z, pts):
         if b != d:
             ok ^= ((b > z) != (d > z)) & (x < (c - a) * (z - b) / (d - b) + a)
     return ok
+
+
+def tread(line, x, z):
+    """Height of a flight of steps beside its middle line."""
+    best = None
+    for (a, b, y), (c, d, h) in zip(line, line[1:]):
+        t = min(1., max(0., ((x - a) * (c - a) + (z - b) * (d - b)) / ((c - a)**2 + (d - b)**2)))
+        away = math.dist((x, z), (a + (c - a) * t, b + (d - b) * t))
+        if best is None or away < best[0]:
+            best = away, y + (h - y) * t
+    return best[1]
 
 
 def relax(u, area, fixed, sweeps, screen=0.):
@@ -229,10 +241,39 @@ class Ground:
             lab[within(c[:, 0], c[:, 1], s['pts'])] = i
         for p in layout.HOLES:
             lab[within(c[:, 0], c[:, 1], p)] = -2
-        keep = lab > -2
+        lab[within(c[:, 0], c[:, 1], layout.PLAZA)] = -3          # plaza.py brings its own ground
+        keep = lab > -3
         self.t, self.lab = self.t[keep], lab[keep]
+        self.under = self.lab == -2
         self.absorb()
+        self.extend()
         self.levels_at()
+
+    def extend(self):
+        """Carry the surfaces on below the footprints beside them. A wall that stands back from its outline then
+        rises from paving or soil instead of a gap. Paving reaches further than soil."""
+        edge, near = {}, [[] for _ in self.t]
+        for n, t in enumerate(self.t.tolist()):
+            for i in range(3):
+                edge.setdefault(frozenset((t[i], t[i - 1])), []).append(n)
+        for pair in edge.values():
+            if len(pair) == 2:
+                near[pair[0]].append(pair[1])
+                near[pair[1]].append(pair[0])
+        mid = self.v[self.t].mean(1).tolist()
+        paved = lambda i: i >= 0 and not self.shapes[i]['soft'] and self.shapes[i]['mat'] not in ('grass', 'soil')
+        todo = [(0. if paved(self.lab[n]) else 3., n, self.lab[n]) for n in np.nonzero(~self.under)[0].tolist() if any(self.under[m] for m in near[n])]
+        heapq.heapify(todo)
+        while todo:
+            far, n, i = heapq.heappop(todo)
+            if self.under[n]:
+                if self.lab[n] != -2:
+                    continue
+                self.lab[n] = i
+            for m in near[n]:
+                if self.lab[m] == -2:
+                    heapq.heappush(todo, (far + math.dist(mid[n], mid[m]), m, i))
+        self.lab[self.lab == -2] = -1
 
     def absorb(self):
         """Hand hair-thin strips of soil between two outlines to the pavement along their longest side."""
@@ -243,7 +284,7 @@ class Ground:
                 for i in range(3):
                     edge.setdefault(frozenset((t[i], t[i - 1])), []).append(n)
             for n, t in enumerate(self.t.tolist()):
-                if not soft(self.lab[n]):
+                if self.under[n] or not soft(self.lab[n]):
                     continue
                 p = self.v[t]
                 sides = sorted(((math.dist(p[i], p[i - 1]), frozenset((t[i], t[i - 1]))) for i in range(3)), key=lambda s: -s[0])
@@ -259,7 +300,7 @@ class Ground:
     def levels_at(self):
         """Height of every triangle corner."""
         self.h = np.zeros(self.t.shape)
-        vx, vz = self.v[:, 0], self.v[:, 1]
+        vx, vz, open_ = self.v[:, 0], self.v[:, 1], ~self.under
         for i in np.unique(self.lab):
             q = self.lab == i
             c = self.t[q]
@@ -267,7 +308,7 @@ class Ground:
         # Natural ground takes the exact level of the pavement it touches.
         soft = np.array([i < 0 or self.shapes[i]['soft'] for i in self.lab])
         touch = {}
-        for t, h in zip(self.t[~soft], self.h[~soft]):
+        for t, h in zip(self.t[~soft & open_], self.h[~soft & open_]):
             for a, y in zip(t, h):
                 touch.setdefault(int(a), []).append(y)
         for k in np.nonzero(soft)[0]:
@@ -288,12 +329,50 @@ class Ground:
                 if int(self.t[k, j]) in ring:
                     self.h[k, j] = ring[int(self.t[k, j])]
         self.h += np.array([self.shapes[i]['lift'] if i >= 0 else 0. for i in self.lab])[:, None]
+        self.meet_plaza()
+        self.sink()
         # Lookup by place.
         self.grid = {}
         for k, (a, b, c) in enumerate(self.v[self.t]):
+            if self.under[k]:
+                continue
             for i in range(int(min(a[0], b[0], c[0]) // 8), int(max(a[0], b[0], c[0]) // 8) + 1):
                 for j in range(int(min(a[1], b[1], c[1]) // 8), int(max(a[1], b[1], c[1]) // 8) + 1):
                     self.grid.setdefault((i, j), []).append(k)
+
+    def meet_plaza(self):
+        """Surfaces that touch the plaza end at its level: zero around the square, the forecourt behind the hall."""
+        rim = {}
+        P = layout.PLAZA
+        for a, (x, z) in enumerate(self.v.tolist()):
+            for (p, q), (u, w) in zip(P, P[1:] + P[:1]):
+                l = math.dist((p, q), (u, w))
+                t = ((x - p) * (u - p) + (z - q) * (w - q)) / l**2
+                if -1e-4 < t < 1.0001 and abs((x - p) * (w - q) - (z - q) * (u - p)) / l < 2e-3:
+                    rim[a] = 0. if z < 48.41 else 2.5
+        for k, t in enumerate(self.t.tolist()):
+            lift = self.shapes[self.lab[k]]['lift'] if self.lab[k] >= 0 else 0.
+            for j, a in enumerate(t):
+                if a in rim and abs(self.h[k, j] - lift - rim[a]) < 1.3:
+                    self.h[k, j] = rim[a] + lift
+
+    def sink(self):
+        """Levels below buildings and stairs: those of the surface beside them, and always less than the treads."""
+        touch = {}
+        for k in np.nonzero(~self.under)[0]:
+            for a, y in zip(self.t[k].tolist(), self.h[k].tolist()):
+                touch.setdefault(a, []).append((self.lab[k], y))
+        for k in np.nonzero(self.under)[0]:
+            for j, a in enumerate(self.t[k].tolist()):
+                same = [y for i, y in touch.get(a, ()) if i == self.lab[k]] or [y for _, y in touch.get(a, ())]
+                x, z = self.v[a]
+                self.h[k, j] = min(same) if same else float(natural(x, z) + self.read(self.shift, x, z)) - .4
+        c = self.v[self.t].mean(1)
+        for s in layout.STEPS:
+            inside = self.under & within(c[:, 0], c[:, 1], layout.step_outline(s))
+            for k in np.nonzero(inside)[0]:
+                for j, a in enumerate(self.t[k].tolist()):
+                    self.h[k, j] = min(self.h[k, j], tread(s['line'], *self.v[a]) - .2)
 
     def at(self, x, z):
         """Height and surface name at one spot, or None where a building stands."""
@@ -331,7 +410,7 @@ FACE = dict(wood='forest', soil='forest')
 def surface(k, g):
     """Meshes with shared corners, so that slopes shade smoothly, and the walls between levels."""
     sets = {}
-    for t, h, i in zip(g.t, g.h, g.lab):
+    for t, h, i, under in zip(g.t, g.h, g.lab, g.under):
         s = g.shapes[i] if i >= 0 else None
         mat = s['mat'] if s else 'wood'
         at, verts, faces, uvs = sets.setdefault(mat, ({}, [], [], []))
@@ -351,7 +430,7 @@ def surface(k, g):
         cs, sn = math.cos(a), math.sin(a)
         faces.append(tuple(f))
         uvs.append([((x * cs + z * sn) / tile, (z * cs - x * sn) / tile) for x, _, z in p])
-        if s and s['walk']:
+        if s and s['walk'] and not under:
             k.walk.floors.append([tuple(q) for q in p])
     for mat, (_, verts, faces, uvs) in sets.items():
         k.extra.append(mesh('ground.' + mat, mat, verts, faces, uvs, smooth=True))
@@ -365,10 +444,17 @@ def surface(k, g):
     for (a, b), s in edge.items():
         A, B = g.v[a], g.v[b]
         if len(s) == 1:
-            # Beside a building, a stair or the rim: close the gap downwards.
+            # Beside the plaza or the rim: close the gap downwards.
             p, q, n = s[0]
             if math.dist(A, (CX, CZ)) < REACH - 1:
                 k.quad('retain', (A[0], p - 1.4, A[1]), (B[0], q - 1.4, B[1]), (B[0], q, B[1]), (A[0], p, A[1]))
+                # A lip below the paving of the plaza hides the seam between the two models.
+                c, l = g.v[g.t[n]].mean(0), math.dist(A, B) or 1
+                u, w = -(B[1] - A[1]) / l * .3, (B[0] - A[0]) / l * .3
+                if (c[0] - A[0]) * u + (c[1] - A[1]) * w > 0:
+                    u, w = -u, -w
+                mat = g.shapes[g.lab[n]]['mat'] if g.lab[n] >= 0 else 'wood'
+                k.quad(mat, (A[0], p, A[1]), (B[0], q, B[1]), (B[0] + u, q - .03, B[1] + w), (A[0] + u, p - .03, A[1] + w))
             continue
         (p, q, m), (r, t, n) = s[:2]
         drop = max(abs(p - r), abs(q - t))
@@ -378,7 +464,7 @@ def surface(k, g):
         kind = g.shapes[g.lab[up]] if g.lab[up] >= 0 else None
         mat = 'granite' if drop < .36 else 'retain'
         k.quad(mat, (A[0], min(p, r), A[1]), (B[0], min(q, t), B[1]), (B[0], max(q, t), B[1]), (A[0], max(p, r), A[1]))
-        if kind and kind['walk'] and min(abs(p - r), abs(q - t)) > .75:
+        if kind and kind['walk'] and not (g.under[m] or g.under[n]) and min(abs(p - r), abs(q - t)) > .75:
             rails.append(((A[0], max(p, r), A[1]), (B[0], max(q, t), B[1])))
     return rails
 

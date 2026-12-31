@@ -91,6 +91,7 @@ height = np.where(wood, hill, flat)
 side = np.clip((np.abs(X + 151 + (Z + 260) * -.12) - 14) / 26, 0, 1)
 lane = (Z < -250) & (Z > -640)
 height = np.where(lane, np.minimum(height, -37 + side * 60), height)
+height = np.where((Z < -245) & (Z > -400) & (np.abs(X + 150) < 95), np.minimum(height, -35.5), height)
 # Mountains beyond the far plane become silhouettes that keep their angle of view.
 layers = []
 for lo, hi in ((2900, 5200), (5200, 8200), (8200, 15000)):

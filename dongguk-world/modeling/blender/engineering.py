@@ -121,9 +121,9 @@ def entrance(k, fr, L):
     glazing(k, fr, .3, L - .3, y, y + 2.75, 8, (y + 2.15,), -.1, 'glass', 'alu', .09, .1, 2)
     k.bar('steel', fr, 0, L, y + 2.75, y + 3.25, -.2, 2.2)
     k.wall('concrete', fr, 0, L, y + 3.25, TOP + .6)
-    for i in range(18):
-        k.bar('plank', fr, .15, L - .15, y + 3.45 + i * .235, y + 3.55 + i * .235, .1, .16)
-    k.bar('whitewall', fr, -.1, L + .1, TOP - .1, TOP + .5, -.4, .25)
+    for i in range(21):                              # the slats run on past the northern corner
+        k.bar('plank', fr, .15, L + 1.1, y + 3.45 + i * .235, y + 3.55 + i * .235, .1, .16, back=True)
+    k.bar('steel', fr, -.1, L + .1, TOP + .44, TOP + .52, -.4, .2)
     k.bar('terracotta', fr, -.02, .22, y, y + 3.2, 0, 2.2)
     # Concrete wall on the north side of the court.
     k.box('exposed', -122.5, -112.4, COURT - .9, COURT + 4.4, 17.55, 17.9, skip='b')
@@ -132,7 +132,7 @@ def entrance(k, fr, L):
         k.box('plank', x - 1.1, x + 1.1, COURT + .40, COURT + .48, 18.5, 18.95)
         for s in (-.8, .8):
             k.box('steel', x + s - .04, x + s + .04, COURT, COURT + .4, 18.55, 18.9, skip='tb')
-    k.sign('신공학관 D1', (-123.36, COURT + 7.7, 24.6), 90, 4.6, .72, '#f7f7f2')
+    k.sign('신공학관 D1', (-123.36, TOP + .93, 22.6), 90, 3.5, .84, '#f7f7f2')
     k.sign('I ♥ DONGGUK', (-116.4, COURT + 1.55, 17.96), 0, 5.2, .8, '#ffffff')
 
 

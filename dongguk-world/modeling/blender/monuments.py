@@ -131,6 +131,14 @@ def hedge_ring(k):
         k.quad('granite', P(6.6, a, CURB), P(6.6, b, CURB), P(6.6, b, CURB + .2), P(6.6, a, CURB + .2))
         k.quad('granite', P(6.6, a, CURB + .2), P(6.6, b, CURB + .2), P(6.42, b, CURB + .2), P(6.42, a, CURB + .2))
         k.quad('soil', P(6.42, a, CURB + .15), P(6.42, b, CURB + .15), P(4.2, b, CURB + .25), P(4.2, a, CURB + .25))
+        for t, u in ((a, a - .1), (b, b + .1)):            # closed ends beside the steps
+            u = u % (math.pi / 2)
+            if min(u, math.pi / 2 - u) < .20:
+                k.quad('granite', P(6.6, t, CURB - .02), P(4.2, t, CURB - .02), P(4.2, t, CURB + .27), P(6.6, t, CURB + .2))
+    # Paving below the whole circle shows between the steps and the hedge.
+    rim = [(CX + 6.63 * math.cos(i * math.tau / 48), CZ + 6.63 * math.sin(i * math.tau / 48)) for i in range(48)]
+    for (a, b), (c, d) in zip(rim, rim[1:] + rim[:1]):
+        k.poly('mj_paver', [(CX, CURB - .003, CZ), (c, CURB - .003, d), (a, CURB - .003, b)], [(x / 2.72, z / 2.72) for x, z in ((CX, CZ), (c, d), (a, b))])
 
 
 def screen(k, P, v0, v1):
