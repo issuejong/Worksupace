@@ -1,0 +1,4 @@
+# modeling/nav.sha256 covers these files byte for byte, so keep LF on Windows too.
+src/*.js text eol=lf
+src/*.json text eol=lf
+modeling/nav.sha256 text eol=lf
