@@ -5,8 +5,6 @@ from layout import FOOT
 
 # name: (zone, lowest ground, roof, storey, wall, glass, roof finish, bay)
 TABLE = dict(
-    library=('south', -18, 15.5, 4.2, 'whitestone', 'glass_teal', 'roofleaf', 4.2),
-    kiosk=('south', -.4, 3.6, 3.2, 'plank', 'glass', 'roofbrown', 2.4),
     engineering=('south', -33, 5.6, 3.8, 'whitewall', 'glass_teal', 'roofleaf', 3.6),
     science=('south', -3, 17.6, 3.7, 'whitewall', 'glass', 'roofdeck', 3.4),
     sangnok=('south', -2, 15.6, 4.2, 'concrete', 'glass_teal', 'roofleaf', 3.2),

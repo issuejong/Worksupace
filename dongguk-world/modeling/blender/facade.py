@@ -76,3 +76,23 @@ def inset(pts, t):
         m = 1 + p[0] * q[0] + p[1] * q[1]
         out.append((c + (p[0] + q[0]) * t / max(m, .2), d + (p[1] + q[1]) * t / max(m, .2)))
     return out
+
+
+def curtain(k, fr, x0, x1, y0, y1, cw=1.3, rh=1.3, d=-.1, mat='glass_teal', bar='alu', size=.05, depth=.07, lit=1):
+    """Glass wall with an even grid. cw and rh are the wanted pane width and height."""
+    n, m = max(1, round((x1 - x0) / cw)), max(1, round((y1 - y0) / rh))
+    glazing(k, fr, x0, x1, y0, y1, n, [y0 + (y1 - y0) * j / m for j in range(1, m)], d, mat, bar, size, depth, lit)
+
+
+def ribbon(k, fr, L, y0, y1, rows, wall, cw=1.3, d=-.2, mat='glass_film', bar='alu', end=.5, split=(.3,), lit=0, cell=4.):
+    """Wall with continuous window bands. rows are (sill, head)."""
+    k.wall(wall, fr, 0, L, y0, y1, [(end, L - end, a, b) for a, b in rows] if L > 2 * end + .6 else [], cell=cell)
+    if L <= 2 * end + .6:
+        return
+    for a, b in rows:
+        reveal(k, fr, end, L - end, a, b, d, wall)
+        glazing(k, fr, end, L - end, a, b, max(1, round((L - 2 * end) / cw)), [a + (b - a) * s for s in split], d, mat, bar, .05, .07, lit)
+
+
+def box_wall(k, mat, x0, x1, y0, y1, z0, z1, skip='b'):
+    k.box(mat, min(x0, x1), max(x0, x1), y0, y1, min(z0, z1), max(z0, z1), skip=skip)
