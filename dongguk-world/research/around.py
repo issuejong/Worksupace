@@ -131,6 +131,12 @@ for w in json.load(open(RAW / 'buildings.json', encoding='utf8'))['elements']:
     points += q
 np.savez_compressed(OUT, rings=rings.astype('f4'), height=np.rint(height * 10).astype('i2'), wood=wood, layers=np.array(layers, 'f4'),
                     towns=np.array(rows, 'f4'), points=np.rint(np.array(points) * 10).astype('i2'))
+# The share of the open data that the model uses, offered under the same licence (ODbL 1.0).
+with open(OUT.parents[2] / 'public/assets/around.tsv', 'w', encoding='utf8', newline='\n') as f:
+    f.write('# Buildings around the campus, (c) OpenStreetMap contributors, ODbL 1.0. Metres on the plaza axes of the model; heights without a tag are guesses.\n')
+    f.write('ground\theight\toutline x,z\n')
+    for first, n, y, h, *_ in rows:
+        f.write(f"{y:.1f}\t{h:.1f}\t{' '.join(f'{px:.1f},{pz:.1f}' for px, pz in points[first:first + n])}\n")
 print('buildings', len(rows), 'corners', len(points), OUT.stat().st_size // 1024, 'KB')
 for b in range(0, 60, 10):
     k = int(round(math.degrees(math.atan2(math.cos(math.radians(b)), -math.sin(math.radians(b)))) / 360 * turns)) % turns

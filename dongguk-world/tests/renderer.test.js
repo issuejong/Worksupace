@@ -178,9 +178,9 @@ test('도서관 계단 양방향에서 보행 속도별로 지면에 적응하�
 test('약도의 번호와 이름은 작은 화면의 여백을 감안해 같은 장소를 선택한다',()=>{
   for(const [width,height] of [[350,268],[280,153],[372,285]]){
     const canvas={width:960,height:736,getBoundingClientRect:()=>({left:20,top:100,width,height})}
-    const k=Math.min(width/960,height/736)*1.6
-    const pick=(x,z)=>stops[pickSpot(canvas,20+width/2+(41-x)*k,100+height/2+(-3-z)*k)]?.slug
-    for(const [slug,x,z] of [['library',-80,66],['library',-118,72],['engineering',-140,40],['sangnokwon',-5,148],['elephants',0,-18],['info-p',-178,-100],['student-center',-240,-168],['stadium',95,175],['gate',254,-143],['main-gate',300,114]])assert.equal(pick(x,z),slug)
+    const k=Math.min(width/960,height/736)*1.52
+    const pick=(x,z)=>stops[pickSpot(canvas,20+width/2+(52-x)*k,100+height/2+(-10-z)*k)]?.slug
+    for(const [slug,x,z] of [['library',-80,66],['library',-86,84],['engineering',-140,40],['sangnokwon',-5,148],['elephants',0,-18],['info-p',-178,-100],['student-center',-210,-166],['stadium',95,175],['gate',254,-143],['main-gate',304,116]])assert.equal(pick(x,z),slug)
     assert.equal(pickSpot(canvas,1,5),-1)
   }
 })

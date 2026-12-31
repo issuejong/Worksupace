@@ -1,16 +1,17 @@
 import {plan} from './paths.js'
 import {stops,shortName} from './walk.js'
 
-// Marker and the spot where its name is written, in campus metres. Same order as stops.
+// Marker, then the name and where it is written, in campus metres. Same order as stops.
+// Places without a name here share a crowded corner; their number leads to the list.
 const spots=[
-  [0,-1,56,-9],[0,62,38,66],[-66,-4,-92,-13],[0,-18.3,54,-27],[-16.4,4.6,-60,14],
-  [-80,66,-118,72],[-140,40,-176,31],[-5,148,-34,160],[8,107,46,103],[-66,107,-112,113],
-  [-178,-100,-134,-104],[-206,-108,-240,-96],[-213,-148,-240,-168],[70,-8,112,-2],[4,-56,34,-70],
-  [-108,-112,-104,-128],[-150,-42,-190,-34],[-98,-206,-98,-222],[-44,-170,-14,-176],[-161,-229,-190,-226],
-  [-55,-64,-82,-60],[108,57,132,50],[86,101,68,132],[160,8,158,-14],[248,38,268,54],
-  [259,-60,296,-50],[95,175,95,186],[254,-143,286,-150],[301,98,300,114]
+  [0,-1],[0,62,'명진관',0,79],[-66,-4,'본관',-66,-22],[0,-18.3],[-16.4,4.6],
+  [-80,66,'중앙도서관',-86,84],[-140,40,'신공학관',-148,58],[-5,148,'상록원',-5,166],[8,107,'과학관',8,125],[-66,107],
+  [-178,-100,'정보문화관',-196,-82],[-206,-108],[-213,-148,'학생회관',-210,-166],[70,-8,'법학관',74,-26],[4,-56,'다향관',6,-74],
+  [-108,-112,'만해광장',-112,-130],[-150,-42,'원흥관',-160,-24],[-98,-206,'학림관',-98,-224],[-44,-170,'체육관',-44,-152],[-161,-229,'후문',-190,-229],
+  [-55,-64],[108,57,'정각원',112,39],[86,101],[160,8,'혜화관',160,-10],[248,38,'경영관',250,56],
+  [259,-60,'문화관',262,-42],[95,175,'대운동장',95,193],[254,-143,'혜화문',258,-161],[301,98,'정문',304,116]
 ]
-const scale=1.6,center={x:41,z:-3}
+const scale=1.52,center={x:52,z:-10}
 // On short screens object-fit can leave margins. Work in painted map pixels.
 export function pickSpot(canvas,clientX,clientY){
   const r=canvas.getBoundingClientRect(),w=canvas.width,h=canvas.height
@@ -20,9 +21,9 @@ export function pickSpot(canvas,clientX,clientY){
   if(Math.abs(x)>w/2||Math.abs(y)>h/2)return -1
   const dx=a=>x-(center.x-a)*scale,dy=b=>y-(center.z-b)*scale
   let nearest=-1,dist=Infinity
-  spots.forEach(([a,b,tx,ty],i)=>{
+  spots.forEach(([a,b,name,tx,ty],i)=>{
     const marker=Math.hypot(dx(a),dy(b))
-    const text=Math.hypot(Math.max(0,Math.abs(dx(tx))-shortName(i).length*10),dy(ty))
+    const text=name?Math.hypot(Math.max(0,Math.abs(dx(tx))-name.length*11),dy(ty)):Infinity
     const hit=Math.min(marker,text)
     if(hit<=Math.max(22,12/k)&&hit<dist){nearest=i;dist=hit}
   })
@@ -56,7 +57,7 @@ export function paint(canvas,p,mini=false,line=[]){
     disk(line.at(-1).x,line.at(-1).z,mini?8:9,'#06c','#fff')
   }
   c.textBaseline='middle';c.textAlign='center';c.lineJoin='round'
-  spots.forEach(([a,b,tx,ty],i)=>{
+  spots.forEach(([a,b,name,tx,ty],i)=>{
     if(mini){
       if(Math.hypot(a-p.x,b-p.z)>41||Math.hypot(a-p.x,b-p.z)<11||i===4)return
       c.font='600 20px system-ui'
@@ -66,8 +67,9 @@ export function paint(canvas,p,mini=false,line=[]){
     }
     disk(a,b,12.5,'#2d567a','#fff')
     c.fillStyle='#fff';c.font='bold 15px system-ui';c.fillText(i+1,x(a),y(b)+.5)
-    c.font='bold 18px system-ui';c.strokeStyle='#ffffffed';c.lineWidth=6
-    c.strokeText(shortName(i),x(tx),y(ty));c.fillStyle='#263644';c.fillText(shortName(i),x(tx),y(ty))
+    if(!name)return
+    c.font='600 22px system-ui';c.strokeStyle='#ffffffed';c.lineWidth=6
+    c.strokeText(name,x(tx),y(ty));c.fillStyle='#1d1d1f';c.fillText(name,x(tx),y(ty))
   })
   c.save();c.translate(x(p.x),y(p.z));c.rotate(-p.yaw)
   const r=mini?100:58,light=c.createRadialGradient(0,0,5,0,0,r)

@@ -211,8 +211,9 @@ def century(k):
     boulder(k, x, z, y + .28, 3.5, 1.5, 5.2, 3, 'poemstone', turn, .8)
     k.sign('東|國|百|年', (x + n[0] * .9, y + 2.8, z + n[1] * .9), bearing, 1.15, 4.1, '#1f1e1c')
     for u in (-1.7, 0, 1.7):                          # low donor stones in front
-        k.lathe('darkgranite', 88.7 + u * 1.25, 106.6, [(.5, y - .3), (.5, y + .34), (.42, y + .42), (0, y + .44)], 16)
-        k.walk.post(88.7 + u * 1.25, 106.6, .55, y + .5)
+        h = g.y(88.7 + u * 1.25, 106.6, y)
+        k.lathe('greygranite', 88.7 + u * 1.25, 106.6, [(.34, h - .3), (.34, h + .36), (.27, h + .43), (0, h + .44)], 20)
+        k.walk.post(88.7 + u * 1.25, 106.6, .38, y + .5)
     for u in (-1.7, 0, 1.7):
         k.walk.post(x + t[0] * u, z + t[1] * u, 1.3)
 
@@ -220,7 +221,7 @@ def century(k):
 def shrubs(k):
     """Clipped yews that climb beside the stairs, two rows on either side, with pines behind the top."""
     g = ground()
-    a, b = (110.15, 67.5), (112., 86.6)
+    a, b = (110.23, 68.4), (112., 86.6)
     l = math.dist(a, b)
     u, n = ((b[0] - a[0]) / l, (b[1] - a[1]) / l), None
     n = (u[1], -u[0])

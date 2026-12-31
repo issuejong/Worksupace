@@ -23,14 +23,14 @@ export const stops=[
   {title:'체육관',slug:'gym',x:-68.4,z:-188.6,yaw:1.2,pitch:-.08},
   {title:'후문',slug:'back-gate',x:-160.6,z:-226.8,yaw:Math.PI,pitch:.12},
   {title:'만해동산',slug:'manhae-hill',x:-46.6,z:-53.6,yaw:-2.5,pitch:.02},
-  {title:'정각원',slug:'temple',x:110,z:87,yaw:Math.PI,pitch:-.2},
-  {title:'동국백년비',slug:'century',x:90.5,z:108,yaw:-2.55,pitch:-.1},
+  {title:'정각원',slug:'temple',x:112.3,z:89.4,yaw:-3.05,pitch:-.2},
+  {title:'동국백년비',slug:'century',x:91.8,z:109.2,yaw:-2.21,pitch:-.14},
   {title:'혜화관',slug:'hyehwa',x:185.6,z:16,yaw:-1.57,pitch:-.14},
   {title:'사회과학관·경영관',slug:'social',x:205.5,z:44,yaw:1.8,pitch:-.12},
   {title:'문화관·학술관',slug:'culture',x:257,z:-113,yaw:0,pitch:-.14},
   {title:'대운동장',slug:'stadium',x:58,z:139,yaw:.86,pitch:.02},
   {title:'혜화문',slug:'gate',x:255,z:-155,yaw:-.3,pitch:-.04},
-  {title:'정문',slug:'main-gate',x:314,z:92,yaw:-1.28,pitch:-.03}
+  {title:'정문',slug:'main-gate',x:304,z:98.6,yaw:-1.06,pitch:-.03}
 ]
 export const shortName=i=>stops[i].short??stops[i].title
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))

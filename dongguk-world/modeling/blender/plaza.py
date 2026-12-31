@@ -161,6 +161,7 @@ def ground(k):
     for (x, z), (dx, dz), half, name in PATHS:
         a, b = {'W': (0, W), 'E': (0, E), 'N': (N, 0), 'S': (0, S)}.get(name, (0, 44) if name in ('SE', 'NE') else (-44.5, 0))
         k.walk.draw('plaza', [(x + dx * f - dz * t, z + dz * f + dx * t) for f, t in ((a, -half), (b, -half), (b, half), (a, half))])
+    k.walk.draw('plaza', [(-APRON, -12), (APRON, -12), (APRON, 12), (-APRON, 12)])
     k.walk.draw('plaza', [(-SLAB, ISLAND[1]), (SLAB, ISLAND[1]), (SLAB, CANOPY[1]), (-SLAB, CANOPY[1])])
     k.walk.draw('plaza', disc(CANOPY, SLAB))
     k.walk.draw('plaza', disc(ISLAND, 9.25))

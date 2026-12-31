@@ -151,6 +151,8 @@ export function follow(p,line){
   while(line.length>1&&clearLine(p,line[1],.4)){
     line.shift()
   }
+  // Standing on a corner is enough to turn there, even when it is a tight one.
+  if(line.length>1&&distance(p,line[0])<.4&&clearLine(p,line[1],.3))line.shift()
   if(!clearLine(p,line[0],.29))return findRoute(p,line.at(-1))
   return line
 }
