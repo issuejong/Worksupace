@@ -167,6 +167,8 @@ def ground(k):
     k.walk.draw('plaza', disc(ISLAND, 9.25))
     k.walk.draw('garden', disc(CANOPY, 6.6))
     k.walk.draw('garden', disc(ISLAND, 8.35))
+    for a, b, c, d in ((x0, z0, x1, z0), (x1, z0, x1, z1), (x1, z1, x0, z1), (x0, z1, x0, z0)):
+        k.quad('retain', (a, -1.6, b), (c, -1.6, d), (c, -.002, d), (a, -.002, b))      # nothing shows below the rim
     # Kerb faces between the raised plaza and the carriageway.
     for i in range(len(KERB)):
         (a, b), (c, d) = KERB[i], KERB[(i + 1) % len(KERB)]
