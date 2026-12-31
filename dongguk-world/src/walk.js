@@ -22,9 +22,7 @@ for(const [x,z,h] of treesOnSite)circles.push([x,z,h*.032])
 for(const [x,z] of lamps)circles.push([x,z,.18])
 for(const [x,z] of [[-120,30.6],[-120,37.8],[-28.1,136.3],[-28.1,138.44]])circles.push([x,z,.65])
 obstacles.push([-92.64,-90.16,27.06,27.7],[-86.84,-84.36,27.06,27.7],
-  [-32.54,-30.06,151.7,152.32],[7.77,10.23,95.4,96.04],
-  // Plinth and canopy of the law building.
-  [46.1,48.4,-37.1,30],[42.9,46.2,-9.8,2.6])
+  [-32.54,-30.06,151.7,152.32],[7.77,10.23,95.4,96.04])
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 export function ground(x,z){
   return deckY(x,z)??0

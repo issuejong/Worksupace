@@ -23,7 +23,7 @@ import numpy as np
 from kit import Walk
 
 ASSETS = HERE.parents[1] / 'public/assets'
-ZONES = dict(plaza=('myeongjin', 'plaza', 'monuments', 'flora'), around=('around',), center=('bongwan',))
+ZONES = dict(plaza=('myeongjin', 'plaza', 'monuments', 'flora'), around=('around',), center=('bongwan', 'lawhall'))
 REACH = 4.5                                       # metres that count towards sky visibility
 LIMIT = 65000                                     # vertices per mesh, so indices stay 16 bit
 

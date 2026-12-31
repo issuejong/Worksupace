@@ -10,7 +10,9 @@ const pairs=(a,k)=>Array.from({length:(a.length-k)/2},(_,i)=>[a[k+i*2]/100,a[k+i
 export const plan=zones.flatMap(z=>z.plan.map(({kind,pts})=>({kind,pts:pairs(pts,0)})))
 export const posts=zones.flatMap(({posts:p})=>Array.from({length:p.length/4},(_,i)=>p.slice(i*4,i*4+4).map(v=>v/100)))
 const solids=zones.flatMap(z=>z.walls.map(w=>({top:w[0]/100,pts:pairs(w,1)})))
-const edges=outlines.filter(a=>a.kind==='building').map(({name,pts})=>({name,pts}))
+// Outlines replaced by zones keep their place in the list because signs refer to it by index.
+const replaced=['만해관','다향관']
+const edges=outlines.filter(a=>a.kind==='building'&&!replaced.includes(a.name)).map(({name,pts})=>({name,pts}))
 for(const s of [...edges,...solids]){
   const xx=s.pts.map(p=>p[0]),zz=s.pts.map(p=>p[1])
   Object.assign(s,{minX:Math.min(...xx),maxX:Math.max(...xx),minZ:Math.min(...zz),maxZ:Math.max(...zz)})

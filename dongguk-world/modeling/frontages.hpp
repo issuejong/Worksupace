@@ -420,79 +420,9 @@ void parked(float x,float z,float facing,const string& paint,float level=100,flo
   float w=2.25f*abs(dx)+1.02f*abs(dz),d=2.25f*abs(dz)+1.02f*abs(dx);
   parkedCars.push_back({x-w,x+w,z-d,z+d});
 }
-// The old east polygon is tagged Manhaegwan in the OSM snapshot. Only
-// its plaza face is used for the Law Hall facade seen across the parking row.
-// The other elevations remain simple context, outside the walking boundary.
-void plazaBackdrop(){
-  auto shell=[](int id,int front,float top){
-    const auto& p=survey[id].p;
-    cap(p,top,"roof");
-    for(int j=0;j<int(p.size());j++){
-      Wall w(p[j],p[(j+1)%p.size()],-1);
-      w.plane("panel",0,w.l,-3,top,0);
-      w.bar("sill",0,w.l,top-.14,top+.16,-.21,.29);
-      if(j!=front&&w.l>7){
-        for(float h=2;h<top-2;h+=4){
-          w.plane("smokePane",1,w.l-1,h,h+1.96,.031);
-          for(float x=1;x<w.l-1;x+=2.18)w.bar("panel",x,x+.23,h,h+2,.028,.27);
-        }
-      }
-    }
-    return Wall(p[front],p[front+1],-1);
-  };
-  // White stone piers, blue glazing at the corners and a continuous top band.
-  Wall law=shell(13,8,18.23);
-  curtain(law,2.93,7.36,1.05,16.87,3,10,.095,false);
-  curtain(law,law.l-7.36,law.l-2.93,1.05,16.87,3,10,.095,false);
-  curtain(law,7.36,law.l-7.36,14.23,16.87,34,2,.095,false);
-  curtain(law,8.56,law.l-8.56,10.35,12.73,32,2,.19,false);
-  law.bar("panel",7.36,law.l-7.36,13.02,14.23,.01,.58);
-  const float bay=(law.l-16.38f)/12;
-  for(int j=0;j<12;j++){
-    float l=8.19f+j*bay,r=l+bay;
-    law.bar("panel",l-.23,l+.23,0,13.41,.022,.65);
-    for(float h:{1.96f,6.13f}){
-      law.bar("panel",l,r,h-1.53,h,.04,.58);
-      law.plane("lightPane",l+.19,r-.19,h,h+2.52,.12);
-      law.bar("inox",l+.16,r-.16,h+.42,h+.51,.126,.245);
-      for(int k=1;k<4;k++){
-        float s=l+.19f+(bay-.38f)*k/4;
-        law.bar("inox",s-.044,s+.044,h,h+(k==2?2.52:.45),.16,.25);
-      }
-    }
-  }
-  for(float h:{4.48f,8.65f})law.bar("panel",7.97,law.l-7.97,h,h+.41,.04,.63);
-  law.bar("panel",law.l-8.42,law.l-7.96,0,13.41,.022,.65);
-  law.bar("granite",0,law.l,-.44,1.14,.01,1.5);
-  // Column-supported canopy and broad stone stair inset into the bay rhythm.
-  float c=law.l*.5f;
-  vestibule(law,c,1.14,7.68,.73,6);
-  law.bar("panel",c-5.8,c+5.8,4.54,5.39,.43,4.46);
-  for(float t:{-4.71f,4.71f})law.bar("panel",c+t-.26,c+t+.26,0,4.56,3.23,3.75);
-  for(int k=0;k<7;k++)law.bar("granite",c-4.39,c+4.39,0,1.14f-k*.163f,1.46+k*.36,1.82+k*.36);
-  box("asphalt",46.8,-.12,0,4.11,.113,74);
-  // Dahyang Hall is backed by a slope. Only a low ribbon of windows and
-  // granite courses are visible from the road at the top of the plaza.
-  Wall north=shell(14,6,7.96);
-  for(int i=0;i<12;i++){
-    float l=.87f+i*(north.l-1.74f)/12,r=l+(north.l-1.74f)/12-.56f;
-    north.plane("smokePane",l,r,3.25,5.14,.042);
-    north.bar("inox",l,r,3.72,3.78,.06,.22);
-    north.bar("inox",l,r,5.14,5.28,.03,.37);
-    north.bar("panel",r,r+.56,3.23,5.41,.04,.33);
-    for(int k=1;k<=3;k++)north.bar("inox",l+(r-l)*k/4-.032,l+(r-l)*k/4+.032,3.26,k==2?5.16:3.74,.06,.2);
-  }
-  for(int k=1;k<14;k++)if(k<6||k>9)north.bar("sill",0,north.l,k*.55,k*.55+.032,.001,.113);
-  box("asphalt",0,-.105,-44.46,72,.092,6);
-  box("granite",1.4,0,-46.26,53.33,.34,1.77);
-  box("grass",1.4,.337,-46.26,53.28,.028,1.43);
-  for(int i=0;i<8;i++){
-    float x=-18.6f+i*5.9f;
-    if(i!=4)parked(x,-42.7f,-1,i%3==1?"graphite":i%3==0?"pearl":"silverCar");
-  }
-}
 void frontages(){
-  plazaBackdrop();
+  // Cars parallel to the north road. The buildings around the plaza are modelled in Blender.
+  for(int i=0;i<8;i++)if(i!=4)parked(-14.6f+i*5.9f,-42.7f,-1,i%3==1?"graphite":i%3==0?"pearl":"silverCar");
   library();engineering();dining();serviceLane();
   // Bays follow the aerial plan. The number, colours and occupancy of cars are presentation choices.
   const string palette[]={"pearl","graphite","silverCar","graphite","pearl"};

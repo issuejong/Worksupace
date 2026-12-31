@@ -193,7 +193,7 @@ function trees(g,scene,bark){
   for(const a of treesOnSite)tree(...a)
   seed=31473
   // Pines lining the raised strip between the northern windows and parking.
-  for(let k=0;k<14;k++)tree(-23.65+3.76*k,-46.22,5.73+rand()*2.41,true,.36)
+  for(let k=0;k<9;k++)tree(-14.6+5.6*k,-44.4,3.1+rand()*1.1,true,.34)
   for(let k=0;k<96;k++){
     let a=k*2.4,r=67+rand()*28
     const x=cos(a)*r,z=sin(a)*r
