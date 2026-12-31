@@ -1,29 +1,16 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {gunzipSync} from 'three/addons/libs/fflate.module.js'
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {stops,advance,place,blocked,ground,cameraRoom,shoulderRatio,treesOnSite} from '../src/walk.js'
-import {parkedCars,outlines,roads,grove,deckY,posts,plan} from '../src/paths.js'
+import {readFileSync,readdirSync} from 'node:fs'
+import {stops,advance,place,blocked,ground,cameraRoom,shoulderRatio} from '../src/walk.js'
+import {deckY,posts,plan} from '../src/paths.js'
 import {unpack} from '../src/pack.js'
-import {readdirSync} from 'node:fs'
-import survey from '../src/survey.json' with {type:'json'}
 
-test('웹에 제공하는 모델과 지도 윤곽',async()=>{
-  const raw=gunzipSync(new Uint8Array(readFileSync('public/assets/campus.bin')))
-  const {scene}=await new GLTFLoader().parseAsync(raw.buffer,'')
-  assert.equal(new Set(scene.children.map(o=>o.name)).size,scene.children.length)
-  for(const name of ['grass','granite','glass','path','asphalt','retaining','cast','fluted','ochre','seafoam','smokePane','libraryPane','chalk','pearl','graphite','silverCar','awning'])assert.ok(scene.getObjectByName(name))
-  const rows=readFileSync('public/assets/paths.tsv','utf8').trimEnd().split('\n').filter(row=>!row.startsWith('#'))
-  for(const id of ['268231221','270032444','268230579','270032530','270032386','270032663']){
-    const [,kind,name,,coords]=rows.find(row=>row.startsWith(id+'\t')).split('\t')
-    assert.equal(kind,'building')
-    assert.deepEqual(outlines.find(b=>b.name===name).pts.flat(),coords.split(' ').map(Number))
-  }
-  assert.equal(survey.filter(x=>x.kind==='grass').length,8)
-  assert.deepEqual(readFileSync('public/assets/outlines.tsv'),readFileSync('research/geometry-check/outlines.tsv'))
+test('장소 이름과 주소가 겹치지 않고 약도에 도로와 건물이 있다',()=>{
+  for(const key of ['title','slug'])assert.equal(new Set(stops.map(s=>s[key])).size,stops.length)
+  // Links shared before the campus was extended keep working.
+  for(const slug of ['plaza','myeongjin','main','elephants','monument','library','engineering','sangnokwon','science','steps','info-p','info-q','student-center'])assert.ok(stops.some(s=>s.slug===slug),slug)
+  for(const kind of ['road','plaza','grass','building'])assert.ok(plan.filter(s=>s.kind===kind).length>3,kind)
 })
-
 test('모든 시작 위치에서 충돌 없이 진입하고 위치 표시와 시야가 맞는다',()=>{
   for(const s of stops){
     assert.equal(blocked(s.x,s.z),false)
@@ -35,13 +22,13 @@ test('모든 시작 위치에서 충돌 없이 진입하고 위치 표시와 시
   }
 })
 test('Blender에서 내보낸 구역은 인덱스와 법선, 잎 카드가 모두 유효하다',()=>{
-  const files=readdirSync('public/assets').filter(f=>/^(plaza|around|center)\.bin$/.test(f)).map(f=>f.slice(0,-4))
+  const files=readdirSync('public/assets').filter(f=>/^(plaza|around|center|ground|south|north|east)\.bin$/.test(f)).map(f=>f.slice(0,-4))
   assert.ok(files.length)
   for(const name of files){
-    const {meshes,leaves,zone}=unpack(new Uint8Array(readFileSync('public/assets/'+name+'.bin')))
+    const {meshes,leaves,props,zone}=unpack(new Uint8Array(readFileSync('public/assets/'+name+'.bin')))
     assert.equal(zone,name)
     let triangles=0
-    for(const {name,geometry:g} of meshes){
+    for(const {name,geometry:g} of [...meshes,...props.flatMap(p=>p.meshes)]){
       const {position,normal,sky}=g.attributes
       assert.ok(position.count<=65535&&g.index.count%3===0,name)
       assert.ok(g.index.array.every(i=>i<position.count),name)
@@ -52,6 +39,7 @@ test('Blender에서 내보낸 구역은 인덱스와 법선, 잎 카드가 모�
       triangles+=g.index.count/3
     }
     assert.ok(triangles>1000&&triangles<400000)
+    for(const {places} of props)for(const c of places)assert.ok(c.length===8&&c.every(Number.isFinite)&&c[4]>.2)
     for(const {cards} of leaves)for(const c of cards)assert.ok(c.length===8&&c.every(Number.isFinite)&&c[3]>0&&c[4]>0)
   }
 })
@@ -80,7 +68,7 @@ test('앞마당은 양쪽 경사로로도 올라갈 수 있고 비탈과 난간�
     assert.ok(Math.hypot(p.x-to[0],p.z-to[1])<.6,JSON.stringify(p))
     assert.ok(ground(p.x,p.z)>2.2)
     advance(p,s*30,0)
-    assert.ok(Math.abs(p.x)<45.2)
+    assert.ok(Math.abs(p.x)<45.4)
     const q={x:s*20,z:36}
     advance(q,0,21);assert.ok(q.z<39.2)
   }
@@ -107,7 +95,6 @@ test('명진관에서 내려와 팔정도를 지나 본관까지 걸을 수 있�
   assert.equal(place(p.x,p.z),'본관')
 })
 test('나무와 조형물을 통과하지 않고 계단 옆에서는 담을 넘지 않는다',()=>{
-  for(const [x,z] of treesOnSite)assert.ok(blocked(x,z))
   for(const [x,z] of posts)assert.ok(blocked(x,z))
   // Up four steps of the canopy to the chain, then back to the wall of the pond.
   const p={x:0,z:2}
@@ -120,18 +107,6 @@ test('나무와 조형물을 통과하지 않고 계단 옆에서는 담을 넘�
   assert.equal(cameraRoom({x:7.4,y:.08,z:16.15},1,0,2.2,.3),2.2)
   assert.ok(plan.some(({kind})=>kind==='building'))
 })
-test('팔정도 동쪽 차량과 인물·카메라가 겹치지 않고 중앙 통행 공간이 열린다',()=>{
-  const east=parkedCars.filter(([l])=>l>32)
-  assert.ok(east.length>0)
-  for(const [l,r,a,b] of east){
-    const z=(a+b)/2,p={x:32,z,y:0}
-    assert.ok(blocked((l+r)/2,z))
-    for(const aspect of [390/844,16/9])assert.ok(cameraRoom(p,-1,0,4.45,0,shoulderRatio(aspect))<=l-p.x)
-    advance(p,6,0)
-    assert.ok(p.x<l&&p.x>l-.4)
-  }
-  for(let x=32;x<=38.4;x+=.1)assert.equal(blocked(x,0),false)
-})
 test('다양한 연속 이동 중 보행 영역 유지',()=>{
   for(const s of stops){
     const p={...s}
@@ -143,14 +118,22 @@ test('다양한 연속 이동 중 보행 영역 유지',()=>{
   }
 })
 
-test('내리막의 보행면은 모델의 삼각형을 따르고 가로수는 경로 밖에 있다',()=>{
-  for(const [x,,z] of grove)assert.equal(deckY(x,z),null)
-  for(const [a,b,c,d] of roads){
-    for(const [l,m,r] of [[a,b,c],[a,c,d]]){
-      const [x,y,z]=l.map((v,i)=>(v+m[i]+r[i])/3)
-      if(blocked(x,z))continue
-      // The parking apron and wooden landing are slightly above the asphalt.
-      assert.ok(Math.abs(ground(x,z)-y)<.04,JSON.stringify([x,y,z]))
+test('도로 높이가 표고점과 맞고 보행면이 가파르게 끊기지 않는다',()=>{
+  // Spot heights of the Seoul contour map of 2023, in metres above the plaza.
+  for(const [x,z,y] of [[-181,-145,-20.5],[-93,14,-7.3],[-107,-66,-10.3],[119,-28,-3.9],[202,-40,-17.9],[95.6,115,-13.5],[117,169,-10.3],[-49,82,-1.1],[264,-154,-35.7],[309,94,-40.9]])
+    assert.ok(Math.abs(deckY(x,z)-y)<.75,JSON.stringify([x,z,deckY(x,z),y]))
+})
+test('다향관 앞에서 후문과 정문, 108계단 아래까지 발이 땅에서 떨어지지 않는다',()=>{
+  // Straight stretches that cross from one surface to the next.
+  for(const [a,b] of [[[-36,-38],[-36,-55]],[[-95.5,10],[-95.5,-45]],[[126,116],[240,113]],[[110,86],[110,70]],[[-101.6,15.4],[-124,15.4]],[[193.8,60],[193.8,84]]]){
+    const p={x:a[0],z:a[1]};let last=ground(p.x,p.z)
+    assert.ok(!blocked(p.x,p.z),JSON.stringify(a))
+    const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.09)
+    for(let i=0;i<n;i++){
+      advance(p,(b[0]-a[0])/n,(b[1]-a[1])/n)
+      const y=ground(p.x,p.z)
+      assert.ok(Math.abs(y-last)<.32);last=y
     }
+    assert.ok(Math.hypot(p.x-b[0],p.z-b[1])<.1,JSON.stringify([a,p]))
   }
 })

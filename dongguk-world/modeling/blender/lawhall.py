@@ -80,6 +80,7 @@ def manhae(k):
         glass = (0, 6.2) if south else None
         glazed = [(L - 5.6, L)] if west else [(0, L - 5.5)] if south else []
         k.wall('whitestone', fr, 0, L, low, 1.0)
+        k.quad('whitestone', fr(0, 1., 0), fr(L, 1., 0), fr(L, 1., -.66), fr(0, 1., -.66))
         for a, b in ([(0, L - 5.6)] if west else [(L - 5.5, L)] if south else [(0, L)]):
             m = max(1, round((b - a) / 3.3))
             for j in range(m):

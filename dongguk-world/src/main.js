@@ -7,13 +7,12 @@ import {look} from './look.js'
 import {paint,pickSpot} from './map.js'
 import {gunzipSync} from 'three/addons/libs/fflate.module.js'
 import {useGraph,findRoute,follow,remaining,distance} from './route.js'
-import {advance,clamp,ground,cameraRoom,shoulderRatio,stops,place} from './walk.js'
+import {advance,clamp,ground,cameraRoom,shoulderRatio,stops,shortName,place} from './walk.js'
 import {deckY} from './paths.js'
 
 const $=s=>document.querySelector(s)
 const view=$('#view'),hud=$('#hud'),sheet=$('#sheet'),stick=$('#stick'),knob=$('#stick i')
-const slugs=['plaza','myeongjin','main','elephants','monument','library','engineering','sangnokwon','science','steps','info-p','info-q','student-center']
-const shortName=i=>i===4?'축시비':stops[i].title
+const slugs=stops.map(s=>s.slug)
 let walking=false,destination=-1,route=[],anchorPoint
 function mode(walk){
   walking=walk
@@ -296,7 +295,7 @@ async function start(){
     }
     const now=place(p.x,p.z)
     if(previousPlace!==now){
-      previousPlace=now;$('#location').textContent=now===stops[4].title?'축시비':now
+      previousPlace=now;$('#location').textContent=stops.find(s=>s.title===now)?.short??now
     }
     still=(len||renderDirty)?0:still+dt
     renderDirty=false;lastRender=ms

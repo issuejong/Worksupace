@@ -9,6 +9,7 @@ import gzip
 import importlib
 import json
 import math
+import os
 import sys
 import time
 from pathlib import Path
@@ -20,12 +21,14 @@ sys.path.insert(0, str(HERE))
 import bpy
 import numpy as np
 
-from kit import Walk
+from kit import MATERIALS, Walk
 
 ASSETS = HERE.parents[1] / 'public/assets'
-ZONES = dict(plaza=('myeongjin', 'plaza', 'monuments', 'flora'), around=('around',), center=('bongwan', 'lawhall'))
+ZONES = dict(plaza=('myeongjin', 'plaza', 'monuments', 'flora'), around=('around',), center=('bongwan', 'lawhall'),
+             ground=('terrain',), south=('masses:south',), north=('masses:north',), east=('masses:east',))
 REACH = 4.5                                       # metres that count towards sky visibility
 LIMIT = 65000                                     # vertices per mesh, so indices stay 16 bit
+DRAFT = 'DRAFT' in os.environ                     # skip the light pass while shaping a model
 
 
 def corners(ob):
@@ -141,8 +144,9 @@ def split(p):
     return done
 
 
-def pack(zone, groups, cards, signs):
-    info, body, tris = dict(version=1, zone=zone, meshes=[], leaves=[], signs=signs), [], 0
+def streams(groups, meshes, body):
+    """Append the vertex and index streams of every material and describe them in meshes."""
+    tris = 0
     for name, (p, q, t, ao) in sorted(groups.items()):
         for part in split(p):
             i = (part[:, None] * 3 + np.arange(3)).ravel()
@@ -157,7 +161,7 @@ def pack(zone, groups, cards, signs):
             rank[order] = np.arange(len(order))
             use, idx = first[order], rank[inverse.ravel()]
             assert len(use) <= 65535, name
-            info['meshes'].append(dict(name=name, vertices=len(use), indices=len(idx), box=box, uv=tile))
+            meshes.append(dict(name=name, vertices=len(use), indices=len(idx), box=box, uv=tile))
             for k in range(3):
                 body.append(words(P[use, k]))
             for k in range(3):
@@ -167,6 +171,12 @@ def pack(zone, groups, cards, signs):
             body.append(octets(A[use]))
             body.append(words(idx))
             tris += len(idx) // 3
+    return tris
+
+
+def pack(zone, groups, cards, signs, props):
+    info, body = dict(version=1, zone=zone, meshes=[], leaves=[], props=[], signs=signs), []
+    tris = streams(groups, info['meshes'], body)
     for name, c in sorted(cards.items()):
         c = np.array(c, 'f8')
         c = c[np.lexsort((np.floor(c[:, 2] / 6), np.floor(c[:, 0] / 6)))]
@@ -180,6 +190,21 @@ def pack(zone, groups, cards, signs):
         body.append(np.rint(np.mod(c[:, 5], math.tau) / math.tau * 256).astype('i4').astype('u1').tobytes())
         body.append(np.rint(np.clip(c[:, 6], -1.6, 1.6) / 1.6 * 127).astype('i1').tobytes())
         body.append(np.rint(np.clip(c[:, 7], 0, 2) * 127.5).astype('u1').tobytes())
+    for name, (parts, places) in sorted(props.items()):
+        # A thing that stands in many places: its own meshes once, then where each copy goes.
+        c = np.array(places, 'f8')
+        c = c[np.lexsort((np.floor(c[:, 2] / 6), np.floor(c[:, 0] / 6)))]
+        P, box = scale(c[:, :3])
+        meshes = []
+        n = streams(parts, meshes, body)
+        info['props'].append(dict(name=name, meshes=meshes, count=len(c), box=box))
+        for k in range(3):
+            body.append(words(P[:, k]))
+        body.append(np.rint(np.mod(c[:, 3], math.tau) / math.tau * 256).astype('i4').astype('u1').tobytes())
+        for k in range(4, 8):                              # size and tint
+            body.append(np.rint(np.clip(c[:, k], 0, 2) * 127.5).astype('u1').tobytes())
+        tris += n * len(c)
+        print(f'PROP {name}: {n} triangles x {len(c)}')
     head = json.dumps(info, separators=(',', ':'), ensure_ascii=False).encode()
     head += b' ' * (-len(head) % 4)
     raw = len(head).to_bytes(4, 'little') + head + b''.join(body)
@@ -207,15 +232,19 @@ def survey(zone, walk):
 def build(zone):
     start = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    cards, obs, walk, bake, signs = {}, [], Walk(), False, []
+    MATERIALS.clear()
+    cards, obs, walk, bake, signs, places = {}, [], Walk(), False, [], {}
     for name in ZONES[zone]:
-        made = importlib.import_module(name).build()
+        name, _, part = name.partition(':')
+        made = getattr(importlib.import_module(name), part or 'build')()
         for mat, c in getattr(made, 'cards', {}).items():
             cards.setdefault(mat, []).extend(c)
         obs += made.objects(name) + made.extra
         walk.merge(made.walk)
         bake |= made.bake
         signs += made.signs
+        for prop, spots in made.places.items():
+            places.setdefault(prop, []).extend(spots)
     bpy.context.view_layer.update()
     groups = {}
     for ob in obs:
@@ -223,10 +252,33 @@ def build(zone):
     groups = {k: [np.concatenate(a) for a in zip(*v)] for k, v in groups.items()}
     print('MODEL', round(time.time() - start, 1), 's')
     groups = light(groups, start) if bake else {k: (upright(p), upright(q), t, np.ones(len(p))) for k, (p, q, t, _) in groups.items()}
-    pack(zone, groups, cards, signs)
+    pack(zone, groups, cards, signs, {name: (template(name, start), spots) for name, spots in places.items()})
     if walk.floors or walk.plan:
         survey(zone, walk)
     print('DONE', round(time.time() - start, 1), 's')
+
+
+def template(name, start):
+    """Meshes of one repeated thing, lit as if it stood alone on open ground."""
+    import props
+    for ob in list(bpy.data.objects):
+        bpy.data.objects.remove(ob)
+    made = props.MAKE[name]()
+    groups, tone = {}, {}
+    for ob in made.objects(name) + made.extra:
+        mat = ob.data.materials[0].name
+        groups.setdefault(mat, []).append(corners(ob))
+        if mat in made.tones:
+            tone[mat] = np.repeat(np.array(made.tones[mat]), 6)
+            bpy.data.objects.remove(ob)               # leaves are too thin to measure
+    me = bpy.data.meshes.new('floor')
+    me.from_pydata([(-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0)], [], [(0, 1, 2, 3)])
+    bpy.context.scene.collection.objects.link(bpy.data.objects.new('floor', me))
+    bpy.context.view_layer.update()
+    groups = {k: [np.concatenate(a) for a in zip(*v)] for k, v in groups.items()}
+    leaves = {k: (upright(p), upright(q), t, tone[k]) for k, (p, q, t, _) in groups.items() if k in tone}
+    solid = {k: v for k, v in groups.items() if k not in tone}
+    return {**(light(solid, start) if solid else {}), **leaves}
 
 
 def upright(a):
@@ -236,6 +288,8 @@ def upright(a):
 
 def light(groups, start):
     """Sky visibility per corner. Turns faces that look into the masonry and drops buried ones."""
+    if DRAFT:
+        return {k: (upright(p), upright(q), t, np.ones(len(p))) for k, (p, q, t, _) in groups.items()}
     p, q, way = (np.concatenate([g[i] for g in groups.values()]) for i in (0, 1, 3))
     # Close to the corner, well inside the face, and behind it. Trim often buries the corner itself.
     s = np.concatenate([p + way * .1 + q * .012, p + way * .42 + q * .012, p + way * .1 - q * .012])

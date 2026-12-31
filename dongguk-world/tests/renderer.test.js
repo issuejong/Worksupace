@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gait} from '../src/gait.js'
-import {ground} from '../src/walk.js'
+import {ground,stops} from '../src/walk.js'
 import {pickSpot} from '../src/map.js'
 
 // The fake device records commands from the exact production WASM. Browser
@@ -144,10 +144,10 @@ test('대기에서 걷기와 달리기로 전환하면 발이 교대로 들리�
 test('도서관 계단 양방향에서 보행 속도별로 지면에 적응하고 뼈 길이를 보존한다',()=>{
   for(const pace of [2.05,4.85])for(const dir of [1,-1]){
     const {update,pos,legs,palette}=gait(student.joints,student.clips)
-    const p={facing:dir*Math.PI/2,z:109}
+    const p={facing:dir*Math.PI/2,z:106.9}
     let adjusted=0
     for(let t=0;t<20/pace;t+=1/60){
-      p.x=(dir===1?-74:-54)+pace*t*dir
+      p.x=(dir===1?-76:-54.6)+pace*t*dir
       p.y=ground(p.x,p.z)
       update(p,1/60,t,pace)
       assert.ok(palette.every(Number.isFinite))
@@ -163,18 +163,9 @@ test('도서관 계단 양방향에서 보행 속도별로 지면에 적응하�
 test('약도의 번호와 이름은 작은 화면의 여백을 감안해 같은 장소를 선택한다',()=>{
   for(const [width,height] of [[350,268],[280,153],[372,285]]){
     const canvas={width:960,height:736,getBoundingClientRect:()=>({left:20,top:100,width,height})}
-    const k=Math.min(width/960,height/736)*2.1
-    const pick=(x,z)=>pickSpot(canvas,20+width/2+(-95-x)*k,100+height/2+(3-z)*k)
-    assert.equal(pick(-64,49),5)
-    assert.equal(pick(-134,52),6)
-    assert.equal(pick(-20,140),7)
-    assert.equal(pick(-51,150),7)
-    assert.equal(pick(0,-18),3)
-    assert.equal(pick(-16.4,4.6),4)
-    for(const [i,x,z,a,b] of [[10,-174,-107,-123,-116],[11,-201,-95,-258,-87],[12,-202,-142,-252,-146]]){
-      assert.equal(pick(x,z),i)
-      assert.equal(pick(a,b),i)
-    }
+    const k=Math.min(width/960,height/736)*1.6
+    const pick=(x,z)=>stops[pickSpot(canvas,20+width/2+(41-x)*k,100+height/2+(-3-z)*k)]?.slug
+    for(const [slug,x,z] of [['library',-80,66],['library',-118,72],['engineering',-140,40],['sangnokwon',-5,148],['elephants',0,-18],['info-p',-178,-100],['student-center',-240,-168],['stadium',95,175],['gate',254,-143],['main-gate',300,114]])assert.equal(pick(x,z),slug)
     assert.equal(pickSpot(canvas,1,5),-1)
   }
 })

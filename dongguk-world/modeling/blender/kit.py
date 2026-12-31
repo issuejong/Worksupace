@@ -9,7 +9,8 @@ from mathutils import Vector
 
 # Texture repeat in metres. Materials that are missing here use one metre.
 TILE = dict(mj_wall=4.2, mj_panel=1.2, mj_paver=2.72, mj_path=2.4, mj_court=3.6, mj_lattice=1.2,
-            granite=1.2, asphalt=7., grass=4.8, redway=5.2, dressed=2.4, render=3.1, bark=1.1)
+            granite=1.2, asphalt=7., grass=4.8, redway=5.2, dressed=2.4, render=3.1, bark=1.1,
+            wood=5.6, soil=4.8, forest=5.6, retain=2.6, redpave=2.72, checker=2.72, slab=3.6, stepstone=1.6, bench=2.4, cobble=1.9, townfloor=9.)
 
 
 class Walk:
@@ -57,6 +58,12 @@ class Kit:
         self.extra = []                                    # finished objects, such as sculpture
         self.bake = True                                   # measure sky visibility
         self.signs = []                                    # lettering, drawn by the web as textures
+        self.places = {}                                   # copies of the things in props.py
+        self.tones = {}                                    # brightness of each leaf card, by material
+
+    def put(self, name, x, y, z, turn=0., size=1., tint=(1., 1., 1.)):
+        """One copy of a thing from props.py. turn is the bearing its front faces, from +z towards +x."""
+        self.places.setdefault(name, []).append((x, y, z, turn, size, *tint))
 
     def sign(self, text, at, turn, width, height, ink='#ffffff', back=None):
         """Letters centred at a point. turn is the bearing they face, from +z towards +x."""
@@ -180,6 +187,17 @@ class Kit:
         self.quad(mat, p(x0, y0, d0), p(x1, y0, d0), p(x1, y0, d1), p(x0, y0, d1))
         if back:
             self.quad(mat, p(x1, y0, d0), p(x0, y0, d0), p(x0, y1, d0), p(x1, y1, d0))
+
+    def bar_line(self, mat, a, b, width, height, y=0.):
+        """Upright bar along the segment a-b, resting on it."""
+        l = math.hypot(b[0] - a[0], b[2] - a[2])
+        nx, nz = -(b[2] - a[2]) / l * width / 2, (b[0] - a[0]) / l * width / 2
+        q = lambda p, s, h: (p[0] + s * nx, p[1] + y + h, p[2] + s * nz)
+        for s in (-1, 1):
+            self.quad(mat, q(a, s, 0), q(b, s, 0), q(b, s, height), q(a, s, height))
+        self.quad(mat, q(a, -1, height), q(b, -1, height), q(b, 1, height), q(a, 1, height))
+        for p in (a, b):
+            self.quad(mat, q(p, -1, 0), q(p, 1, 0), q(p, 1, height), q(p, -1, height))
 
     def merge(self, other, move=lambda p: p):
         for mat, (v, f, t) in other.parts.items():

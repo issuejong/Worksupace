@@ -23,7 +23,8 @@ def terrain(k):
     turns = height.shape[1]
     rnd = np.random.default_rng(7)
     bump = rnd.uniform(-2.2, 3.4, height.shape) * (rings[:, None] > 600)
-    for j in range(len(rings) - 1):
+    # The first ring belongs to terrain.py, which ends where the second begins.
+    for j in range(1, len(rings) - 1):
         for i in range(turns):
             q = []
             for a, b in ((j, i), (j + 1, i), (j + 1, i + 1), (j, i + 1)):

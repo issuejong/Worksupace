@@ -240,7 +240,8 @@ def court(k):
     deck = [(-STAIR, 46.2), (STAIR, 46.2), (5.2, 46.5), (14, 47.1), (22, 46.8), (30.5, 47.2), (34.3, 49.7), (40.6, 52.6), (45.2, 52.8), (45.2, 84.2), (-45.3, 84.2),
             (-45.3, 53.4), (-39.5, 53.4), (-34.3, 50.5), (-30.7, 47.1), (-24, 46.6), (-14.7, 47.6), (-8, 46.9)]
     k.sheet('mj_court', deck, COURT)
-    # Only the front of the forecourt is open. The strips beside the hall are not confirmed as paths.
+    # Cars reach the yard behind the hall along its east end. The strip on the west is not confirmed as a path.
+    k.walk.floor([(42.6, 55.6), (45.4, 55.6), (45.4, 84.4), (42.6, 84.4)], COURT)
     front = deck[:7] + [(40.6, 52.6), (45.0, 52.8), (45.0, 55.6), (-45.1, 55.6), (-45.1, 53.4)] + deck[12:]
     k.walk.floor(front, COURT)
     k.walk.floor([(-31.4, 55.6), (31.4, 55.6), (31.4, 57.9), (-31.4, 57.9)], COURT)
@@ -355,9 +356,10 @@ def terrace(k):
         for i in range(int((z1 - z0) / 3.4)):
             z = z0 + 1.6 + i * 3.4
             k.box('mj_wall', *sorted((x + o, x + o + face * .22)), low, COURT - .3, z - .28, z + .28)
-    k.quad('mj_wall', (-45.3, -1.4, 84.2), (45.2, -1.4, 84.2), (45.2, COURT, 84.2), (-45.3, COURT, 84.2))
-    rail(k, (-45.3, COURT, 84.1), (45.2, COURT, 84.1))
-    k.walk.block(-45.7, 45.6, 84., 84.4)
+    # The yard behind the hall continues level towards the science building; only the west end is a wall.
+    k.quad('mj_wall', (-45.3, -1.4, 84.2), (-31.4, -1.4, 84.2), (-31.4, COURT, 84.2), (-45.3, COURT, 84.2))
+    rail(k, (-45.3, COURT, 84.1), (-31.4, COURT, 84.1))
+    k.walk.block(-45.7, -31.2, 84., 84.4)
     k.quad('mj_wall', (-45.3, -.4, 53.4), (-44.6, -.4, 46.3), (-44.6, .5, 46.3), (-45.3, COURT + .1, 53.4))
 
 
@@ -378,14 +380,8 @@ def rail(k, a, b, h=1.05):
 
 
 def garden(k):
-    """Ground behind the hall and the drive that falls away beside the law building."""
-    k.sheet('soil', [(-31.4, 69.4), (31.4, 69.4), (31.4, 84.2), (-31.4, 84.2)], COURT + .05)
-    for i in range(10):
-        z0, z1 = 39.15 + i * 4.6, 39.15 + (i + 1) * 4.6
-        h = lambda z: -max(0., z - 39.15) * .055
-        k.quad('asphalt', (51, h(z0), z0), (45.6 if i > 1 else 36, h(z0), z0), (45.6 if i > 1 else 36, h(z1), z1), (51, h(z1), z1))
-    for pts in ([(-49.5, 35), (-46.6, 35), (-46.6, 41.5), (-49.5, 41.5)],
-                [(-46.6, 39.15), (-36.6, 39.15), (-37.5, 41.4), (-41.1, 44.3), (-44.6, 46.3), (-45.3, 48), (-46.6, 48)],
+    """Pavement at the foot of both ramps, up to the roads of terrain.py."""
+    for pts in ([(-46.6, 39.15), (-36.6, 39.15), (-37.5, 41.4), (-41.1, 44.3), (-44.6, 46.3), (-45.3, 48), (-46.6, 48)],
                 [(34.2, 39.15), (47.8, 39.15), (47.8, 48.4), (45.2, 48.4), (45.0, 46.5), (40.7, 44.6), (36.0, 41.7)]):
         k.sheet('asphalt', pts, 0.)
         k.walk.floor(pts, 0.)

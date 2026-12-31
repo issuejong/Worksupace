@@ -1,0 +1,392 @@
+"""Ground of the whole campus: roads, walks, yards and slopes from layout.py, cut into one surface.
+
+Road centre lines carry measured heights. A smooth surface through them gives every paved spot its
+level, and the natural slopes bend to meet it. Where two surfaces end at different heights the gap is
+closed by a kerb or a retaining wall, so nothing can be seen through."""
+import math
+from pathlib import Path
+
+import numpy as np
+from mathutils import Vector
+from mathutils.geometry import delaunay_2d_cdt
+
+import layout
+from kit import Kit, TILE, mesh
+from outdoor import chains, deck, flight, railing, stand
+
+RAW = np.load(Path(__file__).with_name('terrain.npz'))
+AROUND = np.load(Path(__file__).with_name('around.npz'))
+CX, CZ, REACH = 20., 20., 345.                    # the surrounding model starts at this radius
+LOW, HIGH = (-252., -242.), (342., 312.)          # square that holds every paved surface
+GRID = 1.
+BLEND = 11.                                       # metres over which a slope returns to its natural height
+
+
+def natural(x, z):
+    a, low, step = RAW['height'] / 100, float(RAW['low']), float(RAW['step'])
+    u, v = np.clip((np.asarray(x, float) - low) / step, 0, a.shape[1] - 1.001), np.clip((np.asarray(z, float) - low) / step, 0, a.shape[0] - 1.001)
+    i, j = u.astype(int), v.astype(int)
+    f, g = u - i, v - j
+    return (a[j, i] * (1 - f) + a[j, i + 1] * f) * (1 - g) + (a[j + 1, i] * (1 - f) + a[j + 1, i + 1] * f) * g
+
+
+def within(x, z, pts):
+    """Points inside a polygon, for arrays."""
+    ok = np.zeros(np.shape(x), bool)
+    for (a, b), (c, d) in zip(pts, pts[1:] + pts[:1]):
+        if b != d:
+            ok ^= ((b > z) != (d > z)) & (x < (c - a) * (z - b) / (d - b) + a)
+    return ok
+
+
+def relax(u, area, fixed, sweeps, screen=0.):
+    """Smooth surface over area through the fixed cells. Nothing crosses the outline of the area."""
+    pad = lambda a: np.pad(a, 1)
+    D = pad(area)
+    free = D & ~pad(fixed)
+    u = pad(np.where(area, u, 0.))
+    near = lambda a: (a[:-2, 1:-1], a[2:, 1:-1], a[1:-1, :-2], a[1:-1, 2:])
+    n = sum(q.astype('f8') for q in near(D)) + screen
+    j, i = np.indices(area.shape)
+    turns = [free[1:-1, 1:-1] & ((i + j) % 2 == k) & (n > 0) for k in (0, 1)]
+    n = np.maximum(n, 1)
+    core = u[1:-1, 1:-1]
+    for _ in range(sweeps):
+        for t in turns:
+            s = sum(near(u))[t] / n[t]
+            core[t] += 1.86 * (s - core[t])
+    return core.copy()
+
+
+class Ground:
+    def __init__(self):
+        self.shapes = layout.SHAPES
+        self.xs, self.zs = np.arange(LOW[0], HIGH[0] + .1, GRID), np.arange(LOW[1], HIGH[1] + .1, GRID)
+        self.X, self.Z = np.meshgrid(self.xs, self.zs)
+        self.base = natural(self.X, self.Z)
+        self.label = np.full(self.X.shape, -1)
+        for i, s in enumerate(self.shapes):
+            self.stamp(s['pts'], i)
+        for p in layout.HOLES:
+            self.stamp(p, -2)
+        self.levels = {}
+        for name in dict.fromkeys(s['level'] for s in self.shapes if not s['soft']):
+            self.levels[name] = self.solve(name)
+        self.slope()
+        self.cut()
+
+    def stamp(self, pts, i):
+        x, z = [p[0] for p in pts], [p[1] for p in pts]
+        a, b = np.searchsorted(self.xs, (min(x), max(x) + 1e-6))
+        c, d = np.searchsorted(self.zs, (min(z), max(z) + 1e-6))
+        if a < b and c < d:
+            q = within(self.X[c:d, a:b], self.Z[c:d, a:b], pts)
+            self.label[c:d, a:b][q] = i
+
+    def cell(self, x, z):
+        return int(round((z - LOW[1]) / GRID)), int(round((x - LOW[0]) / GRID))
+
+    def solve(self, name):
+        mine = [i for i, s in enumerate(self.shapes) if s['level'] == name and not s['soft']]
+        area = np.isin(self.label, mine)
+        if all(self.shapes[i]['y'] is not None for i in mine):
+            return None
+        rows, cols = np.any(area, 1).nonzero()[0], np.any(area, 0).nonzero()[0]
+        J, I = slice(max(0, rows[0] - 3), rows[-1] + 4), slice(max(0, cols[0] - 3), cols[-1] + 4)
+        u, n = np.zeros(area.shape), np.zeros(area.shape)
+        for i in mine:
+            s = self.shapes[i]
+            if s['y'] is not None:
+                q = self.label == i
+                u[q], n[q] = s['y'], 1
+            for line in s['lines']:
+                for (x, z, y), (v, w, h) in zip(line, line[1:]):
+                    m = max(1, int(math.dist((x, z), (v, w)) / .5))
+                    for t in range(m + 1):
+                        c = self.cell(x + (v - x) * t / m, z + (w - z) * t / m)
+                        if area[c] and self.shapes[self.label[c]]['y'] is None:
+                            u[c] += y + (h - y) * t / m
+                            n[c] += 1
+        fixed = n > 0
+        u = np.where(fixed, u / np.maximum(n, 1), self.base)
+        out = np.full(area.shape, np.nan)
+        got = relax(u[J, I], area[J, I], fixed[J, I], 420)
+        out[J, I] = np.where(area[J, I], got, np.nan)
+        return self.spread(out, 4)
+
+    def spread(self, a, times):
+        """Carry a surface a few cells beyond its outline so that corners can be read."""
+        for _ in range(times):
+            p, q = np.pad(np.nan_to_num(a), 1), np.pad(~np.isnan(a), 1).astype(float)
+            s = p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:]
+            n = q[:-2, 1:-1] + q[2:, 1:-1] + q[1:-1, :-2] + q[1:-1, 2:]
+            a = np.where(np.isnan(a) & (n > 0), s / np.maximum(n, 1), a)
+        return a
+
+    def read(self, a, x, z):
+        u, v = np.clip((np.asarray(x, float) - LOW[0]) / GRID, 0, a.shape[1] - 1.001), np.clip((np.asarray(z, float) - LOW[1]) / GRID, 0, a.shape[0] - 1.001)
+        i, j = u.astype(int), v.astype(int)
+        f, g = u - i, v - j
+        w = [(1 - f) * (1 - g), f * (1 - g), (1 - f) * g, f * g]
+        p = [a[j, i], a[j, i + 1], a[j + 1, i], a[j + 1, i + 1]]
+        s = sum(np.nan_to_num(q) * k for q, k in zip(p, w))
+        n = sum(~np.isnan(q) * k for q, k in zip(p, w))
+        return s / np.maximum(n, 1e-6)
+
+    def height(self, i, x, z):
+        """Height of surface i at points, without its lift. -1 is the natural ground."""
+        s = self.shapes[i] if i >= 0 else None
+        if s is None or s['soft']:
+            return natural(x, z) + self.read(self.shift, x, z)
+        return np.full(np.shape(x), float(s['y'])) if s['y'] is not None else self.read(self.levels[s['level']], x, z)
+
+    def slope(self):
+        """Offset of the natural ground that makes it meet the paved surfaces."""
+        soft = np.isin(self.label, [-1] + [i for i, s in enumerate(self.shapes) if s['soft']])
+        d = np.zeros(self.X.shape)
+        hard = np.zeros(self.X.shape, bool)
+        for i, s in enumerate(self.shapes):
+            if s['soft']:
+                continue
+            q = self.label == i
+            d[q] = self.height(i, self.X[q], self.Z[q]) - self.base[q]
+            hard |= q
+        # Steps and seating carry the slope beside them.
+        for s in layout.STEPS:
+            q = within(self.X, self.Z, layout.step_outline(s))
+            for (x, z, y), (v, w, h) in zip(s['line'], s['line'][1:]):
+                t = ((self.X - x) * (v - x) + (self.Z - z) * (w - z)) / ((v - x)**2 + (w - z)**2)
+                e = q & (t >= -.02) & (t <= 1.02)
+                d[e] = (y + (h - y) * np.clip(t[e], 0, 1)) - .12 - self.base[e]
+            hard |= q
+        for s in layout.STANDS:
+            q = within(self.X, self.Z, s['inner'] + s['outer'][::-1])
+            far = np.minimum.reduce([np.hypot(self.X[q] - x, self.Z[q] - z) for a, b in zip(s['outer'], s['outer'][1:]) for x, z in ((a[0] + (b[0] - a[0]) * t / 8, a[1] + (b[1] - a[1]) * t / 8) for t in range(9))])
+            near = np.minimum.reduce([np.hypot(self.X[q] - x, self.Z[q] - z) for a, b in zip(s['inner'], s['inner'][1:]) for x, z in ((a[0] + (b[0] - a[0]) * t / 8, a[1] + (b[1] - a[1]) * t / 8) for t in range(9))])
+            d[q] = s['low'] + (s['top'] - s['low']) * near / (near + far) - self.base[q]
+            hard |= q
+        area = soft | hard
+        rim = np.zeros(area.shape, bool)
+        rim[0], rim[-1], rim[:, 0], rim[:, -1] = True, True, True, True
+        got = relax(np.where(hard, d, 0.), area, hard | rim, 260, (GRID / BLEND)**2)
+        self.shift = self.spread(np.where(area, got, np.nan), 8)
+        self.shift[np.isnan(self.shift)] = 0
+
+    # Cutting -----------------------------------------------------------------------
+    def cut(self):
+        pts, edges = [], []
+
+        def ring(p, step):
+            n = len(pts)
+            for (a, b), (c, d) in zip(p, p[1:] + p[:1]):
+                m = max(1, math.ceil(math.dist((a, b), (c, d)) / step))
+                pts.extend((a + (c - a) * t / m, b + (d - b) * t / m) for t in range(m))
+            edges.extend((i, i + 1) for i in range(n, len(pts) - 1))
+            edges.append((len(pts) - 1, n))
+        turns = AROUND['height'].shape[1]
+        ring([(CX + REACH * math.cos(i * math.tau / turns), CZ + REACH * math.sin(i * math.tau / turns)) for i in range(turns)], 99)
+        self.rim = len(pts)
+        for s in self.shapes:
+            far = s['name'] in ('north town', 'park')
+            ring(s['pts'], 14. if far else 9. if s['y'] is not None else 3.6)
+            for line in s['lines']:
+                for (x, z, _), (v, w, _) in zip(line, line[1:]):
+                    m = max(1, round(math.dist((x, z), (v, w)) / 3.4))
+                    pts.extend((x + (v - x) * t / m, z + (w - z) * t / m) for t in range(m))
+        for p in layout.HOLES:
+            ring(p, 5.)
+        rnd = np.random.default_rng(5)
+        for step, near in ((4.6, True), (13., False)):
+            gx, gz = np.meshgrid(np.arange(-330, 370, step), np.arange(-330, 370, step))
+            gx, gz = (g + rnd.uniform(-.28, .28, g.shape) * step for g in (gx, gz))
+            r = np.hypot(gx - CX, gz - CZ)
+            i, j = np.clip(((gx - LOW[0]) / GRID).round().astype(int), 0, len(self.xs) - 1), np.clip(((gz - LOW[1]) / GRID).round().astype(int), 0, len(self.zs) - 1)
+            lab = self.label[j, i]
+            inner = (gx > -238) & (gx < 322) & (gz > -236) & (gz < 232)
+            town = np.isin(lab, [k for k, s in enumerate(self.shapes) if s['name'] in ('north town', 'park')])
+            soft = np.isin(lab, [-1] + [k for k, s in enumerate(self.shapes) if s['soft']])
+            fine = inner & ~town & soft
+            q = (fine if near else (~inner | town) & soft) & (r < REACH - step * .6)
+            pts.extend(zip(gx[q].tolist(), gz[q].tolist()))
+        v, _, f, *_ = delaunay_2d_cdt([Vector(p) for p in pts], edges, [], 0, 2e-3)
+        self.v = np.array([tuple(p) for p in v])
+        self.t = np.array([tuple(q) for q in f])
+        c = self.v[self.t].mean(1)
+        lab = np.full(len(c), -1)
+        for i, s in enumerate(self.shapes):
+            lab[within(c[:, 0], c[:, 1], s['pts'])] = i
+        for p in layout.HOLES:
+            lab[within(c[:, 0], c[:, 1], p)] = -2
+        keep = lab > -2
+        self.t, self.lab = self.t[keep], lab[keep]
+        self.absorb()
+        self.levels_at()
+
+    def absorb(self):
+        """Hand hair-thin strips of soil between two outlines to the pavement along their longest side."""
+        soft = lambda i: i < 0 or self.shapes[i]['soft']
+        for _ in range(3):
+            edge = {}
+            for n, t in enumerate(self.t.tolist()):
+                for i in range(3):
+                    edge.setdefault(frozenset((t[i], t[i - 1])), []).append(n)
+            for n, t in enumerate(self.t.tolist()):
+                if not soft(self.lab[n]):
+                    continue
+                p = self.v[t]
+                sides = sorted(((math.dist(p[i], p[i - 1]), frozenset((t[i], t[i - 1]))) for i in range(3)), key=lambda s: -s[0])
+                twice = abs((p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[2][0] - p[0][0]) * (p[1][1] - p[0][1]))
+                if twice / sides[0][0] > .3:
+                    continue
+                for _, e in sides[:2]:
+                    near = [self.lab[m] for m in edge[e] if m != n and not soft(self.lab[m])]
+                    if near:
+                        self.lab[n] = near[0]
+                        break
+
+    def levels_at(self):
+        """Height of every triangle corner."""
+        self.h = np.zeros(self.t.shape)
+        vx, vz = self.v[:, 0], self.v[:, 1]
+        for i in np.unique(self.lab):
+            q = self.lab == i
+            c = self.t[q]
+            self.h[q] = self.height(i, vx[c], vz[c])
+        # Natural ground takes the exact level of the pavement it touches.
+        soft = np.array([i < 0 or self.shapes[i]['soft'] for i in self.lab])
+        touch = {}
+        for t, h in zip(self.t[~soft], self.h[~soft]):
+            for a, y in zip(t, h):
+                touch.setdefault(int(a), []).append(y)
+        for k in np.nonzero(soft)[0]:
+            for j in range(3):
+                near = touch.get(int(self.t[k, j]))
+                if near:
+                    y = min(near, key=lambda q: abs(q - self.h[k, j]))
+                    if abs(y - self.h[k, j]) < .8:
+                        self.h[k, j] = y
+        turns = AROUND['height'].shape[1]
+        ring = {}
+        r = np.hypot(vx - CX, vz - CZ)
+        for a in np.nonzero(r > REACH - .4)[0]:
+            i = round(math.atan2(vz[a] - CZ, vx[a] - CX) % math.tau / math.tau * turns) % turns
+            ring[int(a)] = float(AROUND['height'][1, i]) / 10 - (0 if AROUND['wood'][1, i] else 1.5)
+        for k in range(len(self.t)):
+            for j in range(3):
+                if int(self.t[k, j]) in ring:
+                    self.h[k, j] = ring[int(self.t[k, j])]
+        self.h += np.array([self.shapes[i]['lift'] if i >= 0 else 0. for i in self.lab])[:, None]
+        # Lookup by place.
+        self.grid = {}
+        for k, (a, b, c) in enumerate(self.v[self.t]):
+            for i in range(int(min(a[0], b[0], c[0]) // 8), int(max(a[0], b[0], c[0]) // 8) + 1):
+                for j in range(int(min(a[1], b[1], c[1]) // 8), int(max(a[1], b[1], c[1]) // 8) + 1):
+                    self.grid.setdefault((i, j), []).append(k)
+
+    def at(self, x, z):
+        """Height and surface name at one spot, or None where a building stands."""
+        for k in self.grid.get((int(x // 8), int(z // 8)), ()):
+            a, b, c = self.v[self.t[k]]
+            det = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+            if abs(det) < 1e-9:
+                continue
+            u = ((x - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (z - a[1])) / det
+            w = ((b[0] - a[0]) * (z - a[1]) - (x - a[0]) * (b[1] - a[1])) / det
+            if u > -1e-4 and w > -1e-4 and u + w < 1.0002:
+                h = self.h[k]
+                i = self.lab[k]
+                return float(h[0] + (h[1] - h[0]) * u + (h[2] - h[0]) * w), self.shapes[i]['name'] if i >= 0 else 'wood'
+        return None
+
+    def y(self, x, z, other=0.):
+        q = self.at(x, z)
+        return q[0] if q else other
+
+
+_ground = None
+
+
+def ground():
+    global _ground
+    if _ground is None:
+        _ground = Ground()
+    return _ground
+
+
+FACE = dict(wood='forest', soil='forest')
+
+
+def surface(k, g):
+    """Meshes with shared corners, so that slopes shade smoothly, and the walls between levels."""
+    sets = {}
+    for t, h, i in zip(g.t, g.h, g.lab):
+        s = g.shapes[i] if i >= 0 else None
+        mat = s['mat'] if s else 'wood'
+        at, verts, faces, uvs = sets.setdefault(mat, ({}, [], [], []))
+        p = [(float(g.v[a][0]), float(y), float(g.v[a][1])) for a, y in zip(t, h)]
+        if (p[1][0] - p[0][0]) * (p[2][2] - p[0][2]) - (p[2][0] - p[0][0]) * (p[1][2] - p[0][2]) > 0:
+            p.reverse()
+        f = []
+        for q in p:
+            key = tuple(round(c, 3) for c in q)
+            if key not in at:
+                at[key] = len(verts)
+                verts.append(q)
+            f.append(at[key])
+        if len(set(f)) < 3:
+            continue
+        a, tile = math.radians(s['turn'] if s else 0), TILE.get(mat, 1.)
+        cs, sn = math.cos(a), math.sin(a)
+        faces.append(tuple(f))
+        uvs.append([((x * cs + z * sn) / tile, (z * cs - x * sn) / tile) for x, _, z in p])
+        if s and s['walk']:
+            k.walk.floors.append([tuple(q) for q in p])
+    for mat, (_, verts, faces, uvs) in sets.items():
+        k.extra.append(mesh('ground.' + mat, mat, verts, faces, uvs, smooth=True))
+    edge = {}
+    for n, (t, h) in enumerate(zip(g.t, g.h)):
+        for i in range(3):
+            a, b = int(t[i]), int(t[i - 1])
+            p, q = float(h[i]), float(h[i - 1])
+            edge.setdefault((a, b) if a < b else (b, a), []).append((p, q, n) if a < b else (q, p, n))
+    rails = []
+    for (a, b), s in edge.items():
+        A, B = g.v[a], g.v[b]
+        if len(s) == 1:
+            # Beside a building, a stair or the rim: close the gap downwards.
+            p, q, n = s[0]
+            if math.dist(A, (CX, CZ)) < REACH - 1:
+                k.quad('retain', (A[0], p - 1.4, A[1]), (B[0], q - 1.4, B[1]), (B[0], q, B[1]), (A[0], p, A[1]))
+            continue
+        (p, q, m), (r, t, n) = s[:2]
+        drop = max(abs(p - r), abs(q - t))
+        if drop < .004:
+            continue
+        up, down = (m, n) if p + q > r + t else (n, m)
+        kind = g.shapes[g.lab[up]] if g.lab[up] >= 0 else None
+        mat = 'granite' if drop < .36 else 'retain'
+        k.quad(mat, (A[0], min(p, r), A[1]), (B[0], min(q, t), B[1]), (B[0], max(q, t), B[1]), (A[0], max(p, r), A[1]))
+        if kind and kind['walk'] and min(abs(p - r), abs(q - t)) > .75:
+            rails.append(((A[0], max(p, r), A[1]), (B[0], max(q, t), B[1])))
+    return rails
+
+
+def plan(k, g):
+    for s in g.shapes:
+        if s['draw']:
+            k.walk.draw(s['draw'], s['pts'])
+
+
+def build():
+    k = Kit()
+    g = ground()
+    plan(k, g)
+    for line in chains(surface(k, g)):
+        railing(k, line, 1.05, 'alu', 1.8, 2)
+    for s in layout.STEPS:
+        flight(k, s, g)
+    for d in layout.DECKS:
+        deck(k, d, g)
+    for s in layout.STANDS:
+        stand(k, s, g)
+    return k

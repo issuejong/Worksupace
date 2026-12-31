@@ -24,7 +24,7 @@ export function unpack(bytes){
     return out
   }
   const spread=(out,n,k,parts,map)=>parts.forEach((a,c)=>{for(let i=0;i<n;i++)out[i*k+c]=map(a[i],c)})
-  const meshes=info.meshes.map(({name,vertices:n,indices,box,uv})=>{
+  const mesh=({name,vertices:n,indices,box,uv})=>{
     const position=new Float32Array(n*3),normal=new Float32Array(n*3),coords=new Float32Array(n*2)
     spread(position,n,3,[words(n),words(n),words(n)],(v,c)=>box[c]+v/65535*box[c+3])
     spread(normal,n,3,[octets(n,Int8Array),octets(n,Int8Array),octets(n,Int8Array)],v=>v/127)
@@ -36,7 +36,8 @@ export function unpack(bytes){
     geometry.setAttribute('sky',new BufferAttribute(sky,1,true))
     geometry.setIndex(new BufferAttribute(new Uint32Array(words(indices)),1))
     return {name,geometry}
-  })
+  }
+  const meshes=info.meshes.map(mesh)
   // Leaf cards: centre, width, height, turn about the vertical, tilt and light.
   const leaves=info.leaves.map(({name,count:n,box,size})=>{
     const xyz=[words(n),words(n),words(n)],[w,h,turn,tilt,light]=[take(n),take(n),take(n),take(n),take(n)]
@@ -45,6 +46,14 @@ export function unpack(bytes){
       w[i]/255*size,h[i]/255*size,turn[i]/256*Math.PI*2,(tilt[i]<<24>>24)/127*1.6,light[i]/127.5])
     return {name,cards}
   })
+  // Repeated things: centre of the foot, bearing, size and tint of every copy.
+  const props=info.props.map(({name,meshes,count:n,box})=>{
+    const parts=meshes.map(mesh),xyz=[words(n),words(n),words(n)],[turn,size,r,g,b]=[take(n),take(n),take(n),take(n),take(n)]
+    const places=Array.from({length:n},(_,i)=>[
+      box[0]+xyz[0][i]/65535*box[3],box[1]+xyz[1][i]/65535*box[4],box[2]+xyz[2][i]/65535*box[5],
+      turn[i]/256*Math.PI*2,size[i]/127.5,r[i]/127.5,g[i]/127.5,b[i]/127.5])
+    return {name,meshes:parts,places}
+  })
   if(at!==raw.length)throw Error('Invalid zone data')
-  return {...info,meshes,leaves}
+  return {...info,meshes,leaves,props}
 }

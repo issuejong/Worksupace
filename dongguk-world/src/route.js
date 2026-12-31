@@ -1,9 +1,8 @@
 // Walkable cells are built from the same solids and elevations used by the player.
 // A* is in campus metres. Rubber-band the result only across traversable segments.
 import {blocked,ground} from './walk.js'
-import {outlines} from './paths.js'
 
-const step=.65,minX=-212,minZ=-155,cols=401,rows=502,N=cols*rows
+const step=.65,minX=-240,minZ=-244,cols=890,rows=728,N=cols*rows
 function coords(n){return {x:minX+n%cols*step,z:minZ+Math.floor(n/cols)*step}}
 const index=p=>Math.round((p.x-minX)/step)+Math.round((p.z-minZ)/step)*cols
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -41,7 +40,7 @@ function nearest(p){
   }
   return -1
 }
-const deltas=[1,-1,cols,-cols,cols+1,cols-1,1-cols,-1-cols]
+const deltas=[1,-1,cols,-cols,cols+1,cols-1,1-cols,-1-cols],opposite=[1,0,3,2,7,6,5,4]
 const edges=new Uint8Array(N),visited=new Uint8Array(N)
 function links(i){
   if(!visited[i]){
@@ -82,7 +81,15 @@ class Queue{
   }
 }
 export function serializeGraph(){
-  for(let i=0;i<N;i++)if(open(i))links(i)
+  // Neighbours share one check, which halves the work of a full survey.
+  for(let i=0;i<N;i++)if(open(i)){
+    const a=coords(i)
+    for(const k of [0,2,4,5]){
+      const j=i+deltas[k]
+      if(open(j)&&clearLine(a,coords(j),.36)){edges[i]|=1<<k;edges[j]|=1<<opposite[k]}
+    }
+  }
+  visited.fill(1)
   const packed=new Uint8Array(N*3)
   packed.set(terrain);packed.set(width,N);packed.set(edges,2*N)
   return packed
@@ -94,37 +101,7 @@ export function useGraph(bytes){
   edges.set(bytes.subarray(N*2))
   visited.fill(1)
 }
-// The engineering footway (272227727) meets the service road (270031932)
-// at one shared vertex by the front of the library. Keep its bends in both
-// directions even when A* can see across open paving or empty parking spaces.
-const drive=outlines.find(o=>o.kind==='service').pts
-const engineering=outlines.find(o=>o.name==='신공학관')
-const hasPoint=(pts,[x,z])=>pts.some(([a,b])=>a===x&&b===z)
-const approach=outlines.find(o=>o.kind==='footway'&&o.pts.some(p=>hasPoint(engineering.pts,p)))
-const junction=drive.findIndex(p=>hasPoint(approach.pts,p))
-if(junction<0)throw Error('Missing library junction in survey')
-const lane=drive.slice(0,junction+1).reverse().map(([x,z])=>({x,z}))
-function anchors(start,goal){
-  const onApproach=p=>p.x< -60&&p.z>=21&&p.z<=37.8
-  const reverse=onApproach(goal)
-  const other=reverse?start:goal
-  if((!onApproach(start)&&!reverse)||other.z<=lane[0].z)return []
-  const via=lane.filter(p=>p.z<other.z&&distance(p,other)>1.5)
-  return reverse?via.reverse():via
-}
 export function findRoute(start,goal){
-  let from=start
-  const result=[]
-  for(const target of [...anchors(start,goal),goal]){
-    const leg=walkableLeg(from,target)
-    if(!leg.length)return []
-    if(target!==goal)leg.at(-1).junction=true
-    result.push(...leg)
-    from=target
-  }
-  return result
-}
-function walkableLeg(start,goal){
   const from=nearest(start),to=nearest(goal)
   if(from<0||to<0)return []
   if(clearLine(start,goal))return [{x:goal.x,z:goal.z}]
@@ -172,7 +149,6 @@ export function remaining(p,line){
 export function follow(p,line){
   if(!line.length||distance(p,line.at(-1))<1.55)return []
   while(line.length>1&&clearLine(p,line[1],.4)){
-    if(line[0].junction&&distance(p,line[0])>1.25)break
     line.shift()
   }
   if(!clearLine(p,line[0],.29))return findRoute(p,line.at(-1))

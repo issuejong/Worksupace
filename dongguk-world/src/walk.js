@@ -1,37 +1,42 @@
-import {deckY,surfaceY,deckPlace,hugsEdge,hitsWall,hitsSolid,obstacles,parkedCars,extraTrees,extraLamps} from './paths.js'
+import {deckY,surfaceY,hugsEdge,hitsSolid,inside} from './paths.js'
 
+// slug: address after #, short: name on the map, at: marker, label: where its name is written.
 export const stops=[
-  {title:'팔정도',x:-6.6,z:-8.2,yaw:.18,pitch:.05},
-  {title:'명진관',x:0,z:33.4,yaw:0,pitch:-.13},
-  {title:'본관',x:-34.8,z:3.5,yaw:-1.5,pitch:-.07},
-  {title:'코끼리상',x:0,z:-7.4,yaw:Math.PI,pitch:.06},
-  {title:'건학 120주년 축시비',x:-13.7,z:1.2,yaw:-.66,pitch:.09},
-  {title:'중앙도서관',x:-47.6,z:37.3,yaw:-1.482,pitch:-.146},
-  {title:'신공학관',x:-109.2,z:33.75,yaw:-1.488,pitch:-.014},
-  {title:'상록원',x:-31.9,z:130.83,yaw:1.745,pitch:-.165},
-  {title:'과학관',x:-14,z:89.9,yaw:.74,pitch:-.13},
-  {title:'도서관 계단',x:-54.58,z:109.1,yaw:-Math.PI/2,pitch:.265},
-  {title:'정보문화관 P동',x:-181.8,z:-130.4,yaw:-.66,pitch:-.137},
-  {title:'정보문화관 Q동',x:-199.25,z:-100.5,yaw:-2.04,pitch:-.047},
-  {title:'학생회관',x:-184.9,z:-137.7,yaw:-1.435,pitch:-.217}
+  {title:'팔정도',slug:'plaza',x:-6.6,z:-8.2,yaw:.18,pitch:.05},
+  {title:'명진관',slug:'myeongjin',x:0,z:33.4,yaw:0,pitch:-.13},
+  {title:'본관',slug:'main',x:-34.8,z:3.5,yaw:-1.5,pitch:-.07},
+  {title:'코끼리상',slug:'elephants',x:0,z:-7.4,yaw:Math.PI,pitch:.06},
+  {title:'건학 120주년 축시비',short:'축시비',slug:'monument',x:-13.7,z:1.2,yaw:-.66,pitch:.09},
+  {title:'중앙도서관',slug:'library',x:-48.6,z:29.6,yaw:-.84,pitch:-.12},
+  {title:'신공학관',slug:'engineering',x:-109.2,z:28.6,yaw:-1.53,pitch:-.04},
+  {title:'상록원',slug:'sangnokwon',x:-30.4,z:129.4,yaw:1.2,pitch:-.12},
+  {title:'과학관',slug:'science',x:-24,z:92.2,yaw:1.12,pitch:-.2},
+  {title:'도서관 계단',slug:'steps',x:-53,z:106.9,yaw:-Math.PI/2,pitch:.265},
+  {title:'정보문화관 P동',slug:'info-p',x:-181.6,z:-138.4,yaw:-.5,pitch:-.12},
+  {title:'정보문화관 Q동',slug:'info-q',x:-192.6,z:-99.6,yaw:-2.55,pitch:-.05},
+  {title:'학생회관',slug:'student-center',x:-181.5,z:-150.6,yaw:-1.5,pitch:-.2},
+  {title:'법학관·만해관',slug:'law',x:43.6,z:-3,yaw:1.57,pitch:-.17},
+  {title:'다향관',slug:'dahyang',x:-24.6,z:-42.6,yaw:2.9,pitch:-.08},
+  {title:'만해광장',slug:'manhae-square',x:-96.5,z:-105,yaw:-1.3,pitch:.02},
+  {title:'원흥관',slug:'wonheung',x:-110.4,z:-34,yaw:-.25,pitch:.08},
+  {title:'학림관',slug:'haklim',x:-97.5,z:-187.6,yaw:Math.PI,pitch:-.16},
+  {title:'체육관',slug:'gym',x:-68.4,z:-188.6,yaw:1.2,pitch:-.08},
+  {title:'후문',slug:'back-gate',x:-160.6,z:-226.8,yaw:Math.PI,pitch:.12},
+  {title:'만해동산',slug:'manhae-hill',x:-46.6,z:-53.6,yaw:-2.5,pitch:.02},
+  {title:'정각원',slug:'temple',x:110,z:87,yaw:Math.PI,pitch:-.2},
+  {title:'동국백년비',slug:'century',x:90.5,z:108,yaw:-2.55,pitch:-.1},
+  {title:'혜화관',slug:'hyehwa',x:185.6,z:16,yaw:-1.57,pitch:-.14},
+  {title:'사회과학관·경영관',slug:'social',x:205.5,z:44,yaw:1.8,pitch:-.12},
+  {title:'문화관·학술관',slug:'culture',x:257,z:-113,yaw:0,pitch:-.14},
+  {title:'대운동장',slug:'stadium',x:58,z:139,yaw:.86,pitch:.02},
+  {title:'혜화문',slug:'gate',x:255,z:-155,yaw:-.3,pitch:-.04},
+  {title:'정문',slug:'main-gate',x:314,z:92,yaw:-1.28,pitch:-.03}
 ]
-export const flowerpots=[[-197.71,-130.72],[-197.91,-133.3],[-196.77,-142.9],[-196.7,-145.51]]
-const circles=flowerpots.map(([x,z])=>[x,z,.41])
-export const treesOnSite=[...extraTrees],lamps=[...extraLamps]
-for(const [x,z,h] of treesOnSite)circles.push([x,z,h*.032])
-for(const [x,z] of lamps)circles.push([x,z,.18])
-for(const [x,z] of [[-120,30.6],[-120,37.8],[-28.1,136.3],[-28.1,138.44]])circles.push([x,z,.65])
-obstacles.push([-92.64,-90.16,27.06,27.7],[-86.84,-84.36,27.06,27.7],
-  [-32.54,-30.06,151.7,152.32],[7.77,10.23,95.4,96.04])
+export const shortName=i=>stops[i].short??stops[i].title
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
-export function ground(x,z){
-  return deckY(x,z)??0
-}
+export const ground=(x,z)=>deckY(x,z)??0
 export function blocked(x,z,margin=.29){
-  if(deckY(x,z)===null||hugsEdge(x,z,margin)||hitsWall(x,z,margin)||hitsSolid(x,z,margin))return true
-  for(const [l,r,a,b] of obstacles)if(x>l-margin&&x<r+margin&&z>a-margin&&z<b+margin)return true
-  for(const [cx,cz,r] of circles)if((cx-x)**2+(cz-z)**2<(margin+r)**2)return true
-  return false
+  return deckY(x,z)===null||hugsEdge(x,z,margin)||hitsSolid(x,z,margin)
 }
 export function advance(p,dx,dz){
   // Swept substeps keep the same collision result on slower phones.
@@ -45,12 +50,30 @@ export function advance(p,dx,dz){
     if(free(p.x,z))p.z=z
   }
 }
+// Name of the spot under the feet. The first area that holds it wins.
+const box=(a,b,c,d)=>[[a,c],[b,c],[b,d],[a,d]]
+const areas=[
+  ['후문',box(-174,-150,-246,-218)],['후문 가는 길',box(-199,-174,-219,-163.5)],
+  ['정보문화관 P동',[[-189,-141.6],[-176,-141.6],[-168,-126],[-155,-104],[-152,-66],[-180,-66],[-184,-76],[-160,-78],[-166,-118],[-189,-131]]],
+  ['학생회관',box(-198,-168,-170,-130)],['정보문화관 Q동',[[-205,-122],[-196,-122],[-177,-72],[-186,-72]]],
+  ['학림관',box(-180,-71,-206,-170)],['체육관',box(-71,-3,-206,-110)],
+  ['만해광장',[[-149,-129],[-141.5,-139],[-124,-144],[-104,-135],[-90,-114],[-77,-91],[-86,-85.5],[-96,-79],[-131,-103]]],
+  ['원흥관',box(-124,-101.6,-55,-27)],['원흥관',box(-158,-128,-74,-54)],['원흥별관',box(-160,-128,-26,14.6)],
+  ['108계단',box(-210,-100.5,13.6,27)],['만해동산',[[-42,-50.6],[-48,-51.6],[-64,-73],[-57,-76],[-44,-57]]],
+  ['본관 뒤편',box(-104,-46.7,-53,25)],['만해광장 가는 길',box(-130,-27,-100,-41.2)],['정보문화관 가는 길',box(-180,-108,-140,-55)],
+  ['신공학관',box(-123,-78,17,34)],['중앙도서관',box(-79,-45.4,18,106)],['도서관 계단',box(-80,-52.4,104,110)],
+  ['상록원',box(-49,30,118,320)],['과학관',box(-42,47,84.4,118)],['상록원 가는 길',box(-54,-30,84,150)],
+  ['다향관',box(-31,33,-45.4,-41.3)],['법학관 뒤편',box(72,124,-47,26)],['법학관·만해관',box(33,72,-52,42)],
+  ['정각원',[[86,24],[123,24],[123,68],[118,97],[102,97],[100.4,84],[86,80]]],
+  ['동국백년비',box(79,107,98,111.3)],['대운동장',box(36,167,122,214)],['혜화문',[[236,-160],[272,-160],[272,-138],[262,-138],[246,-124],[230,-124]]],
+  ['문화관·학술관',box(237,290,-137,20)],['혜화문 가는 길',box(186,240,-126,-46)],
+  ['사회과학관·경영관',[[201.4,24],[260,24],[260,78],[236,88],[201.4,88]]],['혜화관',box(130,216,-50,89)],
+  ['정문',box(284,340,76,112)],['정문 가는 길',box(47,300,24,125)],
+  ['명진관',box(-46,46,38,70)],['명진관',box(-10,10,30,40)],['본관',box(-47,-32.5,-41.3,38)]
+].map(([title,pts])=>({title,pts}))
 export function place(x,z){
-  const south=deckPlace(x,z)
-  if(south)return south
-  if(z>37||(z>30&&Math.abs(x)<10))return '명진관'
-  if(x< -32.5)return '본관'
-  if(x>34)return '법학관 앞'
+  const area=areas.find(({pts})=>inside(x,z,pts))
+  if(area)return area.title
   if(Math.hypot(x+16.4,z-4.6)<5.2)return '건학 120주년 축시비'
   if(Math.hypot(x,z+18.3)<12)return '코끼리상'
   return '팔정도'
@@ -63,12 +86,9 @@ export function shoulderRatio(aspect){
 export function cameraRoom(p,fx,fz,d,pitch,side=0){
   for(let t=.12;t<d;t+=.12){
     const x=p.x-(fx+fz*side)*t,z=p.z-(fz-fx*side)*t,y=p.y+1.29+t*Math.tan(pitch)
-    if(parkedCars.some(([l,r,a,b])=>x>l&&x<r&&z>a&&z<b))return Math.max(.12,t-.12)
-    if(z< -90&&obstacles.some(([l,r,a,b])=>x>l&&x<r&&z>a&&z<b))return Math.max(.12,t-.12)
-    if(hitsWall(x,z,.14)||hitsSolid(x,z,.15,y-.12))return Math.max(.12,t-.12)
+    if(hitsSolid(x,z,.15,y-.12))return Math.max(.12,t-.12)
     const floor=surfaceY(x,z)
     if(floor!==null&&floor+.2>y)return Math.max(.12,t-.12)
-    for(const [cx,cz,r] of circles)if(r<.49&&(x-cx)**2+(z-cz)**2<(r+.15)**2)return t
   }
   return d
 }

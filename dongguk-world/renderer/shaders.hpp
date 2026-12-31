@@ -330,7 +330,7 @@ void main(){
     vec2 radial=uv*2.-1.;
     vec3 bent=vec3(radial.x*.13,.36+radial.y*.24,radial.x*-.22);
     N=normalize(bent+wn*.80);
-    color*=.86+.20*radial.y+.22*dot(radial,radial);rough=.95;
+    color*=(.86+.20*radial.y+.22*dot(radial,radial))*(.32+.68*sky);rough=.95;
   }else if(kind==7){
     color+=vec3(.028,.022,.019);amt=.016;rough=.93;
   }else if(kind==9){

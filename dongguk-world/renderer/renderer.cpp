@@ -78,14 +78,18 @@ struct Mesh {
     visibility::Run r;
     if(parts.size)r.render(parts,model,f,eye,pass);
     else{
-      int copies=instances;
-      if(kind==6&&instances>200&&pass!=1){
+      int copies=instances,length=count;
+      if(kind==6&&(instances>200||count>60)&&pass!=1){
         // Far crowns keep their outline with fewer cards.
         const V3 d=center-eye;
         const float away=root(dot(d,d))-radius;
-        if(away>45)copies=int(instances*(away>180?.34f:45.f/away*.88f+.12f));
+        const float share=away>180?.34f:45.f/away*.88f+.12f;
+        if(away>45){
+          // Loose cards are thinned by the copy, whole crowns by the card.
+          if(count>60)length=int(count*share)/6*6;else copies=int(instances*share);
+        }
       }
-      r.length=count;r.submit(copies);
+      r.length=length;r.submit(copies);
     }
     return r;
   }
