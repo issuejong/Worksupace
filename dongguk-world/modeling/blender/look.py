@@ -13,6 +13,12 @@ MAPS = dict(mj_wall=('mj_wall', 'mj_wall_n'), mj_panel=('mj_panel', 'mj_panel_n'
             mj_court=('mj_paver', 'mj_paver_n'), mj_lattice=('mj_lattice', 'mj_lattice_n'), grass=('grass', 'lawn_n'), asphalt=('asphalt', 'road_n'))
 
 
+LEAVES = ('leaf_ginkgo', 'leaf_pine', 'leaf_broad', 'leaf_hedge')
+FLAT.update(bronze=(.10, .085, .055), patina=(.05, .16, .13), elephant=(.20, .215, .20), tusk=(.06, .065, .06), rock=(.13, .12, .105), soil=(.11, .085, .05), pebble=(.22, .21, .19),
+            water=(.03, .045, .04), oldstone=(.33, .31, .27), polished=(.02, .024, .022), plank=(.24, .12, .06), iron=(.02, .02, .022), lampgold=(.18, .11, .04), plaque=(.13, .12, .09),
+            chalk=(.7, .7, .68), yellow=(.7, .45, .08), redway=(.26, .10, .07), nosing=(.2, .19, .17), bark=(.12, .09, .065), twig=(.13, .10, .075), pinebark=(.20, .11, .07), leafcore=(.035, .05, .018))
+
+
 def image(name, data=False):
     im = bpy.data.images.load(str(ASSETS / (name + '.webp')), check_existing=True)
     if data:
@@ -40,6 +46,13 @@ def dress():
             nm = n.new('ShaderNodeNormalMap'); nm.inputs[0].default_value = 1.
             l.new(flip.outputs[0], q.inputs[0]); l.new(q.outputs[0], nm.inputs[1]); l.new(nm.outputs[0], b.inputs['Normal'])
             b.inputs['Roughness'].default_value = .85
+        elif m.name in LEAVES:
+            uv = n.new('ShaderNodeUVMap')
+            flip = n.new('ShaderNodeMapping'); flip.inputs['Scale'].default_value = (1, -1, 1)
+            t = n.new('ShaderNodeTexImage'); t.image = image(m.name)
+            l.new(uv.outputs[0], flip.inputs[0]); l.new(flip.outputs[0], t.inputs[0])
+            l.new(t.outputs[0], b.inputs['Base Color']); l.new(t.outputs[1], b.inputs['Alpha'])
+            b.inputs['Roughness'].default_value = .8
         elif m.name in FLAT:
             b.inputs['Base Color'].default_value = (*FLAT[m.name], 1)
             glossy = m.name.startswith('glass')
