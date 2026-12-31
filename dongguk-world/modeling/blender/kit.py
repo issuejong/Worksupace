@@ -56,6 +56,11 @@ class Kit:
         self.walk = Walk()
         self.extra = []                                    # finished objects, such as sculpture
         self.bake = True                                   # measure sky visibility
+        self.signs = []                                    # lettering, drawn by the web as textures
+
+    def sign(self, text, at, turn, width, height, ink='#ffffff', back=None):
+        """Letters centred at a point. turn is the bearing they face, from +z towards +x."""
+        self.signs.append(dict(text=text, at=[round(v, 3) for v in at], turn=turn, size=[width, height], ink=ink, back=back))
 
     def poly(self, mat, pts, uv=None):
         v, f, t = self.parts[mat]

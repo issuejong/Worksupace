@@ -23,7 +23,7 @@ import numpy as np
 from kit import Walk
 
 ASSETS = HERE.parents[1] / 'public/assets'
-ZONES = dict(plaza=('myeongjin', 'plaza', 'monuments', 'flora'), around=('around',))
+ZONES = dict(plaza=('myeongjin', 'plaza', 'monuments', 'flora'), around=('around',), center=('bongwan',))
 REACH = 4.5                                       # metres that count towards sky visibility
 LIMIT = 65000                                     # vertices per mesh, so indices stay 16 bit
 
@@ -141,8 +141,8 @@ def split(p):
     return done
 
 
-def pack(zone, groups, cards):
-    info, body, tris = dict(version=1, zone=zone, meshes=[], leaves=[]), [], 0
+def pack(zone, groups, cards, signs):
+    info, body, tris = dict(version=1, zone=zone, meshes=[], leaves=[], signs=signs), [], 0
     for name, (p, q, t, ao) in sorted(groups.items()):
         for part in split(p):
             i = (part[:, None] * 3 + np.arange(3)).ravel()
@@ -207,7 +207,7 @@ def survey(zone, walk):
 def build(zone):
     start = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    cards, obs, walk, bake = {}, [], Walk(), False
+    cards, obs, walk, bake, signs = {}, [], Walk(), False, []
     for name in ZONES[zone]:
         made = importlib.import_module(name).build()
         for mat, c in getattr(made, 'cards', {}).items():
@@ -215,6 +215,7 @@ def build(zone):
         obs += made.objects(name) + made.extra
         walk.merge(made.walk)
         bake |= made.bake
+        signs += made.signs
     bpy.context.view_layer.update()
     groups = {}
     for ob in obs:
@@ -222,7 +223,7 @@ def build(zone):
     groups = {k: [np.concatenate(a) for a in zip(*v)] for k, v in groups.items()}
     print('MODEL', round(time.time() - start, 1), 's')
     groups = light(groups, start) if bake else {k: (upright(p), upright(q), t, np.ones(len(p))) for k, (p, q, t, _) in groups.items()}
-    pack(zone, groups, cards)
+    pack(zone, groups, cards, signs)
     if walk.floors or walk.plan:
         survey(zone, walk)
     print('DONE', round(time.time() - start, 1), 's')

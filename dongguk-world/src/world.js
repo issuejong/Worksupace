@@ -376,17 +376,17 @@ export async function world(scene,progress){
     limestone:['polished','polished_n'],retaining:['granite','wall_n'],pale:['walkway','walkway_n'],sill:['slab']
   }
   const files=[...new Set([...Object.values(textures).flat(),...zoneMaps,'bark','sky'])]
-  progress(0,files.length+3)
+  progress(0,files.length+4)
   const load=async name=>{
     const response=await fetch('/assets/'+name+'.bin')
     if(!response.ok)throw new Error('Model HTTP '+response.status)
     return new Uint8Array(await response.arrayBuffer())
   }
   const zone=name=>load(name).then(bytes=>{const parts=unpack(bytes);progress();return parts})
-  const [{scene:site},plaza,around]=await Promise.all([load('campus').then(async bytes=>{
+  const [{scene:site},plaza,around,center]=await Promise.all([load('campus').then(async bytes=>{
     const model=await new GLTFLoader().parseAsync(gunzipSync(bytes).buffer,'')
     progress();return model
-  }),zone('plaza'),zone('around'),...files.map(async k=>{
+  }),zone('plaza'),zone('around'),zone('center'),...files.map(async k=>{
     const t=maps[k]=await loader.loadAsync('/assets/'+k+'.webp')
     if(k==='sky')t.flipY=false
     t.userData.linear=k==='sky'||/_n$|_arm$/.test(k)
@@ -421,10 +421,13 @@ export async function world(scene,progress){
   scene.environment=maps.sky
   scene.add(site)
   const g=new T.Group()
+  // Lettering that belongs to the Blender zones.
+  for(const {text,at:[x,y,z],turn,size:[w,h],ink,back} of [plaza,center].flatMap(p=>p.signs??[]))plaque(g,text,x,y,z,w,h,turn*PI/180,back,ink)
   southScene(g);furniture(g);trees(g,scene,maps.bark)
   combine(g,scene)
   addZone(scene,plaza,maps)
   addZone(scene,around,maps)
+  addZone(scene,center,maps)
   lawnDetail(scene)
 }
 

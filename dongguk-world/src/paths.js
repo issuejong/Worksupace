@@ -1,10 +1,11 @@
 import data from './areas.json' with {type:'json'}
 import plaza from './plaza.json' with {type:'json'}
+import center from './center.json' with {type:'json'}
 
 export const {outlines,decks,parkedCars,roads,grove,planters}=data
 export const obstacles=[...data.obstacles,...parkedCars]
 // Zones built in Blender carry their own floors, slopes and obstacles.
-const zones=[plaza]
+const zones=[plaza,center]
 const pairs=(a,k)=>Array.from({length:(a.length-k)/2},(_,i)=>[a[k+i*2]/100,a[k+i*2+1]/100])
 export const plan=zones.flatMap(z=>z.plan.map(({kind,pts})=>({kind,pts:pairs(pts,0)})))
 export const posts=zones.flatMap(({posts:p})=>Array.from({length:p.length/4},(_,i)=>p.slice(i*4,i*4+4).map(v=>v/100)))
@@ -105,7 +106,6 @@ export function hugsEdge(x,z,r){
          deckY(x,z+r)===null||deckY(x,z-r)===null
 }
 export function hitsWall(x,z,margin){
-  if(x< -46.35+margin&&x> -88-margin&&z<21.07+margin&&z> -42-margin)return true
   for(const b of edges){
     const pad=.33+margin
     if(x<b.minX-pad||x>b.maxX+pad||z<b.minZ-pad||z>b.maxZ+pad)continue

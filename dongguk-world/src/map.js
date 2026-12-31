@@ -1,4 +1,3 @@
-import survey from './survey.json' with {type:'json'}
 import {outlines,decks,roads,plan} from './paths.js'
 import {stops} from './walk.js'
 
@@ -61,7 +60,7 @@ export function paint(canvas,p,mini=false,line=[]){
     for(const [a,,b] of slab)c.lineTo(x(a),y(b))
     c.closePath();c.fillStyle='#fffdf8';c.fill();c.strokeStyle='#fffdf8';c.lineWidth=1;c.stroke()
   }
-  for(const {pts,kind} of [...plan,...survey.filter(a=>a.name==='본관'),...outlines]){
+  for(const {pts,kind} of [...plan,...outlines]){
     const fill={building:'#bec8d1',pitch:'#e6d5ae',sports_hall:'#bec8d1',road:'#ebe9e4',grass:'#99c37b',plaza:'#fffdf8',garden:'#7fa36c'}[kind]
     if(!fill)continue
     c.beginPath()

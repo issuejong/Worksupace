@@ -1,6 +1,6 @@
 // One metre per unit. The local X axis follows Myeongjingwan's facade.
 // OSM outlines provide the site, not the architectural detailing. The plaza and
-// Myeongjingwan are modelled in Blender, see modeling/blender.
+// Myeongjingwan and the main hall are modelled in Blender, see modeling/blender.
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -64,46 +64,6 @@ void survey(){
     out<<"]\n";
     if(site.size()!=11) throw runtime_error("Missing survey data");
 }
-void mainHall(){
-    // Long stone-clad academic wing, recessed glazing, columned entrance.
-    box("tile",-66.18,-.6,-10.5,37.7,16.32,62);
-    for(int i=0;i<4;i++){
-        float y=i*3.89f;
-        box("sill",-47,y,-10.5,1,.93,62.7);
-        box("tile",-66.17,y,20.6,39,.96,.8);
-        box("glass",-66.17,y+.94,20.62,37.7,2.94,.5);
-        for(int j=0;j<30;j++){
-            float z=-40.05+j*2.04;
-            box((i+j)%7?"glass":"lit",-47.11,y+.91,z,.53,2.94,2.02);
-            box("metal",-46.79,y+.94,z+.99,.21,2.95,.066);
-            box("metal",-46.79,y+3,z,.18,.07,2.05);
-            if(j%3==0)box("tile",-46.68,y,z-.9,.6,3.9,.42);
-            if(j<19)box("trim",-84.2+j*2,y+.94,20.92,.12,2.95,.15);
-        }
-    }
-    box("trim",-66.1,15.62,-10.5,39.6,.73,63);
-    box("tile",-45.4,4.8,-.4,4.6,.78,15.2);
-    for(int i=-1;i<=1;i+=2)box("tile",-43.94,.4,i*6.6-.4,.85,4.5,.85);
-    for(int i=0;i<4;i++)box("tile",-42.23-i*.38,0,-.4,.38,.15*(i+1),13.9);
-    box("path",-45.3,0,-.4,3.35,.60,14);
-    for(int i=-3;i<=3;i++){
-        float z=-.4f+i*1.4f;
-        box("glass",-46.41,.6,z,.38,3.65,1.31);
-        box("metal",-46.17,.6,z+.66,.09,3.65,.085);
-        box("trim",-46.17,3.55,z,.1,.077,1.33);
-        box("metal",-46.17,.6,z,.1,.066,1.33);
-        box("brass",-46.08,1.51,z+.43,.075,.86,.054);
-    }
-    // Horizontal blades, roof edge and balustrade on the main hall.
-    for(float y:{8.09f,11.98f})for(int j=0;j<3;j++){
-        box("inox",-46.48,y+2.63+j*.185,-10.5,.52,.047,62.21);
-        box("inox",-66.12,y+2.63+j*.185,21.21,38.65,.047,.49);
-    }
-    for(int j=0;j<3;j++)box("trim",-46.49,15.9f+.31f*j,-10.5,.08,.042,62.7);
-    for(int j=0;j<42;j++)box("metal",-46.49,15.87,-41.f+j*1.5,.045,.67,.045);
-    box("sill",-43,4.7,-.4,.38,.15,15.2);
-    for(int j=0;j<7;j++)box("lit",-44.16,4.77,-6.4+j*2,.59,.08,.59);
-}
 // One interleaved buffer and one mesh per material keep draw calls independent of window count.
 struct List{
     stringstream s;int n=0;
@@ -117,7 +77,7 @@ void word(ostream& o,uint32_t v){o.write(reinterpret_cast<char*>(&v),4);}
 #include "south.hpp"
 int main(){
     static_assert(sizeof(V)==32);
-    survey();mainHall();south::create();
+    survey();south::create();
     List nodes,refs,objects,materials,views,access;
     vector<V> data;
     for(const auto& [name,m]:meshes){

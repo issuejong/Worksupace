@@ -475,7 +475,7 @@ void main(){
     float fresnel=pow(1.-NoV,3.);
     float coating=base.g>.054?.49:.31;
     if(wpos.z>54.&&wpos.z<60.&&abs(wpos.x)<45.)coating*=.54;
-    result+=skyline*vec3(.33,.471,.532)*(.88+paneOffset*.27)*(coating+fresnel);
+    result+=mix(vec3(dot(skyline,vec3(.3,.6,.1))),skyline,.62)*vec3(.35,.45,.47)*(.88+paneOffset*.27)*(coating+fresnel);
   }else if(kind==25&&baking==0){
     result+=textureLod(probe,reflect(-V,N),1.26).rgb*(.085+.39*pow(1.-NoV,3.));
   }

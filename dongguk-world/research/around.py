@@ -16,7 +16,7 @@ from PIL import Image
 
 RAW = Path(sys.argv[1])
 OUT = Path(__file__).resolve().parents[1] / 'modeling/blender/around.npz'
-LAT, LON, DATUM = 37.55826667, 127.0001867, 82.39         # Buddha statue, plaza level above the sea
+LAT, LON, DATUM = 37.5582283, 127.0001746, 82.39          # model origin, plaza level above the sea
 AXIS = math.radians(17.656)                               # bearing of the plaza axis against true north
 C, S = math.cos(AXIS), math.sin(AXIS)
 MX, MY = 88270., 110990.                                  # metres per degree
@@ -25,7 +25,7 @@ CENTRE = (20., 20.)
 
 def model(lat, lon):
     e, s = (lon - LON) * MX, -(lat - LAT) * MY
-    return C * e + S * s, -S * e + C * s + 16.15
+    return C * e + S * s, -S * e + C * s
 
 
 class Terrain:
@@ -51,7 +51,7 @@ class Terrain:
         return self
 
     def __call__(self, x, z):
-        u, v = np.asarray(x, float), np.asarray(z, float) - 16.15
+        u, v = np.asarray(x, float), np.asarray(z, float)
         px, py = self.x + (C * u - S * v) / self.res - .5, self.y + (S * u + C * v) / self.res - .5
         i, j = np.clip(np.floor(px).astype(int), 0, self.a.shape[1] - 2), np.clip(np.floor(py).astype(int), 0, self.a.shape[0] - 2)
         f, g = np.clip(px - i, 0, 1), np.clip(py - j, 0, 1)

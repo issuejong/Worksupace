@@ -1,6 +1,6 @@
 // Draw the campus through a camera solved from a photograph, so that the two can be laid
 // side by side. ?at=x,y,z,yaw,pitch,roll&f=focal/width&shift=x,y&box=l,t,r,b[&walk=x,z,yaw]
-// Angles are degrees, yaw runs from +z (south) towards +x (east). shift is a share of the width.
+// &phone uses the mobile settings. Angles are degrees, yaw runs from +z (south) towards +x (east). shift is a share of the width.
 import {Scene,PerspectiveCamera,Matrix4,Vector3} from 'three'
 import {world} from '../src/world.js'
 import {renderer} from '../src/renderer.js'
@@ -45,5 +45,12 @@ if(walker){
 gpu.render(scene,camera,p,walker)
 gpu.render(scene,camera,p,walker)
 const s=gpu.stats()
+// ?time=60 draws that many frames and waits for the GPU, so a hidden tab still gives a usable figure.
+const frames=Number(query.get('time')??0),pixel=new Uint8Array(4)
+if(frames){
+  const begin=performance.now()
+  for(let i=0;i<frames;i++){gpu.render(scene,camera,p,walker);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)}
+  s.ms=+((performance.now()-begin)/frames).toFixed(2)
+}
 document.title='완료 '+JSON.stringify(s)
 console.info('RESULT',JSON.stringify(s))

@@ -13,7 +13,7 @@ test('웹에 제공하는 모델과 지도 윤곽',async()=>{
   const raw=gunzipSync(new Uint8Array(readFileSync('public/assets/campus.bin')))
   const {scene}=await new GLTFLoader().parseAsync(raw.buffer,'')
   assert.equal(new Set(scene.children.map(o=>o.name)).size,scene.children.length)
-  for(const name of ['grass','granite','glass','path','tile','asphalt','retaining','cast','fluted','ochre','seafoam','smokePane','libraryPane','chalk','pearl','graphite','silverCar','awning'])assert.ok(scene.getObjectByName(name))
+  for(const name of ['grass','granite','glass','path','asphalt','retaining','cast','fluted','ochre','seafoam','smokePane','libraryPane','chalk','pearl','graphite','silverCar','awning'])assert.ok(scene.getObjectByName(name))
   const rows=readFileSync('public/assets/paths.tsv','utf8').trimEnd().split('\n').filter(row=>!row.startsWith('#'))
   for(const id of ['268231221','270032444','268230579','270032530','270032386','270032663']){
     const [,kind,name,,coords]=rows.find(row=>row.startsWith(id+'\t')).split('\t')
@@ -35,7 +35,7 @@ test('모든 시작 위치에서 충돌 없이 진입하고 위치 표시와 시
   }
 })
 test('Blender에서 내보낸 구역은 인덱스와 법선, 잎 카드가 모두 유효하다',()=>{
-  const files=readdirSync('public/assets').filter(f=>/^(plaza|around)\.bin$/.test(f)).map(f=>f.slice(0,-4))
+  const files=readdirSync('public/assets').filter(f=>/^(plaza|around|center)\.bin$/.test(f)).map(f=>f.slice(0,-4))
   assert.ok(files.length)
   for(const name of files){
     const {meshes,leaves,zone}=unpack(new Uint8Array(readFileSync('public/assets/'+name+'.bin')))
@@ -102,8 +102,8 @@ test('명진관에서 내려와 팔정도를 지나 본관까지 걸을 수 있�
   assert.ok(Math.abs(p.z+.65)<.1)
   assert.equal(place(p.x,p.z),'팔정도')
   advance(p,-60,0)
-  assert.ok(p.x< -45)
-  assert.equal(ground(p.x,p.z),.6)
+  assert.ok(p.x< -45&&p.x> -46.3)
+  assert.ok(ground(p.x,p.z)<.2)
   assert.equal(place(p.x,p.z),'본관')
 })
 test('나무와 조형물을 통과하지 않고 계단 옆에서는 담을 넘지 않는다',()=>{
@@ -115,7 +115,7 @@ test('나무와 조형물을 통과하지 않고 계단 옆에서는 담을 넘�
   assert.ok(Math.abs(ground(p.x,p.z)-.856)<.01)
   advance(p,0,-60);assert.ok(p.z< -9.5&&p.z> -9.7)
   // Standing against the hall the camera has no room behind, over a hedge it does.
-  assert.ok(cameraRoom({x:-45.7,y:.6,z:0},1,0,4,.2)<.65)
+  assert.ok(cameraRoom({x:-45.6,y:0,z:0},1,0,4,.2)<.65)
   assert.ok(cameraRoom({x:4,y:2.5,z:53},0,-1,4,.1)<1.7)
   assert.equal(cameraRoom({x:7.4,y:.08,z:16.15},1,0,2.2,.3),2.2)
   assert.ok(plan.some(({kind})=>kind==='building'))
