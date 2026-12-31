@@ -9,32 +9,28 @@ function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/429496
 const TAU=Math.PI*2
 const {sin,cos,PI}=Math
 const zones=['plaza','center','around','ground','south','north','east']
-function plaque(scene,{text,at:[x,y,z],turn,size:[w,h],ink:color,back:background,sub:subtitle}){
-  const sheet=document.createElement("canvas");sheet.width=768;sheet.height=Math.round(768*h/w)
-  {const ctx=sheet.getContext("2d"),s=768
-    if(background){ctx.fillStyle=background;ctx.fillRect(0,0,s,s)}
-    else{
-      ctx.shadowColor='#252b31';ctx.shadowOffsetX=3;ctx.shadowOffsetY=5;ctx.shadowBlur=4
+// Lettering of the zones. A bar between characters stacks them from top to bottom.
+function plaque(scene,{text,at:[x,y,z],turn,size:[w,h],ink,back}){
+  const el=document.createElement('canvas'),c=el.getContext('2d')
+  const W=el.width=Math.round(768*Math.min(1,w/h)),H=el.height=Math.round(768*Math.min(1,h/w))
+  if(back){c.fillStyle=back;c.fillRect(0,0,W,H)}
+  const parts=text.split('|'),row=H/parts.length
+  const size=Math.round((parts.length>1?Math.min(W,row):H)*(back?.63:.79))
+  c.textAlign='center';c.textBaseline='middle'
+  c.font=(back?600:800)+' '+size+'px system-ui,sans-serif'
+  parts.forEach((part,k)=>{
+    const u=W/2,v=row*(k+.5)
+    if(!back){
+      // Raised letters: their sides first, then a crisp face.
+      c.fillStyle='#464649'
+      for(let i=8;i>=2;i-=2)c.fillText(part,u+i*.45,v+i,W*.93)
+      c.lineWidth=2;c.strokeStyle='#515458';c.strokeText(part,u,v,W*.93)
     }
-    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=color
-    ctx.font=(background?'600 ':'800 ')+Math.round(sheet.height*(subtitle?.55:background?.63:.79))+'px system-ui,sans-serif'
-    if(!background){
-      ctx.fillStyle='#464649'
-      for(let i=8;i>=2;i-=2)ctx.fillText(text,s/2+i*.45,sheet.height*.50+i,s*.93)
-      ctx.fillStyle=color;ctx.shadowColor='transparent'
-      ctx.lineWidth=2;ctx.strokeStyle='#515458'
-      ctx.strokeText(text,s/2,sheet.height*.50,s*.93)
-    }
-    ctx.fillText(text,s/2,sheet.height*(subtitle?.372:.50),s*.93)
-    if(subtitle){
-      ctx.font='500 '+Math.round(sheet.height*.205)+'px system-ui,sans-serif'
-      ctx.fillText(subtitle,s/2,sheet.height*.801,s*.94)
-      ctx.fillStyle='#dc8f4e';ctx.fillRect(0,0,8,sheet.height)
-    }
-  }
-  const map=new T.CanvasTexture(sheet);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
+    c.fillStyle=ink;c.fillText(part,u,v,W*.93)
+  })
+  const map=new T.CanvasTexture(el);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
   const obj=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshLambertMaterial({map}))
-  if(!background)obj.material.userData.kind=13
+  if(!back)obj.material.userData.kind=13
   obj.position.set(x,y,z);obj.rotation.y=turn*PI/180
   obj.castShadow=obj.receiveShadow=true
   scene.add(obj)

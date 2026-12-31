@@ -5,15 +5,6 @@ from layout import FOOT
 
 # name: (zone, lowest ground, roof, storey, wall, glass, roof finish, bay)
 TABLE = dict(
-    p=('north', -23, -5.6, 3.8, 'brickwall', 'glass_teal', 'roofleaf', 3.4),
-    q=('north', -31, -12.5, 3.7, 'brickwall', 'glass', 'roofgreen', 3.6),
-    student=('north', -29, .4, 3.5, 'concrete', 'glass', 'roofleaf', 3.6),
-    gyesan=('north', -23, -12.5, 3.4, 'brickwall', 'glass', 'roofwhite', 3.6),
-    haklim=('north', -32, -3.4, 3.7, 'whitestone', 'glass_teal', 'roofleaf', 3.8),
-    gym=('north', -33, -8.5, 6., 'whitewall', 'glass', 'roofwhite', 6.),
-    geumgang=('north', -24, -8.5, 3.4, 'whitewall', 'glass', 'roofleaf', 3.6),
-    banya=('north', -35, -11.5, 4., 'whitestone', 'glass_teal', 'roofdeck', 3.6),
-    myeongsim=('north', -33, -21.5, 3.4, 'whitewall', 'glass', 'roofgreen', 3.4),
     hyehwa=('east', -20, 3.9, 3.5, 'whitewall', 'glass', 'roofleaf', 3.6),
     hyehwab=('east', -18, -1.6, 4., 'concrete', 'glass_teal', 'roofdeck', 4.),
     social=('east', -29, -.6, 4.1, 'whitestone', 'glass_teal', 'roofleaf', 4.),
@@ -53,4 +44,4 @@ def zone(which):
     return k
 
 
-north, east = (lambda: zone('north')), (lambda: zone('east'))
+east = lambda: zone('east')

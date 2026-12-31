@@ -25,7 +25,7 @@ from kit import MATERIALS, Walk, weld
 
 ASSETS = HERE.parents[1] / 'public/assets'
 ZONES = dict(plaza=('myeongjin', 'plaza', 'monuments', 'flora'), around=('around',), center=('bongwan', 'lawhall'),
-             ground=('terrain', 'woods'), south=('library', 'science', 'engineering', 'wonheung'), north=('masses:north',), east=('masses:east',))
+             ground=('terrain', 'woods'), south=('library', 'science', 'engineering', 'wonheung'), north=('info', 'student', 'haklim', 'manhae'), east=('masses:east',))
 REACH = 4.5                                       # metres that count towards sky visibility
 LIMIT = 65000                                     # vertices per mesh, so indices stay 16 bit
 DRAFT = 'DRAFT' in os.environ                     # skip the light pass while shaping a model

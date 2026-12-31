@@ -335,6 +335,8 @@ void main(){
   }else if(kind==28){
     // Dark middle of a crown. It gives way before it can fill the lens.
     if(d<4.5&&hash(gl_FragCoord.xy+17.)>smoothstep(2.2,4.5,d))discard;
+    // Gaps between the leaves, too fine to matter far away.
+    if(ridgeNoise(uv*6.5)*.62+ridgeNoise(uv*15.+4.)*.38>mix(.50,1.,smoothstep(16.,60.,d)))discard;
     rough=.95;
   }else if(kind==7){
     color+=vec3(.028,.022,.019);amt=.016;rough=.93;
