@@ -17,7 +17,8 @@ from outdoor import chains, deck, flight, railing, stand
 RAW = np.load(Path(__file__).with_name('terrain.npz'))
 AROUND = np.load(Path(__file__).with_name('around.npz'))
 CX, CZ, REACH = 20., 20., 345.                    # the surrounding model starts at this radius
-LOW, HIGH = (-252., -242.), (342., 312.)          # square that holds every paved surface
+LOW, HIGH = (-252., -276.), (342., 312.)          # square that holds every paved surface
+STREET = [(-196, -247), (-178, -251.5), (-158, -256.4), (-144, -260), (-118, -269)]      # below the back gate
 GRID = 1.
 BLEND = 11.                                       # metres over which a slope returns to its natural height
 
@@ -27,7 +28,18 @@ def natural(x, z):
     u, v = np.clip((np.asarray(x, float) - low) / step, 0, a.shape[1] - 1.001), np.clip((np.asarray(z, float) - low) / step, 0, a.shape[0] - 1.001)
     i, j = u.astype(int), v.astype(int)
     f, g = u - i, v - j
-    return (a[j, i] * (1 - f) + a[j, i + 1] * f) * (1 - g) + (a[j + 1, i] * (1 - f) + a[j + 1, i + 1] * f) * g
+    h = (a[j, i] * (1 - f) + a[j, i + 1] * f) * (1 - g) + (a[j + 1, i] * (1 - f) + a[j + 1, i + 1] * f) * g
+    # The contours leave a hump where the photograph shows a street at the foot of the back gate. Its level is an estimate.
+    x, z = np.asarray(x, float), np.asarray(z, float)
+    d = np.full(np.shape(h), 99.)
+    for (p, q), (r, s) in zip(STREET, STREET[1:]):
+        t = np.clip(((x - p) * (r - p) + (z - q) * (s - q)) / ((r - p)**2 + (s - q)**2), 0, 1)
+        d = np.minimum(d, np.hypot(x - p - (r - p) * t, z - q - (s - q) * t))
+    beyond = z < np.interp(x, [p[0] for p in STREET], [p[1] for p in STREET])
+    d = np.where(beyond, np.minimum(d, np.maximum(0, np.maximum(-198 - x, x + 116))), d)
+    w = np.clip((26 - d) / 13, 0, 1)
+    w = w * w * (3 - 2 * w) * np.clip((REACH - 3 - np.hypot(x - CX, z - CZ)) / 12, 0, 1)
+    return h + (-36.8 - h) * w
 
 
 def within(x, z, pts):
@@ -377,10 +389,41 @@ def plan(k, g):
             k.walk.draw(s['draw'], s['pts'])
 
 
+def slopes(k, g, step=2.5, reach=5):
+    """Coarse copy of the banks that rise beside a walk, so that the camera behind a visitor stays above them."""
+    walked = np.isin(g.label, [i for i, s in enumerate(g.shapes) if s['walk']])
+    near = sorted(((i, j) for i in range(-reach, reach + 1) for j in range(-reach, reach + 1) if i * i + j * j <= reach * reach), key=lambda q: q[0]**2 + q[1]**2)
+    rows, cols = walked.shape
+    at = {}
+
+    def height(i, j):
+        if (i, j) not in at:
+            at[i, j] = g.y(LOW[0] + i * step, LOW[1] + j * step, None)
+        return at[i, j]
+    n = 0
+    for i in range(int((HIGH[0] - LOW[0]) / step)):
+        for j in range(int((HIGH[1] - LOW[1]) / step)):
+            r, c = int((j + .5) * step), int((i + .5) * step)
+            if walked[r, c]:
+                continue
+            foot = next(((r + a, c + b) for a, b in near if 0 <= r + a < rows and 0 <= c + b < cols and walked[r + a, c + b]), None)
+            if foot is None:
+                continue
+            q = [height(i, j), height(i + 1, j), height(i + 1, j + 1), height(i, j + 1)]
+            base = g.y(float(g.xs[foot[1]]), float(g.zs[foot[0]]), None)
+            if None in q or base is None or max(q) < base + .7:
+                continue
+            p = [(LOW[0] + (i + a) * step, y, LOW[1] + (j + b) * step) for (a, b), y in zip(((0, 0), (1, 0), (1, 1), (0, 1)), q)]
+            k.walk.banks.extend(([p[0], p[1], p[2]], [p[0], p[2], p[3]]))
+            n += 1
+    print('NOTE slopes', n)
+
+
 def build():
     k = Kit()
     g = ground()
     plan(k, g)
+    slopes(k, g)
     for line in chains(surface(k, g)):
         railing(k, line, 1.05, 'alu', 1.8, 2)
     for s in layout.STEPS:

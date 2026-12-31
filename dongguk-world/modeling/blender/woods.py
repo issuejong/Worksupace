@@ -24,8 +24,9 @@ ROWS = [
 CLEAR = [
     [(101.6, 68), (117.6, 67), (121, 88), (104, 90)], [(77, 99), (95, 99), (96, 110), (79, 110)], [(66, 76), (92, 76), (92, 84), (84, 92), (82, 101), (74, 101), (66, 90)],
     [(279, 106), (296, 103), (298, 113), (290, 121), (282, 113)], [(243, -152), (273, -148), (274, -131), (240, -135)], [(249, -122), (263, -122), (263.4, -95), (249, -95)],
-    [(212.5, -62), (223.6, -41), (238, -41), (240.8, -78), (243.4, -96), (238, -101), (228, -86)],
+    [(-166, -242), (-140, -242), (-142, -236), (-146, -228), (-160, -226), (-164, -232)], [(212.5, -62), (223.6, -41), (238, -41), (240.8, -78), (243.4, -96), (238, -101), (228, -86)],
 ]
+NORTH = -242.
 GARDENS = [('hyehwa lawn', 5.4), ('hyehwa lawn south', 5.6), ('school lawn', 5.8)]
 
 
@@ -57,19 +58,21 @@ def build():
     r = random.Random(1906)
     names = [s['name'] for s in g.shapes]
     leafy = [-1] + [names.index(n) for n in ('park', 'school lawn south')]
-    wood = np.isin(g.label, leafy)
-    walked = np.isin(g.label, [i for i, s in enumerate(g.shapes) if not s['soft']]) | (g.label == -2)
+    skip = int(round(NORTH - LOW[1]))                      # nothing is planted beyond the back gate
+    X, Z, label = g.X[skip:], g.Z[skip:], g.label[skip:]
+    wood = np.isin(label, leafy)
+    walked = np.isin(label, [i for i, s in enumerate(g.shapes) if not s['soft']]) | (label == -2)
     for d in layout.DECKS:                                 # nothing grows through a platform
         x, z = [p[0] for p in d['pts']], [p[1] for p in d['pts']]
-        wood[(g.X > min(x) - 2.5) & (g.X < max(x) + 2.5) & (g.Z > min(z) - 2.5) & (g.Z < max(z) + 2.5)] = False
+        wood[(X > min(x) - 2.5) & (X < max(x) + 2.5) & (Z > min(z) - 2.5) & (Z < max(z) + 2.5)] = False
     for pts in CLEAR:
         inside = np.zeros_like(wood)
         for (x, z), (u, w) in zip(pts, pts[1:] + pts[:1]):
-            inside ^= ((g.Z < z) != (g.Z < w)) & (g.X < (u - x) * (g.Z - z) / ((w - z) or 1e-9) + x)
+            inside ^= ((Z < z) != (Z < w)) & (X < (u - x) * (Z - z) / ((w - z) or 1e-9) + x)
         wood &= ~inside
     gap = ring(~wood, 14)                                  # to anything that is not forest floor
     near = ring(walked, 24)                                # to anything people pass
-    cell = lambda x, z: (int(round((z - LOW[1]) / GRID)), int(round((x - LOW[0]) / GRID)))
+    cell = lambda x, z: (int(round((z - NORTH) / GRID)), int(round((x - LOW[0]) / GRID)))
     taken = {}
 
     def free(x, z, d):
@@ -101,11 +104,11 @@ def build():
                 kind = r.choice(('pine_b', 'broad_c', 'cherry', 'pine_a', 'bush_b'))
                 plant(kind, x, z, dict(pine_b=5, broad_c=6.6, cherry=5.4, pine_a=7.4, bush_b=1.6)[kind] * r.uniform(.8, 1.2))
     # Belt of single trees.
-    far = (g.Z > 95) | (g.X > 268)                         # Namsan and the park, too deep to plant tree by tree
+    far = (Z > 95) | (X > 268)                         # Namsan and the park, too deep to plant tree by tree
     spots = np.argwhere(wood & (gap >= 2) & (near <= 24) & ((gap <= 11) & (near <= 17) | ~far))
     for i in r.sample(range(len(spots)), len(spots)):
         j, c = spots[i]
-        x, z = g.xs[c] + r.uniform(-.5, .5), g.zs[j] + r.uniform(-.5, .5)
+        x, z = g.xs[c] + r.uniform(-.5, .5), Z[j, 0] + r.uniform(-.5, .5)
         front = gap[j, c] <= 4
         if not free(x, z, 4.8 if front else 6.2):
             continue
@@ -117,7 +120,7 @@ def build():
     spots = np.argwhere(wood & (gap >= 1) & (gap <= 3) & (near <= 3))
     for i in r.sample(range(len(spots)), int(len(spots) * .12)):
         j, c = spots[i]
-        x, z = g.xs[c] + r.uniform(-.4, .4), g.zs[j] + r.uniform(-.4, .4)
+        x, z = g.xs[c] + r.uniform(-.4, .4), Z[j, 0] + r.uniform(-.4, .4)
         spot = g.at(x, z)
         if spot and spot[1] in ('wood', 'park', 'school lawn south'):
             k.put(r.choice(('bush_a', 'bush_b')), x, spot[0] - .1, z, r.uniform(0, 6), r.uniform(.6, 1.05), tint(r, 'bush'))
@@ -142,8 +145,8 @@ def canopy(k, g, gap, near, wood):
             d = math.dist((x, z), (CX, CZ))
             if d > REACH - .5 or g.at(x, z) is None:       # beyond the ground there is nothing to stand on
                 continue
-            c, b = int(round((x - LOW[0]) / GRID)), int(round((z - LOW[1]) / GRID))
-            inner = 0 <= c < len(g.xs) and 0 <= b < len(g.zs)
+            c, b = int(round((x - LOW[0]) / GRID)), int(round((z - NORTH) / GRID))
+            inner = 0 <= c < wood.shape[1] and 0 <= b < wood.shape[0]
             if inner:
                 ok[j, i] = wood[b, c] and gap[b, c] >= 8 and (z > 95 or x > 268)
             else:

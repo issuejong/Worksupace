@@ -19,9 +19,9 @@ export const stops=[
   {title:'다향관',slug:'dahyang',x:-24.6,z:-42.6,yaw:2.9,pitch:-.08},
   {title:'만해광장',slug:'manhae-square',x:-96.5,z:-105,yaw:-1.3,pitch:.02},
   {title:'원흥관',slug:'wonheung',x:-110.4,z:-34,yaw:-.25,pitch:.08},
-  {title:'학림관',slug:'haklim',x:-97.5,z:-187.6,yaw:Math.PI,pitch:-.16},
+  {title:'학림관',slug:'haklim',x:-97.5,z:-188.4,yaw:Math.PI,pitch:-.16},
   {title:'체육관',slug:'gym',x:-68.4,z:-188.6,yaw:1.2,pitch:-.08},
-  {title:'후문',slug:'back-gate',x:-160.6,z:-226.8,yaw:Math.PI,pitch:.12},
+  {title:'후문',slug:'back-gate',x:-152,z:-236.7,yaw:Math.PI,pitch:.1},
   {title:'만해동산',slug:'manhae-hill',x:-46.6,z:-53.6,yaw:-2.5,pitch:.02},
   {title:'정각원',slug:'temple',x:112.3,z:89.4,yaw:-3.05,pitch:-.2},
   {title:'동국백년비',slug:'century',x:91.8,z:109.2,yaw:-2.21,pitch:-.14},
@@ -53,7 +53,7 @@ export function advance(p,dx,dz){
 // Name of the spot under the feet. The first area that holds it wins.
 const box=(a,b,c,d)=>[[a,c],[b,c],[b,d],[a,d]]
 const areas=[
-  ['후문',box(-174,-150,-246,-218)],['후문 가는 길',box(-199,-174,-219,-163.5)],
+  ['후문',box(-174,-142,-260,-218)],['후문 가는 길',box(-199,-174,-219,-163.5)],
   ['정보문화관 P동',[[-189,-141.6],[-176,-141.6],[-168,-126],[-155,-104],[-152,-66],[-180,-66],[-184,-76],[-160,-78],[-166,-118],[-189,-131]]],
   ['학생회관',box(-198,-168,-170,-130)],['정보문화관 Q동',[[-205,-122],[-196,-122],[-177,-72],[-186,-72]]],
   ['학림관',box(-180,-71,-206,-170)],['체육관',box(-71,-3,-206,-110)],

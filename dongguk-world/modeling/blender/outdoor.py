@@ -185,14 +185,14 @@ def chains(parts):
 
 
 def emblem(k, fr, x, y, r, d=.1):
-    """The university mark: a flower of loose blades in yellow, orange and red."""
-    for a, mat in ((-78, 'yellow'), (-50, 'markorange'), (-22, 'yellow'), (4, 'markred'), (30, 'yellow'), (56, 'markorange'), (84, 'yellow'), (112, 'markorange'), (150, 'markred'), (186, 'markorange'), (222, 'yellow'), (254, 'markorange')):
+    """The university mark in a few plain blades: yellow, orange and red around an open middle."""
+    for a, reach, wide, mat in ((-60, .66, .15, 'yellow'), (-29, .80, .19, 'markorange'), (-4, .98, .17, 'markred'), (27, 1.05, .20, 'yellow'), (61, .80, .20, 'markred'), (112, .80, .18, 'yellow'), (167, .92, .19, 'markred'), (231, .66, .19, 'markorange')):
         t = math.radians(a)
         u, v = (math.sin(t), math.cos(t)), (math.cos(t), -math.sin(t))
-        p = [(u[0] * q * r + v[0] * w * r, u[1] * q * r + v[1] * w * r) for q, w in ((.36, -.07), (.36, .07), (.96, .15), (1.02, 0), (.96, -.15))]
+        p = [(u[0] * q * r + v[0] * w * r, u[1] * q * r + v[1] * w * r) for q, w in ((.16, -wide * .45), (.16, wide * .45), (reach * .82, wide), (reach, wide * .72), (reach * .94, -wide * .86))]
         k.poly(mat, [fr(x + a_, y + b_, d) for a_, b_ in p][::-1])
         for (a_, b_), (c_, e_) in zip(p, p[1:] + p[:1]):
-            k.quad('panel_grey', fr(x + a_, y + b_, d - .09), fr(x + c_, y + e_, d - .09), fr(x + c_, y + e_, d), fr(x + a_, y + b_, d))
+            k.quad(mat, fr(x + a_, y + b_, d - .16), fr(x + c_, y + e_, d - .16), fr(x + c_, y + e_, d), fr(x + a_, y + b_, d))
 
 
 def hedge(k, line, width, height, mat='leafcore', sink=.3):

@@ -2,7 +2,7 @@
 // A* is in campus metres. Rubber-band the result only across traversable segments.
 import {blocked,ground} from './walk.js'
 
-const step=.65,minX=-240,minZ=-244,cols=890,rows=728,N=cols*rows
+const step=.65,minX=-240,minZ=-258.3,cols=890,rows=750,N=cols*rows
 function coords(n){return {x:minX+n%cols*step,z:minZ+Math.floor(n/cols)*step}}
 const index=p=>Math.round((p.x-minX)/step)+Math.round((p.z-minZ)/step)*cols
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)

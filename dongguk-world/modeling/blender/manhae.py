@@ -6,7 +6,7 @@ import random
 
 from facade import glazing
 from kit import Kit, frame
-from outdoor import railing
+from outdoor import emblem, railing
 from terrain import ground
 
 FIELD = -9.9
@@ -156,20 +156,43 @@ def poem(k):
 
 
 def back_gate(k):
-    """Sign wall of split stone at the foot of the steps."""
+    """Wide granite stairs that climb from the street to the campus, the sign wall of split stone on their right and
+    dark rocks in the planted slopes. After the school photograph; the street level is an estimate."""
     g = ground()
-    x, z = -165.6, -238.6
-    y = min(g.y(x, z, -37), -36.6)
-    k.box('ledgestone', x - 3., x + 1.8, y - 1, y + 2.7, z - .3, z + .3, skip='b')
-    k.sign('dongguk UNIVERSITY', (x - .9, y + 1.7, z - .34), 180, 3.4, .62, '#5a4a40')
-    k.sign('✻', (x - 2.2, y + 1.7, z - .36), 180, .9, .9, '#e8602c')
-    for a in (-163.4, -157.6):
-        k.box('granite', a - .35, a + .35, -38, -34.9, -240.6, -240, skip='b')
-        k.walk.block(a - .35, a + .35, -240.6, -240)
+    y = -36.7
+    fr = frame(-158.3, -249.1, -1, 0)                  # x runs west for someone who looks up from the street
+    L = 6.7
+    k.bar('ledgestone', fr, 0, L, y - 1, y + 2.75, -.5, 0, back=True)
+    k.label(fr, 'dongguk', 1.95, y + 1.95, .12, 3.3, 1.05, '#8a8478')
+    k.label(fr, 'UNIVERSITY', 1.95, y + 1.12, .12, 3.3, .66, '#8a8478')
+    emblem(k, fr, 4.75, y + 1.6, 1.08, .2)
+    k.walk.wall([fr(a, 0, b)[::2] for a, b in ((0, 0), (L, 0), (L, -.5), (0, -.5))], y + 2.8)
+    k.bar('oldstone', fr, -1.0, 0, y - 1, y + 1.75, -.42, -.08, back=True)      # wing with the house number
+    k.label(fr, '30', -.45, y + 1.15, -.05, .3, .3, '#ffffff', '#20356b')
+    for x in (-157., -147.):                          # posts beside the lower flight, low walls beside the upper one
+        k.box('granite', x - .27, x + .27, y - 1, y + 1.95, -249.9, -249.36, skip='b')
+        k.box('granite', x - .33, x + .33, y + 1.95, y + 2.1, -249.96, -249.3)
+        k.walk.block(x - .3, x + .3, -249.95, -249.3, y + 2)
+        k.box('granite', x - .2, x + .2, y - .6, -34.9, -249.4, -246.7, skip='b')
+        k.walk.block(x - .2, x + .2, -249.4, -246.7, -34.9)
+    for x in (-155.3, -148.7):
+        for z, h in ((-245.2, -34.4), (-241.6, -33.7), (-238.2, -32.9)):
+            k.box('granite', x - .26, x + .26, h - 2.4, h, z - .26, z + .26, skip='b')
+            k.walk.post(x, z, .3, h)
+    k.box('panel_grey', -155.6, -155.2, y - .2, y + 1.55, -251., -250.6, skip='b')   # light post on the apron
+    k.box('lamp', -155.61, -155.19, y + 1.32, y + 1.46, -251.01, -250.59)
+    k.walk.post(-155.4, -250.8, .3, y + 1.5)
     r = random.Random(4)
-    for i in range(16):                               # rockery beside the steps
-        a, b = -156.6 + r.uniform(0, 4), -239 + i * .7
-        boulder(k, a, b, g.y(a, b, -35) - .3, r.uniform(.7, 1.5), r.uniform(.6, 1.2), r.uniform(.6, 1.3), i, 'rock', r.uniform(0, 3), .5)
+    for i in range(20):                               # rocks beside the upper flight
+        side = -1 if i % 3 else 1
+        a, b = -152 + side * r.uniform(4.2, 7.6), -246.4 + (i // 2) * .86
+        boulder(k, a, b, g.y(a, b, -35) - .35, r.uniform(.9, 1.9), r.uniform(.7, 1.3), r.uniform(.6, 1.25), i, 'rock', r.uniform(0, 3), .5)
+    for i in range(46):                               # low clipped shrubs between them
+        side = -1 if i % 2 else 1
+        a, b = -152 + side * r.uniform(3.6, 11.5), -248.6 + (i // 2) * .46
+        if side < 0 and b < -248.2 or not (g.at(a, b) or ('', ''))[1] == 'wood':
+            continue
+        k.put(('ball', 'bush_a')[i % 3 == 0], a, g.y(a, b, -35) - .15, b, r.uniform(0, 6), r.uniform(.55, .95), (r.uniform(.9, 1.15), .95, .8))
 
 
 def build():

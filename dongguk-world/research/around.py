@@ -87,6 +87,10 @@ flat = ground(X, Z)
 # Namsan and its spur towards Jangchungdan are wooded. Everything else is town.
 wood = ((flat > 6) & (bearing > -42) & (bearing < 76) & (rings[:, None] < 2300)) | (flat > 75)
 height = np.where(wood, hill, flat)
+# The street that leads from the back gate towards Chungmuro runs downhill; the radar heights carry the roofs beside it.
+side = np.clip((np.abs(X + 151 + (Z + 260) * -.12) - 14) / 26, 0, 1)
+lane = (Z < -250) & (Z > -640)
+height = np.where(lane, np.minimum(height, -37 + side * 60), height)
 # Mountains beyond the far plane become silhouettes that keep their angle of view.
 layers = []
 for lo, hi in ((2900, 5200), (5200, 8200), (8200, 15000)):
