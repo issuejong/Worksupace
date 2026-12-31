@@ -1,0 +1,222 @@
+"""Mesh helpers shared by the campus models. Coordinates are metres with y up:
+x runs along Myeongjingwan (east positive), z runs from the plaza towards the hall."""
+import math
+from collections import defaultdict
+
+import bmesh
+import bpy
+from mathutils import Vector
+
+# Texture repeat in metres. Materials that are missing here use one metre.
+TILE = dict(mj_wall=4.2, mj_panel=1.2, mj_paver=2.72, mj_path=2.4, mj_court=3.6, mj_lattice=1.2,
+            granite=1.2, asphalt=7., grass=4.8, redway=5.2, dressed=2.4, render=3.1, bark=1.1)
+
+
+class Kit:
+    def __init__(self):
+        self.parts = defaultdict(lambda: ([], [], []))     # material -> vertices, faces, uvs
+        self.boxes, self.discs = [], []                    # walking obstacles
+
+    def poly(self, mat, pts, uv=None):
+        v, f, t = self.parts[mat]
+        n = len(v)
+        v.extend(pts)
+        f.append(tuple(range(n, n + len(pts))))
+        if uv is None:
+            uv = planar(pts, TILE.get(mat, 1.))
+        t.append(uv)
+
+    def quad(self, mat, a, b, c, d, uv=None):
+        self.poly(mat, (a, b, c, d), uv)
+
+    def box(self, mat, x0, x1, y0, y1, z0, z1, skip=''):
+        """Axis-aligned box. skip lists omitted sides among w e b t n s."""
+        a, b, c, d = (x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0)
+        e, f, g, h = (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)
+        for k, q in dict(n=(b, a, d, c), s=(e, f, g, h), w=(a, e, h, d), e=(f, b, c, g), b=(a, b, f, e), t=(h, g, c, d)).items():
+            if k not in skip:
+                self.quad(mat, *q)
+
+    def prism(self, mat, pts, y0, y1, top=None, bottom=False):
+        """Vertical prism over a polygon of (x, z). Works for either winding."""
+        if area(pts) < 0:
+            pts = pts[::-1]
+        n = len(pts)
+        for i in range(n):
+            (x, z), (u, w) = pts[i], pts[(i + 1) % n]
+            self.quad(mat, (u, y0, w), (x, y0, z), (x, y1, z), (u, y1, w))
+        for tri in triangles(pts):
+            self.poly(top or mat, [(pts[i][0], y1, pts[i][1]) for i in tri])
+            if bottom:
+                self.poly(mat, [(pts[i][0], y0, pts[i][1]) for i in reversed(tri)])
+
+    def sheet(self, mat, pts, height, step=None):
+        """Horizontal polygon. height is a number or a function of (x, z)."""
+        if area(pts) < 0:
+            pts = pts[::-1]
+        h = height if callable(height) else (lambda x, z: height)
+        for tri in triangles(pts):
+            self.poly(mat, [(pts[i][0], h(*pts[i]), pts[i][1]) for i in tri])
+
+    def tube(self, mat, path, radius, sides=8, cap=True, squash=None):
+        """Sweep a circle along a path. radius may be a number or one value per point."""
+        pts = [Vector(p) for p in path]
+        r = [radius] * len(pts) if isinstance(radius, (int, float)) else radius
+        rings, side = [], None
+        for i, p in enumerate(pts):
+            t = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+            if side is None:
+                side = t.cross(Vector((0, 1, 0)) if abs(t.y) < .9 else Vector((1, 0, 0))).normalized()
+            else:
+                side = (side - t * side.dot(t)).normalized()
+            up = t.cross(side)
+            k = squash or 1.
+            rings.append([p + (side * math.cos(a) * r[i] + up * math.sin(a) * r[i] * k) for a in
+                          (j * math.tau / sides for j in range(sides))])
+        along = 0
+        tile = TILE.get(mat, 1.)
+        for i in range(len(rings) - 1):
+            step = (pts[i + 1] - pts[i]).length / tile
+            for j in range(sides):
+                k = (j + 1) % sides
+                u, w = j / sides, (j + 1) / sides
+                self.quad(mat, *(tuple(q) for q in (rings[i][j], rings[i + 1][j], rings[i + 1][k], rings[i][k])),
+                          uv=((u, along), (u, along + step), (w, along + step), (w, along)))
+            along += step
+        if cap:
+            self.poly(mat, [tuple(p) for p in rings[0]])
+            self.poly(mat, [tuple(p) for p in reversed(rings[-1])])
+
+    def lathe(self, mat, x, z, profile, sides=16, turn=0.):
+        """Revolve (radius, y) pairs about a vertical axis at x, z."""
+        for (r, y), (s, w) in zip(profile, profile[1:]):
+            for j in range(sides):
+                a, b = turn + j * math.tau / sides, turn + (j + 1) * math.tau / sides
+                p = lambda q, t, h: (x + q * math.cos(t), h, z + q * math.sin(t))
+                face = [p(r, a, y), p(s, a, w), p(s, b, w), p(r, b, y)]
+                if r < 1e-6:
+                    face = face[1:]
+                    face = [p(0, a, y), face[0], face[1]]
+                elif s < 1e-6:
+                    face = [face[0], face[1], face[3]]
+                self.poly(mat, face)
+
+    def wall(self, mat, frame, x0, x1, y0, y1, holes=(), cell=2.1):
+        """Flat wall in a local frame with rectangular openings, cut into cells of similar size."""
+        xs, ys = {x0, x1}, {y0, y1}
+        for a, b, c, d in holes:
+            xs |= {max(x0, a), min(x1, b)}
+            ys |= {max(y0, c), min(y1, d)}
+
+        def split(v):
+            v = sorted(v)
+            out = [v[0]]
+            for a, b in zip(v, v[1:]):
+                n = max(1, round((b - a) / cell))
+                out += [a + (b - a) * i / n for i in range(1, n + 1)]
+            return out
+        xs, ys = split(xs), split(ys)
+        t = TILE.get(mat, 1.)
+        for a, b in zip(xs, xs[1:]):
+            for c, d in zip(ys, ys[1:]):
+                mx, my = (a + b) / 2, (c + d) / 2
+                if any(p < mx < q and r < my < s for p, q, r, s in holes):
+                    continue
+                self.quad(mat, frame(a, c, 0), frame(b, c, 0), frame(b, d, 0), frame(a, d, 0),
+                          uv=((a / t, c / t), (b / t, c / t), (b / t, d / t), (a / t, d / t)))
+
+    def bar(self, mat, frame, x0, x1, y0, y1, d0, d1, back=False):
+        """Box in a wall frame. d is the distance in front of the wall plane."""
+        p = lambda x, y, d: frame(x, y, d)
+        self.quad(mat, p(x0, y0, d1), p(x1, y0, d1), p(x1, y1, d1), p(x0, y1, d1))
+        self.quad(mat, p(x0, y0, d0), p(x0, y0, d1), p(x0, y1, d1), p(x0, y1, d0))
+        self.quad(mat, p(x1, y0, d1), p(x1, y0, d0), p(x1, y1, d0), p(x1, y1, d1))
+        self.quad(mat, p(x0, y1, d1), p(x1, y1, d1), p(x1, y1, d0), p(x0, y1, d0))
+        self.quad(mat, p(x0, y0, d0), p(x1, y0, d0), p(x1, y0, d1), p(x0, y0, d1))
+        if back:
+            self.quad(mat, p(x1, y0, d0), p(x0, y0, d0), p(x0, y1, d0), p(x1, y1, d0))
+
+    def merge(self, other, move=lambda p: p):
+        for mat, (v, f, t) in other.parts.items():
+            V, F, T = self.parts[mat]
+            n = len(V)
+            V.extend(move(p) for p in v)
+            F.extend(tuple(i + n for i in q) for q in f)
+            T.extend(t)
+
+    def objects(self, name, smooth=()):
+        """One Blender object per material. Faces keep their own corners so edges stay crisp."""
+        made = []
+        for mat, (v, f, t) in self.parts.items():
+            made.append(mesh(name + '.' + mat, mat, v, f, t, mat in smooth))
+        return made
+
+
+def frame(ox, oz, dx, dz):
+    """Wall frame at (ox, oz). (dx, dz) runs to the right for someone facing the wall."""
+    n = math.hypot(dx, dz)
+    dx, dz = dx / n, dz / n
+    # Outward normal of the wall: towards the viewer.
+    return lambda x, y, d: (ox + dx * x - dz * d, y, oz + dz * x + dx * d)
+
+
+def area(p):
+    return sum(p[i][0] * p[(i + 1) % len(p)][1] - p[(i + 1) % len(p)][0] * p[i][1] for i in range(len(p))) / 2
+
+
+def triangles(pts):
+    from mathutils.geometry import tessellate_polygon
+    out = []
+    for t in tessellate_polygon([[Vector((x, z, 0)) for x, z in pts]]):
+        a, b, c = (pts[i] for i in t)
+        # Upward facing with y up: clockwise in (x, z).
+        s = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+        out.append(tuple(t) if s < 0 else tuple(reversed(t)))
+    return out
+
+
+def planar(pts, tile):
+    a, b, c = (Vector(pts[i]) for i in (0, 1, 2))
+    n = (b - a).cross(c - a)
+    ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+    if ay >= ax and ay >= az:
+        return [(p[0] / tile, -p[2] / tile) for p in pts]
+    if ax > az:
+        return [(p[2] / tile, p[1] / tile) for p in pts]
+    return [(p[0] / tile, p[1] / tile) for p in pts]
+
+
+MATERIALS = {}
+
+
+def material(name):
+    if name not in MATERIALS:
+        m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+        m.use_nodes = True
+        MATERIALS[name] = m
+    return MATERIALS[name]
+
+
+def mesh(name, mat, verts, faces, uvs=None, smooth=False):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([(x, -z, y) for x, y, z in verts], [], faces)
+    if uvs:
+        layer = me.uv_layers.new(name='UVMap')
+        flat = [c for uv in uvs for (u, v) in uv for c in (u, 1 - v)]   # the web loader flips images
+        layer.data.foreach_set('uv', flat)
+    me.materials.append(material(mat))
+    me.validate(clean_customdata=False)
+    if smooth:
+        me.shade_smooth()
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def weld(ob, distance=1e-4):
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=distance)
+    bm.to_mesh(ob.data)
+    bm.free()
+    return ob
