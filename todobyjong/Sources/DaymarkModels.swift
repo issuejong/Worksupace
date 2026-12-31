@@ -246,6 +246,7 @@ struct RoutineOccurrence: Identifiable {
     let status: RoutineStatus?
 
     var id: String { routine.id }
+    var isSuggestion: Bool { routine.draft.manualAdd && status == nil }
 }
 
 

@@ -880,7 +880,7 @@ struct DaymarkView: View {
     private func routineRow(_ occurrence: RoutineOccurrence) -> some View {
         let plan = occurrence.routine.draft
         let category = store.categories.first { $0.id == plan.categoryID }
-        let suggestion = plan.manualAdd && occurrence.status == nil
+        let suggestion = occurrence.isSuggestion
         let completed = occurrence.status == .completed
         let skipped = occurrence.status == .skipped
         return HStack(spacing: rowColumnSpacing) {
@@ -972,7 +972,7 @@ struct DaymarkView: View {
                 let rows = tasks.filter { $0.categoryID == category.id }
                 let routines = routineEntries.filter { $0.routine.draft.categoryID == category.id }
                 let count = rows.count + routines.count {
-                    $0.status != .skipped && (!$0.routine.draft.manualAdd || $0.status != nil)
+                    $0.status != .skipped && !$0.isSuggestion
                 }
                 if dayList ? showsCategory(category.id) : !rows.isEmpty {
                     VStack(alignment: .leading, spacing: 1) {
@@ -994,9 +994,10 @@ struct DaymarkView: View {
                         if !collapsedCategories.contains(category.id) {
                             taskRows(rows.filter { !$0.isComplete }, category: category, dayList: dayList)
                             if dayList && inlineCategoryID == category.id { inlineEntry(category) }
-                            ForEach(routines.filter { $0.status != .completed }) { routineRow($0) }
+                            ForEach(routines.filter { $0.status != .completed && !$0.isSuggestion }) { routineRow($0) }
                             taskRows(rows.filter(\.isComplete), category: category, dayList: dayList)
                             ForEach(routines.filter { $0.status == .completed }) { routineRow($0) }
+                            ForEach(routines.filter(\.isSuggestion)) { routineRow($0) }
                         }
                     }
                 }

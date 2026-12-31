@@ -667,10 +667,13 @@ public final class MainActivity extends Activity {
             addTaskRows(category, remaining, dayList);
             if (dayList) {
                 if (category.id.equals(inlineCategory)) addInlineEntry(category);
-                routineSection(category, false);
+                routineSection(category, RoutineGroup.PENDING);
             }
             addTaskRows(category, completed, dayList);
-            if (dayList) routineSection(category, true);
+            if (dayList) {
+                routineSection(category, RoutineGroup.COMPLETED);
+                routineSection(category, RoutineGroup.SUGGESTION);
+            }
         }
     }
 
@@ -921,15 +924,20 @@ public final class MainActivity extends Activity {
         dialog.show();
     }
 
-    private void routineSection(Planner.Category category, boolean completed) {
+    private enum RoutineGroup { PENDING, COMPLETED, SUGGESTION }
+
+    private void routineSection(Planner.Category category, RoutineGroup group) {
         LocalDate date = selected;
         for (Planner.Routine routine : planner.routines) {
             if (!routine.category.equals(category.id)) continue;
             String state = planner.routineStatus(routine.id, date);
-            if (state.equals("completed") != completed || (state.isEmpty() && !routine.matches(date))) continue;
+            if (state.isEmpty() && !routine.matches(date)) continue;
+            boolean suggestionOnly = routine.manualAdd && state.isEmpty();
+            if (suggestionOnly != (group == RoutineGroup.SUGGESTION)) continue;
+            if (state.equals("completed") != (group == RoutineGroup.COMPLETED)) continue;
             String detail = routine.time.isEmpty() ? routine.notes : routine.time.substring(0, 5) +
                     (routine.notes.isEmpty() ? "" : " · " + routine.notes);
-            if (routine.manualAdd && state.isEmpty()) {
+            if (suggestionOnly) {
                 LinearLayout suggestion = row();
                 View marker = new View(this);
                 marker.setBackground(shape(color(R.color.line), dp(5)));

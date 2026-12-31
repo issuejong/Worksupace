@@ -105,6 +105,11 @@ async function check(browser, platform, width) {
   const moves = [];
   const categoryMoves = [];
   function rpc(target, body) {
+    if (body?.kind === 'set_routine_day') {
+      const { id, scheduled_on, status } = body.payload;
+      data.routine_days = data.routine_days.filter(day => day.routine_id !== id || day.scheduled_on !== scheduled_on);
+      if (status) data.routine_days.push({ routine_id: id, scheduled_on, status });
+    }
     if (body?.kind === 'reorder_categories') {
       categoryMoves.push(body.payload.ids);
       data.categories = body.payload.ids.map(id => data.categories.find(category => category.id === id));
@@ -365,6 +370,26 @@ async function check(browser, platform, width) {
   await page.locator('#list-actions').waitFor({state: 'hidden'});
   await click('#today-button');
   await page.getByText('오늘로 옮길 할 일', {exact: true}).waitFor();
+  const day = '2026-12-16';
+  data.routines = ['비타민', '커밋', '렌즈'].map((title, index) => ({
+    id: 'r' + index, title, category_id: 'd', start_on: day, frequency: 'daily', every: 1, manual_add: true,
+  }));
+  data.routine_days = ['added', 'completed'].map((status, index) => ({
+    routine_id: 'r' + (index + 1), scheduled_on: day, status,
+  }));
+  await click('#settings-open');
+  await click('#refresh');
+  await page.keyboard.press('Escape');
+  const list = page.locator('[data-task-category="d"] .scheduled-tasks');
+  const titles = () => list.locator('.task-label').allTextContents();
+  await list.locator('.routine-suggestion').waitFor();
+  assert.deepEqual((await titles()).slice(-3), ['커밋', '렌즈', '비타민']);
+  await list.getByRole('button', { name: '비타민 추가', exact: true }).click();
+  await list.locator('.routine-suggestion').waitFor({ state: 'detached' });
+  assert.deepEqual((await titles()).slice(-3), ['비타민', '커밋', '렌즈']);
+  await list.getByRole('button', { name: '비타민 추가 취소' }).click();
+  await list.locator('.routine-suggestion').waitFor();
+  assert.deepEqual((await titles()).slice(-3), ['커밋', '렌즈', '비타민']);
   assert.deepEqual(errors, []);
   console.log(platform, width, 'OK');
   await page.close();

@@ -501,11 +501,15 @@ function taskRow(task, context, peers, category) {
   return row;
 }
 
+function isRoutineSuggestion({ routine, status }) {
+  return routine.manual_add && !status;
+}
+
 function routineRow(entry) {
   const { routine, day, status } = entry;
   const row = node('li', 'task-row');
   row.dataset.done = status === 'completed' || status === 'skipped';
-  if (routine.manual_add && !status) {
+  if (isRoutineSuggestion(entry)) {
     row.classList.add('routine-suggestion');
     const marker = node('span', 'routine-suggestion-marker');
     marker.setAttribute('aria-hidden', 'true');
@@ -606,8 +610,8 @@ function section(tasks, context, title, routines = []) {
     const grouped = byCategory.get(category.id) ?? [];
     if (context === 'selected' ? !visibleCategory(category.id) : !grouped.length) continue;
     const entries = context === 'selected' ? routines.filter(({ routine }) => routine.category_id === category.id) : [];
-    const count = grouped.length + entries.filter(({ routine, status }) =>
-      status !== 'skipped' && (!routine.manual_add || status)).length;
+    const scheduled = entries.filter(entry => !isRoutineSuggestion(entry));
+    const count = grouped.length + scheduled.filter(({ status }) => status !== 'skipped').length;
     const group = node('div', 'task-group');
     const heading = node('h3');
     if (context === 'selected') {
@@ -657,8 +661,9 @@ function section(tasks, context, title, routines = []) {
       for (const complete of [false, true]) {
         const peers = grouped.filter((task) => task.is_complete === complete);
         list.append(...peers.map((task) => taskRow(task, context, peers, category)));
-        list.append(...entries.filter(({ status }) => (status === 'completed') === complete).map(routineRow));
+        list.append(...scheduled.filter(({ status }) => (status === 'completed') === complete).map(routineRow));
       }
+      list.append(...entries.filter(isRoutineSuggestion).map(routineRow));
       group.append(list);
       if (context === 'selected' && inlineDraft?.category === category.id && inlineDraft.day === dateKey(selected)) {
         group.append(inlineEntry(category, inlineDraft));
