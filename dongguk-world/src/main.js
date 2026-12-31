@@ -3,6 +3,7 @@ import {startAnalytics} from './analytics.js'
 import {renderer as createRenderer} from './renderer.js'
 import {world} from './world.js'
 import {student} from './student.js'
+import {look} from './look.js'
 import {paint,pickSpot} from './map.js'
 import {gunzipSync} from 'three/addons/libs/fflate.module.js'
 import {useGraph,findRoute,follow,remaining,distance} from './route.js'
@@ -189,11 +190,7 @@ function input(){
       renderDirty=true;return
     }
     if(drag?.id!==e.pointerId)return
-    const mouse=e.pointerType==='mouse'
-    const gain=mouse ? .0046 : e.pointerType==='touch' ? -.007 : .007
-    // Mouse follows touch horizontally and keeps its original vertical drag.
-    p.yaw+=(e.clientX-drag.x)*(mouse ? -gain : gain)
-    p.pitch=clamp(p.pitch-(e.clientY-drag.y)*gain*.72,first?-1.16:-.87,1.03)
+    look(p,e.clientX-drag.x,e.clientY-drag.y,e.pointerType==='mouse',first)
     drag.x=e.clientX;drag.y=e.clientY;renderDirty=true
   }
   view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>{
