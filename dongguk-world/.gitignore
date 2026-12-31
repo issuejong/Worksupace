@@ -6,3 +6,5 @@ dist/
 .DS_Store
 modeling/campus.glb
 modeling/materials/
+# Photographs and map screens kept only for measuring. Never commit them.
+research/local/
