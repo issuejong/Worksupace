@@ -1,3 +1,4 @@
+import { setupTaskExport } from './task-export.js';
 import { loadHolidays } from './holidays.js';
 import { setupMemo } from './memo.js';
 import { setupSidebarResize } from './sidebar-resize.js';
@@ -1448,6 +1449,7 @@ async function loadSignupRequests() {
   }
 }
 
+setupTaskExport(() => snapshot, () => dateKey(selected));
 element('settings-open').addEventListener('click', () => {
   settingsDialog.showModal();
   void loadSignupRequests();

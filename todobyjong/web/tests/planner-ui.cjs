@@ -101,6 +101,7 @@ async function check(browser, platform, width) {
     tasks: ['2026-12-15', '2026-12-16', '2026-12-18', null].map((due_date, i) => ({
       id: String(i), title: '검증' + i, due_date, is_complete: i === 0, notes: '메모' + i, category_id: 'c', repeat_rule: 'never',
     })) };
+  let exported;
   const deleted = [];
   const moves = [];
   const categoryMoves = [];
@@ -172,6 +173,7 @@ async function check(browser, platform, width) {
         case 'request': return { value: request.path.startsWith('/api/admin/')
           ? adminRequest(request.path, request.method, request.body)
           : rpc(request.path, request.body) };
+        case 'exportTasks': exported = request.value; return {};
         case 'holidays': return { value: {} };
         case 'fallback': errors.push('fallback');
       }
@@ -264,6 +266,28 @@ async function check(browser, platform, width) {
       await page.getByRole('button', { name: 'sample_member 승인' }).click();
       await page.getByText('sample_member 계정을 승인했어요.').waitFor();
       assert(approved);
+      await click('#export-open');
+      const exportForm = page.locator('#task-export');
+      const save = exportForm.locator('[type="submit"]');
+      assert.match(await save.textContent(), /4개/);
+      await exportForm.locator('[name="category"]').selectOption('d');
+      assert(await save.isDisabled());
+      await exportForm.locator('[name="category"]').selectOption('c');
+      await exportForm.locator('[name="period"]').selectOption('range');
+      await exportForm.locator('[name="start"]').fill('2026-12-18');
+      await exportForm.locator('[name="end"]').fill('2026-12-15');
+      assert(await save.isDisabled());
+      await exportForm.locator('[name="start"]').fill('2026-12-15');
+      await exportForm.locator('[name="end"]').fill('2026-12-16');
+      assert.match(await save.textContent(), /2개/);
+      await exportForm.locator('[name="status"]').selectOption('open');
+      assert.match(await save.textContent(), /1개/);
+      const download = platform === 'web' ? page.waitForEvent('download') : null;
+      await save.click();
+      await exportForm.waitFor({ state: 'hidden' });
+      if (download) exported = fs.readFileSync(await (await download).path(), 'utf8');
+      assert.match(exported, /"2026-12-16","할 일","검증1","미완료","메모1"/);
+      assert.doesNotMatch(exported, /검증[023]/);
     }
     await page.keyboard.press('Escape');
   }

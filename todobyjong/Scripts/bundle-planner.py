@@ -9,7 +9,7 @@ root = Path(__file__).resolve().parents[1]
 web = root / "web/public"
 html = (web / "index.html").read_text()
 scripts = []
-for name in ("planner", "memo-resize", "memo", "sidebar-resize", "cloud", "social", "holidays", "app"):
+for name in ("planner", "memo-resize", "memo", "sidebar-resize", "cloud", "social", "holidays", "task-export", "app"):
     source = (web / (name + ".js")).read_text()
     source = re.sub(r"^import .*?;$", "", source, flags=re.M)
     scripts.append(re.sub(r"^export ", "", source, flags=re.M))

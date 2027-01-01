@@ -9,7 +9,7 @@
 			name = "공통 플래너 화면 묶기";
 			buildActionMask = 2147483647;
 			files = ();
-			inputPaths = ("$(SRCROOT)/Scripts/bundle-planner.py", "$(SRCROOT)/Scripts/native.js", "$(SRCROOT)/web/public/app.js", "$(SRCROOT)/web/public/cloud.js", "$(SRCROOT)/web/public/holidays.js", "$(SRCROOT)/web/public/icon-dark-mode.png", "$(SRCROOT)/web/public/icon.png", "$(SRCROOT)/web/public/index.html", "$(SRCROOT)/web/public/memo-resize.js", "$(SRCROOT)/web/public/memo.js", "$(SRCROOT)/web/public/planner.js", "$(SRCROOT)/web/public/sidebar-resize.js", "$(SRCROOT)/web/public/social.js", "$(SRCROOT)/web/public/style.css");
+			inputPaths = ("$(SRCROOT)/Scripts/bundle-planner.py", "$(SRCROOT)/Scripts/native.js", "$(SRCROOT)/web/public/app.js", "$(SRCROOT)/web/public/cloud.js", "$(SRCROOT)/web/public/holidays.js", "$(SRCROOT)/web/public/icon-dark-mode.png", "$(SRCROOT)/web/public/icon.png", "$(SRCROOT)/web/public/index.html", "$(SRCROOT)/web/public/memo-resize.js", "$(SRCROOT)/web/public/memo.js", "$(SRCROOT)/web/public/planner.js", "$(SRCROOT)/web/public/sidebar-resize.js", "$(SRCROOT)/web/public/social.js", "$(SRCROOT)/web/public/style.css", "$(SRCROOT)/web/public/task-export.js");
 			outputPaths = ("$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/planner.html");
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -20,7 +20,7 @@
 			name = "공통 플래너 화면 묶기";
 			buildActionMask = 2147483647;
 			files = ();
-			inputPaths = ("$(SRCROOT)/Scripts/bundle-planner.py", "$(SRCROOT)/Scripts/native.js", "$(SRCROOT)/web/public/app.js", "$(SRCROOT)/web/public/cloud.js", "$(SRCROOT)/web/public/holidays.js", "$(SRCROOT)/web/public/icon-dark-mode.png", "$(SRCROOT)/web/public/icon.png", "$(SRCROOT)/web/public/index.html", "$(SRCROOT)/web/public/memo-resize.js", "$(SRCROOT)/web/public/memo.js", "$(SRCROOT)/web/public/planner.js", "$(SRCROOT)/web/public/sidebar-resize.js", "$(SRCROOT)/web/public/social.js", "$(SRCROOT)/web/public/style.css");
+			inputPaths = ("$(SRCROOT)/Scripts/bundle-planner.py", "$(SRCROOT)/Scripts/native.js", "$(SRCROOT)/web/public/app.js", "$(SRCROOT)/web/public/cloud.js", "$(SRCROOT)/web/public/holidays.js", "$(SRCROOT)/web/public/icon-dark-mode.png", "$(SRCROOT)/web/public/icon.png", "$(SRCROOT)/web/public/index.html", "$(SRCROOT)/web/public/memo-resize.js", "$(SRCROOT)/web/public/memo.js", "$(SRCROOT)/web/public/planner.js", "$(SRCROOT)/web/public/sidebar-resize.js", "$(SRCROOT)/web/public/social.js", "$(SRCROOT)/web/public/style.css", "$(SRCROOT)/web/public/task-export.js");
 			outputPaths = ("$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/planner.html");
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
@@ -213,8 +213,8 @@
 			buildSettings = {
 				PRODUCT_NAME = todobyjong;
 				SWIFT_VERSION = 5.0;
-				CURRENT_PROJECT_VERSION = 17;
-				MARKETING_VERSION = 1.4.9;
+				CURRENT_PROJECT_VERSION = 18;
+				MARKETING_VERSION = 1.4.10;
 				CLANG_ENABLE_MODULES = YES;
 				SDKROOT = macosx;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
@@ -234,8 +234,8 @@
 			buildSettings = {
 				PRODUCT_NAME = todobyjong;
 				SWIFT_VERSION = 5.0;
-				CURRENT_PROJECT_VERSION = 17;
-				MARKETING_VERSION = 1.4.9;
+				CURRENT_PROJECT_VERSION = 18;
+				MARKETING_VERSION = 1.4.10;
 				CLANG_ENABLE_MODULES = YES;
 				SDKROOT = macosx;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
@@ -349,8 +349,8 @@
 			buildSettings = {
 				PRODUCT_NAME = todobyjong;
 				SWIFT_VERSION = 5.0;
-				CURRENT_PROJECT_VERSION = 17;
-				MARKETING_VERSION = 1.4.9;
+				CURRENT_PROJECT_VERSION = 18;
+				MARKETING_VERSION = 1.4.10;
 				CLANG_ENABLE_MODULES = YES;
 				SDKROOT = iphoneos;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -371,8 +371,8 @@
 			buildSettings = {
 				PRODUCT_NAME = todobyjong;
 				SWIFT_VERSION = 5.0;
-				CURRENT_PROJECT_VERSION = 17;
-				MARKETING_VERSION = 1.4.9;
+				CURRENT_PROJECT_VERSION = 18;
+				MARKETING_VERSION = 1.4.10;
 				CLANG_ENABLE_MODULES = YES;
 				SDKROOT = iphoneos;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;

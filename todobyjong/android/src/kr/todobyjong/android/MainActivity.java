@@ -53,6 +53,8 @@ import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
 public final class MainActivity extends Activity {
+    private static final int EXPORT_TASKS = 18;
+    private String exportCSV;
     private static final int UPDATE_SOURCE_PERMISSION = 17;
     private static final long UPDATE_CHECK_INTERVAL = 6 * 60 * 60 * 1000;
     private static final String[] REPEAT_KEYS = {"never", "daily", "weekly", "monthly", "yearly"};
@@ -266,6 +268,25 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == EXPORT_TASKS) {
+            String csv = exportCSV;
+            exportCSV = null;
+            if (result != RESULT_OK) return;
+            Uri destination = data == null ? null : data.getData();
+            if (csv == null || destination == null || !"content".equals(destination.getScheme())) {
+                updateMessage("저장 위치를 다시 선택해 주세요.");
+                return;
+            }
+            worker.execute(() -> {
+                try (java.io.OutputStream out = getContentResolver().openOutputStream(destination, "wt")) {
+                    if (out == null) throw new java.io.IOException();
+                    out.write(csv.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                } catch (Exception error) {
+                    runOnUiThread(() -> updateMessage("파일을 저장하지 못했어요. 다시 시도해 주세요."));
+                }
+            });
+            return;
+        }
         if (request == UPDATE_SOURCE_PERMISSION && getPackageManager().canRequestPackageInstalls()) installUpdate();
     }
 
@@ -368,6 +389,17 @@ public final class MainActivity extends Activity {
                         case "theme":
                             if (value.matches("light|dark|system")) {
                                 getSharedPreferences("appearance", MODE_PRIVATE).edit().putString("theme", value).apply();
+                            }
+                            break;
+                        case "exportTasks":
+                            exportCSV = value;
+                            try {
+                                startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                                    .addCategory(Intent.CATEGORY_OPENABLE).setType("text/csv")
+                                    .putExtra(Intent.EXTRA_TITLE, "todobyjong.csv"), EXPORT_TASKS);
+                            } catch (RuntimeException error) {
+                                exportCSV = null;
+                                updateMessage("파일 저장 화면을 열 수 없어요.");
                             }
                             break;
                         case "settings": checkUpdate(true); break;

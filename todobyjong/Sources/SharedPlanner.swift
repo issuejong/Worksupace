@@ -1,5 +1,6 @@
 import SwiftUI
 import WebKit
+import UniformTypeIdentifiers
 
 // 로그인한 계정은 네 플랫폼에서 같은 화면을 사용한다. 외부 페이지와 프레임은 허용하지 않는다.
 struct SharedPlanner {
@@ -13,6 +14,9 @@ struct SharedPlanner {
     final class Coordinator: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDelegate {
         let planner: SharedPlanner
         private var started = false
+        #if os(iOS)
+        fileprivate var exportFolder: URL?
+        #endif
         init(_ planner: SharedPlanner) { self.planner = planner }
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
@@ -42,6 +46,36 @@ struct SharedPlanner {
                 let client = planner.client
                 do {
                     switch command {
+                    case "exportTasks":
+                        guard let csv = input["value"] as? String, let view = message.webView else {
+                            replyHandler(nil, "내보낼 내용을 확인해 주세요.")
+                            return
+                        }
+                        #if os(macOS)
+                        guard let window = view.window else { replyHandler(nil, "창을 확인해 주세요."); return }
+                        let panel = NSSavePanel()
+                        panel.allowedContentTypes = [.commaSeparatedText]
+                        panel.nameFieldStringValue = "todobyjong.csv"
+                        if await panel.beginSheetModal(for: window) == .OK, let url = panel.url {
+                            try csv.write(to: url, atomically: true, encoding: .utf8)
+                        }
+                        #else
+                        guard var presenter = view.window?.rootViewController, exportFolder == nil else {
+                            replyHandler(nil, "잠시 후 다시 시도해 주세요.")
+                            return
+                        }
+                        while let next = presenter.presentedViewController { presenter = next }
+                        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                        let url = folder.appendingPathComponent("todobyjong.csv")
+                        do { try csv.write(to: url, atomically: true, encoding: .utf8) }
+                        catch { try? FileManager.default.removeItem(at: folder); throw error }
+                        exportFolder = folder
+                        let picker = UIDocumentPickerViewController(forExporting: [url], asCopy: true)
+                        picker.delegate = self
+                        presenter.present(picker, animated: true)
+                        #endif
+                        replyHandler([:], nil)
                     case "account":
                         replyHandler(["value": ["label": client.accountLabel ?? "", "id": client.plannerAccountID,
                             "theme": UserDefaults.standard.string(forKey: "plannerAppearance") ?? "dark"]], nil)
@@ -94,5 +128,16 @@ extension SharedPlanner: NSViewRepresentable {
 extension SharedPlanner: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView { makePlanner(context.coordinator) }
     func updateUIView(_ view: WKWebView, context: Context) {}
+}
+#endif
+
+#if os(iOS)
+extension SharedPlanner.Coordinator: UIDocumentPickerDelegate {
+    private func clearExport() {
+        if let folder = exportFolder { try? FileManager.default.removeItem(at: folder) }
+        exportFolder = nil
+    }
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { clearExport() }
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { clearExport() }
 }
 #endif

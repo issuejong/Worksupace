@@ -40,6 +40,7 @@ window.nativePlanner = {
     if (theme) { theme.checked = true; updateTheme(); }
     return client;
   },
+  exportTasks: value => sendNative('exportTasks', { value }),
   holidays: () => sendNative('holidays'),
   theme: value => sendNative('theme', { value }),
   fallback: () => sendNative('fallback'),
