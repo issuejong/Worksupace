@@ -140,6 +140,16 @@ def bollard():
     return k
 
 
+def guard():
+    """Green post with yellow bands that keeps cars off a square."""
+    k = Kit()
+    k.lathe('alu', 0, 0, [(.13, 0), (.13, .04), (.07, .1)], 12)
+    k.lathe('fencegreen', 0, 0, [(.065, .05), (.065, .82), (.05, .86), (0, .87)], 12)
+    for y in (.5, .62, .74):
+        k.lathe('yellow', 0, 0, [(.068, y), (.068, y + .05)], 12)
+    return k
+
+
 def planter():
     """Long concrete tub with a clipped shrub, two rows of which close the Hyehwa gate to cars."""
     k = Kit()
@@ -152,4 +162,4 @@ def planter():
     return k
 
 
-MAKE = dict(sedan=lambda: car('sedan'), suv=lambda: car('suv'), van=lambda: car('van'), hatch=lambda: car('hatch'), globes=globes, mast=mast, bench=bench, bollard=bollard, planter=planter)
+MAKE = dict(sedan=lambda: car('sedan'), suv=lambda: car('suv'), van=lambda: car('van'), hatch=lambda: car('hatch'), globes=globes, mast=mast, bench=bench, bollard=bollard, guard=guard, planter=planter)

@@ -120,4 +120,53 @@ def lions():
     return k
 
 
-MAKE = dict(lions=lions, delineator=delineator, tub=tub, barrel=barrel, picnic=picnic, notice=notice, lantern=lantern)
+def scooter():
+    """Parked scooter with a box behind the seat, its nose towards +z."""
+    k = Kit()
+    for z in (-.62, .60):
+        ring = [(math.cos(i * math.tau / 12), math.sin(i * math.tau / 12)) for i in range(12)]
+        for (a, b), (c, d) in zip(ring, ring[1:] + ring[:1]):
+            k.quad('tyre', (-.055, .24 + b * .24, z + a * .24), (.055, .24 + b * .24, z + a * .24), (.055, .24 + d * .24, z + c * .24), (-.055, .24 + d * .24, z + c * .24))
+        for x in (-.055, .055):
+            k.poly('tyre', [(x, .24 + b * .24, z + a * .24) for a, b in ring])
+            k.poly('greysteel', [(x * 1.06, .24 + b * .13, z + a * .13) for a, b in ring])
+
+    def body(mat, w, side):
+        """Shape of constant width from its outline (z, y)."""
+        for x in (-w, w):
+            k.poly(mat, [(x, y, z) for z, y in (side if x > 0 else side[::-1])])
+        for (z, y), (q, h) in zip(side, side[1:] + side[:1]):
+            k.quad(mat, (-w, y, z), (w, y, z), (w, h, q), (-w, h, q))
+    body('carpaint', .19, [(.50, .36), (.56, .56), (.44, .96), (.34, .96), (.36, .40), (.24, .30), (-.12, .30), (-.12, .36), (.26, .36), (.34, .34)])
+    body('carpaint', .17, [(-.10, .32), (-.06, .68), (-.20, .74), (-.86, .78), (-.94, .66), (-.46, .36)])
+    body('carpaint', .07, [(.40, .42), (.62, .52), (.84, .44), (.80, .50), (.62, .60), (.42, .54)])
+    k.box('scooterseat', -.15, .15, .73, .83, -.74, -.08)
+    k.tube('greysteel', [(0, .24, .60), (0, .98, .36)], .035, 6)
+    k.tube('scooterseat', [(-.33, 1.04, .28), (-.12, 1.0, .36), (.12, 1.0, .36), (.33, 1.04, .28)], .022, 6)
+    k.box('headlight', -.1, .1, .88, .98, .42, .47)
+    k.box('brakelight', -.12, .12, .62, .68, -.96, -.92)
+    k.box('scooterseat', -.19, .19, .82, 1.12, -1.08, -.70)
+    k.tube('greysteel', [(.12, .26, -.1), (.26, .01, -.16)], .016, 4)
+    return k
+
+
+def aframe():
+    """Folding board that keeps cycles, scooters and cars away: four red rings with a bar on white."""
+    k = Kit()
+    for s in (-1, 1):
+        P = lambda x, y, o=0.: (x * s, y, s * (.25 - .22 * y / .66 + o))
+        k.quad('panel_white', P(-.74, .06), P(.74, .06), P(.74, .66), P(-.74, .66))
+        for i in range(4):
+            x, y = -.525 + i * .35, .42
+            ring = [(math.cos(j * math.tau / 14), math.sin(j * math.tau / 14)) for j in range(15)]
+            for (a, b), (c, d) in zip(ring, ring[1:]):
+                k.quad('markred', P(x + a * .145, y + b * .145, .006), P(x + c * .145, y + d * .145, .006), P(x + c * .115, y + d * .115, .006), P(x + a * .115, y + b * .115, .006))
+            k.quad('markred', P(x - .09, y + .065, .007), P(x - .065, y + .09, .007), P(x + .09, y - .065, .007), P(x + .065, y - .09, .007))
+            k.quad('dark', P(x - .055, y - .04, .004), P(x + .055, y - .04, .004), P(x + .035, y + .05, .004), P(x - .045, y + .03, .004))
+        k.quad('boardgrey', P(-.6, .15, .004), P(.6, .15, .004), P(.6, .19, .004), P(-.6, .19, .004))
+        for x in (-.72, .72):
+            k.tube('panel_white', [P(x, 0), P(x, .68)], .018, 4)
+    return k
+
+
+MAKE = dict(lions=lions, delineator=delineator, tub=tub, barrel=barrel, picnic=picnic, notice=notice, lantern=lantern, scooter=scooter, aframe=aframe)

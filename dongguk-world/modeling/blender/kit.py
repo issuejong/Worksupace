@@ -10,7 +10,7 @@ from mathutils import Vector
 # Texture repeat in metres. Materials that are missing here use one metre.
 TILE = dict(mj_wall=4.2, mj_panel=1.2, mj_paver=2.72, mj_path=2.4, mj_court=3.6, mj_lattice=1.2,
             granite=1.2, asphalt=7., grass=4.8, redway=5.2, dressed=2.4, render=3.1, bark=1.1,
-            wood=5.6, soil=4.8, forest=5.6, retain=2.6, redpave=2.72, checker=2.72, slab=3.6, stepstone=1.6, bench=2.4, cobble=1.9, rampway=1.1, townfloor=9., tilewall=1.3)
+            wood=5.6, soil=4.8, forest=5.6, retain=2.6, redpave=2.72, checker=2.72, slab=3.6, stepstone=1.6, bench=2.4, cobble=1.9, setts=1.05, rampway=1.1, townfloor=9., tilewall=1.3)
 
 
 class Walk:

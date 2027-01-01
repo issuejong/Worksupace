@@ -457,14 +457,14 @@ void main(){
     color*=.89+.15*grain+.067*ridgeNoise(wpos.xz*1.27);
     bump=grain*.11-joint*.45;rough=.72;amt=.013;
   }else if(kind==29){
-    // Red and pale squares of a metre, nine tiles each. Far away they melt into their mean.
+    // Rosy and pale grey squares of a metre, nine tiles each. Far away they melt into their mean.
     vec2 cell=floor(wpos.xz),st=fract(wpos.xz*3.);
     float grain=ridgeNoise(wpos.xz*31.),fine=1.-smoothstep(.25,.9,max(fwidth(wpos.x),fwidth(wpos.z)));
     float pale=mix(.5,mod(cell.x+cell.y,2.),fine);
     vec2 edge=min(st,1.-st)/3.;
     float joint=(1.-smoothstep(.002,.007,min(edge.x,edge.y)))*(1.-smoothstep(6.,24.,d));
-    vec3 red=base*(.86+.20*hash(floor(wpos.xz*3.)));
-    color=mix(red,vec3(.60,.565,.50)*(.92+.11*hash(floor(wpos.xz*3.)+9.)),pale)*(.90+.16*grain)*(1.-.35*joint);
+    vec3 rosy=base*(.86+.20*hash(floor(wpos.xz*3.)));
+    color=mix(rosy,vec3(.55,.53,.50)*(.92+.11*hash(floor(wpos.xz*3.)+9.)),pale)*(.90+.16*grain)*(1.-.35*joint);
     bump=grain*.08-joint*.3;amt=.007;rough=.78;
   }else if(kind==30){
     // Thin split stones in uneven courses, some of them rusty.
