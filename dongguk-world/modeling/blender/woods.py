@@ -14,7 +14,7 @@ ROWS = [
     ('pine_a', 6.2, (-34, 101.6), (-33.7, 118), 4), ('bush_b', 1.3, (-32.4, 102), (-32.4, 119), 8), ('cherry', 6.6, (-54.6, 112), (-49.6, 128), 4), ('broad_c', 7.6, (-88.7, -14), (-88.7, 4), 4),
     ('broad_c', 8, (188.6, -26), (188.6, -4), 4), ('broad_c', 8, (188.6, 4), (188.6, 22), 3), ('broad_c', 8, (189, 37), (189, 74), 6), ('broad_c', 7.6, (201.1, -28), (201.1, -15.5), 3), ('broad_c', 7.6, (201.1, -2), (201.1, 19.5), 5), ('bush_b', 1.25, (201.2, -30.6), (201.2, -14.4), 11), ('bush_b', 1.25, (201.2, -3), (201.2, 21.6), 16), ('bush_a', 1.1, (200.4, -2.4), (200.4, 21), 13), ('bush_b', 1.3, (207, -33), (207, -18.6), 9), ('bush_b', 1.3, (207, -2), (207, 24), 15), ('bush_b', 1.2, (189.1, 36.2), (189.1, 52.4), 11), ('bush_b', 1.3, (186.6, -31), (186.8, .5), 18), ('broad_c', 8.4, (199.6, 36), (199.6, 76), 7),
     ('broad_c', 6.8, (52.2, 56), (54.2, 92), 8), ('cherry', 6, (51.8, 66), (52.6, 104), 5), ('ginkgo_a', 13, (63.4, 44.6), (66.6, 68.6), 5), ('ginkgo_a', 12.5, (-127.4, -70.4), (-147.8, -85.4), 6), ('ginkgo_a', 11, (240.4, -138.6), (215.2, -95), 8), ('broad_a', 10, (187.8, -46.6), (184.6, -44.6), 1), ('cherry', 7, (-76, -44.6), (-60, -46.4), 4),
-    ('broad_a', 9, (-44.9, -57.6), (-44.9, -57.6), 1), ('pine_a', 6.8, (-152.4, -147), (-152.4, -147), 1), ('pine_a', 6.4, (-140.6, -143.6), (-140.6, -143.6), 1), ('pine_b', 5.6, (-149, -151.4), (-143, -151.6), 2), ('pine_a', 7, (-70, 21), (-61.6, 21.8), 3), ('broad_c', 7, (-9, 86.6), (22, 86.6), 5), ('cherry', 7, (-29, 86), (-20, 72.4), 3), ('broad_a', 9.5, (-14, 74.6), (24, 74.6), 5),
+    ('broad_a', 9, (-44.9, -57.6), (-44.9, -57.6), 1), ('pine_a', 6.8, (-152.4, -147), (-152.4, -147), 1), ('pine_a', 6.4, (-140.6, -143.6), (-140.6, -143.6), 1), ('pine_b', 5.6, (-149, -151.4), (-143, -151.6), 2), ('pine_a', 7, (-70, 21), (-61.6, 21.8), 3), ('broad_c', 7, (-9, 86.6), (22, 86.6), 5), ('cherry', 7, (-23.4, 84.4), (-23.4, 84.4), 1), ('cherry', 7, (-26, 81.47), (-20, 72.4), 2), ('broad_a', 9.5, (-14, 74.6), (24, 74.6), 5),
     ('spire', 13, (208.6, -8), (208.6, 20), 4), ('pine_a', 7.4, (176, -28), (184, -14), 3), ('pine_b', 5.6, (174, 34), (182, 50), 4), ('cherry', 6, (173, -4), (183, -2), 2), ('broad_c', 6.4, (175, 44), (180, 36), 2),
     ('pine_b', 5.4, (94.6, 101), (98.6, 99.4), 1), ('pine_b', 4.6, (96.6, 64.4), (96.6, 50), 3), ('pine_b', 4.6, (121.4, 64.4), (121.4, 50), 3),
     ('spire', 3.2, (-153.6, -58.7), (-153.6, -58.7), 1), ('spire', 4.6, (-157.4, -60.1), (-157.4, -60.1), 1), ('spire', 3.6, (-162, -61.9), (-162, -61.9), 1),
@@ -34,6 +34,12 @@ CLEAR = [
     *(layout.strip(layout.flat(s['line']), -s['width'] / 2 - 2, s['width'] / 2 + 2) for s in layout.STEPS if s['name'] in
       ('dongwoo path', 'dongwoo steps', 'business stairs', 'side gate steps', 'social side steps', 'ridge steps', 'garden steps', 'century steps', 'annex west steps', 'forest steps', 'gate steps', 'manhae rear steps')),
 ]
+# Ground in front of lettering, with the height of its lower edge. The aerial view shows no trees there.
+SIGHT = [
+    (.6, [(-46.4, -53.2), (-43.6, -56), (-39, -51.4), (-41.8, -48.6)]),      # name of the Manhae hill
+    (3.4, [(-176.9, -122.4), (-184.9, -130.7), (-180.4, -135), (-172.4, -126.8)]), (3.4, [(201.5, -14), (208, -14), (208, -7), (201.5, -7)]),      # information and social science halls
+]
+FULL = dict(broad_a=10.5, broad_b=12.5, broad_c=8.2, cherry=7.6, pine_a=9.4, pine_b=7., spire=13., ginkgo_a=11.5, bush_a=1.1, bush_b=1.7)
 # Banks where only small trees stand, so that the front above them shows as in the photographs.
 LOW_TREES = [[(40.8, 96), (62, 110), (61, 131), (22, 130), (22, 118.4), (40.8, 118.4)], [(-116, -184), (-80, -184), (-80, -172), (-116, -172)]]
 # Hill behind the main hall, where pines stand round the poem stone.
@@ -89,10 +95,15 @@ def build():
         i, j = int(x // 6), int(z // 6)
         return all(math.dist((x, z), q) >= d for a in range(-1, 2) for b in range(-1, 2) for q in taken.get((i + a, j + b), ()))
 
+    def put(kind, x, y, z, turn, size, tone):
+        """Leave out what would hide lettering. By now its random numbers are drawn, so all other plants stay where they
+        are; an entry in CLEAR would deal them anew."""
+        if not any(size * FULL[kind] > low and within(x, z, pts) for low, pts in SIGHT):
+            k.put(kind, x, y, z, turn, size, tone)
+
     def plant(kind, x, z, h):
-        full = dict(broad_a=10.5, broad_b=12.5, broad_c=8.2, cherry=7.6, pine_a=9.4, pine_b=7., spire=13., ginkgo_a=11.5, bush_a=1.1, bush_b=1.7)[kind]
         taken.setdefault((int(x // 6), int(z // 6)), []).append((x, z))
-        k.put(kind, x, g.y(x, z) - .05, z, r.uniform(0, math.tau), h / full, tint(r, kind))
+        put(kind, x, g.y(x, z) - .05, z, r.uniform(0, math.tau), h / FULL[kind], tint(r, kind))
 
     for kind, h, a, b, n in ROWS:
         for i in range(n):
@@ -137,7 +148,7 @@ def build():
         x, z = g.xs[c] + r.uniform(-.4, .4), Z[j, 0] + r.uniform(-.4, .4)
         spot = g.at(x, z)
         if spot and spot[1] in ('wood', 'park', 'school lawn south'):
-            k.put(r.choice(('bush_a', 'bush_b')), x, spot[0] - .1, z, r.uniform(0, 6), r.uniform(.6, 1.05), tint(r, 'bush'))
+            put(r.choice(('bush_a', 'bush_b')), x, spot[0] - .1, z, r.uniform(0, 6), r.uniform(.6, 1.05), tint(r, 'bush'))
     canopy(k, g, gap, near, wood)
     return k
 
