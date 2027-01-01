@@ -25,7 +25,7 @@ from kit import MATERIALS, Walk, weld
 
 ASSETS = HERE.parents[1] / 'public/assets'
 ZONES = dict(plaza=('myeongjin', 'plaza', 'monuments', 'flora'), around=('around',), center=('bongwan', 'lawhall'),
-             ground=('terrain', 'woods', 'marks', 'town'), south=('library', 'science', 'engineering', 'wonheung'), north=('info', 'student', 'haklim', 'manhae'), east=('hyehwa', 'social', 'culture', 'temple', 'gates', 'stadium'))
+             ground=('terrain', 'woods', 'marks', 'town'), south=('library', 'science', 'engineering', 'wonheung', 'passages:build_south'), north=('info', 'student', 'haklim', 'manhae', 'passages:build_north'), east=('hyehwa', 'social', 'culture', 'temple', 'gates', 'stadium', 'passages:build_east'))
 REACH = 4.5                                       # metres that count towards sky visibility
 LIMIT = 65000                                     # vertices per mesh, so indices stay 16 bit
 DRAFT = 'DRAFT' in os.environ                     # skip the light pass while shaping a model
@@ -231,6 +231,13 @@ def survey(zone, walk):
     print(f'WALK {zone}: {len(walk.floors)} floors, {len(walk.banks)} banks, {len(walk.posts)} posts, {len(walk.walls)} walls, {out.stat().st_size // 1024} KB')
 
 
+def stairs():
+    """Middle lines of all stairs for tests/stairs.test.js, which walks every one of them."""
+    import layout
+    rows = [dict(name=s['name'], width=s['width'], middle=s['rail'] in ('middle', 'all'), line=[[round(c, 2) for c in p] for p in s['line']]) for s in layout.STEPS]
+    (HERE.parents[1] / 'tests/stairs.json').write_text('[\n' + ',\n'.join(json.dumps(r, separators=(',', ':')) for r in rows) + '\n]\n', encoding='utf8', newline='\n')
+
+
 def build(zone):
     start = time.time()
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -257,6 +264,8 @@ def build(zone):
     pack(zone, groups, cards, signs, {name: (template(name, start), spots) for name, spots in places.items()})
     if walk.floors or walk.plan:
         survey(zone, walk)
+    if zone == 'ground':
+        stairs()
     print('DONE', round(time.time() - start, 1), 's')
 
 

@@ -126,7 +126,16 @@ def manhae(k):
         if i == 1:                                    # runs on along the law building; x starts at the south
             fr, L = frame(87, 76.5, 0, -1), 69.5
         glazed = [(L - 5.6, L)] if west else [(0, L)] if south else [(0, 2.6)]
-        k.wall('whitestone', fr, 0, L, low if not south else -.35, 1.0)
+        under = [(2.6 + j * 6.7 + .75, 2.6 + j * 6.7 + 5.95, y, y + 1.65) for j in range(7) for y in ((-1.3,) if j > 2 else (-1.3, -4.1)) if 2.6 + j * 6.7 + 6.7 < L] if i == 1 else []
+        k.wall('panel_grey' if i == 1 else 'whitestone', fr, 0, L, low if not south else -.35, 1.0, under, cell=4.)
+        for q in under:                               # green windows of the lower floors between heavy piers
+            reveal(k, fr, *q, -.4, 'panel_grey')
+            glazing(k, fr, *q, 3, (q[2] + .5,), -.38, 'glass_teal', 'panel_white', .07, .07)
+        if i == 1:
+            for j in range(11):
+                x = 2.6 + j * 6.7
+                if x < L:
+                    k.bar('panel_grey', fr, x - .42, x + .42, low - 1, ROOF - .5, -.6, .62)
         k.quad('whitestone', fr(0, 1., 0), fr(L, 1., 0), fr(L, 1., -.66), fr(0, 1., -.66))
         for a, b in ([(0, L - 5.6)] if west else [] if south else [(2.6, L)]):
             m = max(1, round((b - a) / 3.3))
@@ -150,8 +159,16 @@ def manhae(k):
             k.wall('whitestone', lambda x, y, d, f=fr: f(x, y, d - 3.2), 0, L, -6.5, -.3, holes)
             for q in holes:
                 glazing(k, lambda x, y, d, f=fr: f(x, y, d - 3.2), *q, 5, (), -.12, 'glass', 'alu', .06, .07, 1)
-            for x in (.5, L - .5):
-                k.bar('whitestone', fr, x - .45, x + .45, -6.5, -.3, -3.2, -.3)
+            for x in (.5, L * .35, L * .65, L - .5):
+                k.bar('whitestone', fr, x - .36, x + .36, -6.5, -.3, -1.05, -.33, back=True)
+                p, _, q = fr(x, 0, -.7)
+                k.walk.block(p - .38, p + .38, q - .38, q + .38, -.3)
+            # Floor of dark flags on a granite kerb.
+            k.quad('flagstone', fr(0, -4.46, -3.2), fr(L, -4.46, -3.2), fr(L, -4.46, .35), fr(0, -4.46, .35))
+            k.bar('granite', fr, 0, L, -6.6, -4.45, .35, .62)
+            k.tread(fr, 0, L, -3.15, .62, -4.45)
+            for j in range(1, 6):                      # beams of the coffered ceiling
+                k.bar('soffit', fr, L * j / 6 - .06, L * j / 6 + .06, -.52, -.38, -3.2, .1)
         k.bar('whitestone', fr, -.1, L + .1, ROOF - .5, ROOF + .5, -.7, .3)
         for x in (0, L):
             k.bar('whitestone', fr, max(0, x - .35), min(L, x + .35), low if not south else -.35, ROOF, -.7, .28 if not glazed or x == 0 and west else .06)
@@ -191,7 +208,7 @@ def dahyang(k):
 
 def build():
     k = Kit()
-    k.walk.wall([(47.9, -35), (72, -35), (72, -12.5), (108, -12.5), (108, 7), (87, 7), (87, 76.5), (69.5, 76.5), (69.5, 29), (47.9, 29)])
+    k.walk.wall([(47.9, -35), (72, -35), (72, -12.5), (108, -12.5), (108, 7), (87, 7), (87, 73.2), (69.5, 73.2), (69.5, 29), (47.9, 29)])
     for z in (-35 + 6 * 64 / 14 - .6, -35 + 8 * 64 / 14 + .6):
         k.walk.post(47.8, z, .42)
     k.walk.wall(DAHYANG)

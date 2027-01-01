@@ -7,7 +7,7 @@ import random
 from facade import curtain, edges, glazing, pane, parapet, reveal
 from kit import Kit, frame
 
-COURT, STREET, H = -2.4, -32.0, 3.7
+COURT, STREET, H = -3.3, -32.0, 3.7
 TOP = COURT + 2 * H + .6                           # roof of the laboratories
 DORM = STREET + 10 * 3.05 + 1.5                    # roof of the dormitory
 R = random.Random(2012)

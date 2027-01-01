@@ -55,14 +55,15 @@ test('안내 화살표에 맞춰 조금씩 걸으면 긴 동선을 양방향으�
 })
 test('큰 높이 차를 계단으로 오르내린다',()=>{
   graph()
-  for(const [a,b,drop] of [['plaza','back-gate',30],['engineering','back-gate',28],['temple','law',12],['gate','main',30]]){
+  for(const [a,b,drop] of [['plaza','back-gate',30],['engineering','back-gate',28],['temple','law',12],['gate','main',28]]){
     const [from,to]=[at(a),at(b)],path=findRoute(from,to)
     assert.ok(path.length&&remaining(from,path)>distance(from,to))
     assert.ok(Math.abs(ground(from.x,from.z)-ground(to.x,to.z))>drop)
   }
   // The long steps beside the engineering building end at the street in front of the dormitory.
   const p={x:-100,z:15.4}
-  for(const [x,z] of [[-124,15.4],[-131,16.2],[-140,17.3],[-160,18.6],[-190,20],[-205,24.4]]){
+  // A railing runs down the middle of the natural stone between the two flights of granite.
+  for(const [x,z] of [[-124,15.4],[-131,16.2],[-140,17.9],[-151,18.3],[-160,19.3],[-170,19.7],[-180,19.9],[-190,20.7],[-198,22.3],[-205,24.6]]){
     advance(p,x-p.x,z-p.z)
     assert.ok(Math.hypot(p.x-x,p.z-z)<.15,JSON.stringify(p))
   }

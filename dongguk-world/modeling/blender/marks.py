@@ -251,19 +251,7 @@ def gate(p):
     p.bays('GATE', 31.4, 4, 5.4, -2.6, -4.6, '')
     p.bays('GATE', 3.4, 5, 2.9, 4.6, 9.2, 'w.kg.', 1.6, kinds='s.us')
     p.bays('GATE', 73.8, 6, 2.68, -3.7, -8.6, 'wwkggg', 0, False, 'vssusu')
-    # Guard house on the western side; it is only seen from above.
     k, g = p.k, p.g
-    x, z = ROADS['GATE'](62, -8.6)
-    u = ROADS['GATE'].way(62)
-    fr = frame(*ROADS['GATE'](57.8, -7.), u[0], u[1])
-    y = g.y(*ROADS['GATE'](62, -6.8), -23.)
-    k.bar('panel_grey', fr, 0, 8.6, y - 1.5, y + 2.7, -3.2, 0, back=True)
-    k.bar('glass', fr, .8, 4.6, y + 1., y + 2.2, -.1, .02)
-    k.bar('dark', fr, 5.6, 6.6, y, y + 2.1, -.1, .02)
-    k.bar('roofwhite', fr, -.3, 8.9, y + 2.7, y + 2.9, -3.5, .4, back=True)
-    q = [fr(a, 0, b)[::2] for a, b in ((0, 0), (8.6, 0), (8.6, -3.2), (0, -3.2))]
-    k.walk.wall(q, y + 2.8)
-    k.walk.draw('building', q)
     # Tubs across the gate, two staggered rows with a way through.
     for row, (s, o0, m) in enumerate(((113.8, -3.4, 9), (115.4, -2.7, 8))):
         for i in range(m):
@@ -381,7 +369,7 @@ def street(p):
             k.put(kind, x, spot[0] - .01, z, bearing, 1., (1., 1., 1.))
             k.walk.post(x, z, r, spot[0] + 3)
     for road, kind, o, rows in (('SOUTH', 'globes', -3.0, (16, 32, 47.6, 63)), ('AVENUE', 'globes', -3.1, (14, 34, 64, 86, 104)), ('AVENUE', 'globes', 3.1, (24.6, 44.8, 74, 96)),
-                                ('SOUTH', 'mast', -3.4, (92, 134, 158)), ('SOUTH', 'mast', -5.6, (188, 220, 246, 268)), ('GATE', 'mast', -4.6, (34, 56, 94)), ('NORTH', 'mast', 5.4, (14, 36, 58, 78)),
+                                ('SOUTH', 'mast', -3.4, (92, 134, 158)), ('SOUTH', 'mast', -5.6, (188, 220)), ('GATE', 'mast', -4.6, (34, 56, 94)), ('NORTH', 'mast', 5.4, (14, 36, 58, 78)),
                                 ('HILL', 'mast', 4.4, (10, 34, 60, 82)), ('UPPER', 'mast', 3.8, (46, 70, 98, 130)), ('BACK', 'mast', 5., (34, 58)), ('WEST', 'mast', -5.4, (70, 104)), ('CROSS', 'mast', 4.2, (24, 52, 80))):
         for s in rows:
             for i in range(24):                        # step back until the post stands beside the carriageway

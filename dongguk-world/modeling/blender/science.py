@@ -147,7 +147,9 @@ def gallery(k):
             fr = frame(q[0], q[1], p[0] - q[0], p[1] - q[1])
             l = math.dist(p, q)
             glazing(k, fr, 0, l, y0, y1, 1, (y0 + 1., y0 + 2.6), 0, 'glass_teal' if i % 4 else 'glass', 'alu', .06, .08)
-    k.sheet('mj_court', [polar(R2 - .1, d) for d in range(a, b + 1, 6)] + [polar(R1 - 3.4, d) for d in range(b, a - 1, -6)], LEVELS[0] + .02)
+    under = [polar(R2 - .1, d) for d in range(a, b + 1, 6)] + [polar(R1 - 3.4, d) for d in range(b, a - 1, -6)]
+    k.sheet('mj_court', under, LEVELS[0] + .02)
+    k.walk.floor(under, LEVELS[0] + .02)
     # Tall fin that closes the gallery beside the stair.
     p, q = polar(R1 - 3.4, 312), polar(R2 + 1.3, 312)
     u, v = ((q[0] - p[0]) / math.dist(p, q), (q[1] - p[1]) / math.dist(p, q))

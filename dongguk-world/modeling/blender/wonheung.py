@@ -197,10 +197,10 @@ def yard(k, y):
     for i in range(14):                               # deck boards run north to south
         k.box('plank', -149.4 + i * .4, -149.03 + i * .4, y - .1, y + .025, -23.2, -14.6, skip='b')
     for x in (-148.4, -146.2):
-        k.box('plank', x - .22, x + .22, y + .38, y + .45, -21.6, -16.2)
-        for z in (-21.2, -18.9, -16.6):
+        k.box('plank', x - .22, x + .22, y + .38, y + .45, -19.4, -14.8)
+        for z in (-19., -17.1, -15.2):
             k.box('steel', x - .18, x + .18, y, y + .38, z - .05, z + .05, skip='tb')
-        k.walk.block(x - .25, x + .25, -21.7, -16.1, y + .5)
+        k.walk.block(x - .25, x + .25, -19.5, -14.7, y + .5)
 
 
 def garden(k):

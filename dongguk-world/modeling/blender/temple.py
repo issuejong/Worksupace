@@ -49,9 +49,18 @@ def ridge(k, line, w, h):
 def hall(k):
     y = BASE + 1.05
     k.box('granite', X0 - 1.9, X1 + 1.9, BASE - 1, y, Z0 - 1.9, Z1 + 1.9, skip='b')
+    ring = [(X0 - 1.9, Z0 - 1.9), (X1 + 1.9, Z0 - 1.9), (X1 + 1.9, Z1 + 1.9), (X0 - 1.9, Z1 + 1.9)]
+    k.walk.floor(ring, y)
     for s in range(6):
-        for x in (CX - 5, CX, CX + 5):
-            k.box('granite', x - 1.4, x + 1.4, BASE - .4, y - .175 * s, Z1 + 1.9, Z1 + 2.1 + .3 * s, skip='b')
+        k.box('granite', CX - 1.9, CX + 1.9, BASE - .4, y - .175 * s, Z1 + 1.9, Z1 + 2.1 + .3 * s, skip='b')
+        k.walk.floor([(CX - 1.9, Z1 + 1.9), (CX + 1.9, Z1 + 1.9), (CX + 1.9, Z1 + 2.1 + .3 * s), (CX - 1.9, Z1 + 2.1 + .3 * s)], y - .175 * s)
+    for x in (CX - 2.14, CX + 1.9):                   # cheek stones with a drum at the lower end
+        line = [(Z1 + 1.9, y + .16), (Z1 + 2.5, y + .1), (Z1 + 3.1, y - .36), (Z1 + 3.5, y - .58), (Z1 + 3.86, y - .56), (Z1 + 4.05, y - .8), (Z1 + 4.05, BASE - .3)]
+        for (p, h), (q, g) in zip(line, line[1:]):
+            k.quad('whitegranite', (x, h, p), (x, g, q), (x + .24, g, q), (x + .24, h, p))
+        for o in (0, .24):
+            k.poly('whitegranite', [(x + o, BASE - .3, Z1 + 1.9)] + [(x + o, h, p) for p, h in line])
+        k.walk.block(x, x + .24, Z1 + 1.9, Z1 + 4.05, y + .2)
     eave = y + 4.5
     nx, nz = 5, 4
     xs = [X0 + (X1 - X0) * i / nx for i in range(nx + 1)]
@@ -142,7 +151,7 @@ def hall(k):
     L = (ex1 - ex0) / 2 - gx + .3
     ridge(k, [(CX - L + 2 * L * j / n, top + .30 * abs(2 * j / n - 1)**2.4, CZ) for j in range(n + 1)], .42, .85)
     k.sheet('soffit', [(X0, Z0), (X1, Z0), (X1, Z1), (X0, Z1)], eave + .12)
-    k.walk.block(X0 - 1.9, X1 + 1.9, Z0 - 1.9, Z1 + 1.9, top)
+    k.walk.block(X0 - .3, X1 + .3, Z0 - .3, Z1 + .3, top)
     k.walk.draw('building', [(X0 - 1, Z0 - 1), (X1 + 1, Z0 - 1), (X1 + 1, Z1 + 1), (X0 - 1, Z1 + 1)])
     # Long bench at the back of the yard.
     for i in range(4):
@@ -201,42 +210,89 @@ def bell(k):
 
 
 def century(k):
+    """Centennial stone on a terrace of granite. Towards the road the terrace ends in steps, which the rising pavement
+    swallows one by one; a wall holds the slope behind."""
     g = ground()
-    x, z = 83.9, 103.4                                 # its long side runs north and south in the aerial view
-    y = g.y(x, z, -12.2) - .1
+    x, z, y = 83.9, 103.3, -12.4                       # its long side runs north and south in the aerial view
     bearing = 98.
     turn = math.radians(bearing)
     n, t = (math.sin(turn), math.cos(turn)), (math.cos(turn), -math.sin(turn))
-    k.prism('granite', [(x + t[0] * u + n[0] * v, z + t[1] * u + n[1] * v) for u, v in ((-2.5, -1.2), (2.5, -1.2), (2.5, 1.2), (-2.5, 1.2))], y - .5, y + .34)
-    boulder(k, x, z, y + .28, 3.5, 1.5, 5.2, 3, 'poemstone', turn, .8)
-    k.sign('東|國|百|年', (x + n[0] * .9, y + 2.8, z + n[1] * .9), bearing, 1.15, 4.1, '#1f1e1c')
-    for u in (-1.7, 0, 1.7):                          # low donor stones in front
-        h = g.y(88.7 + u * 1.25, 106.6, y)
-        k.lathe('greygranite', 88.7 + u * 1.25, 106.6, [(.34, h - .3), (.34, h + .36), (.27, h + .43), (0, h + .44)], 20)
-        k.walk.post(88.7 + u * 1.25, 106.6, .38, y + .5)
-    for u in (-1.7, 0, 1.7):
-        k.walk.post(x + t[0] * u, z + t[1] * u, 1.3)
+    at = lambda u, v: (x + t[0] * u + n[0] * v, z + t[1] * u + n[1] * v)
+    for a, b, h in ((1.85, 1.25, .28), (1.6, 1.0, .58)):
+        k.prism('whitegranite', [at(u * a, v * b) for u, v in ((-1, -.8), (-.8, -1), (.8, -1), (1, -.8), (1, .8), (.8, 1), (-.8, 1), (-1, .8))], y - .3, y + h)
+    boulder(k, x, z, y + .5, 2.9, 1.25, 4.3, 3, 'basalt', turn, .9)
+    k.sign('東|國|百|年|碑', (x + n[0] * .74, y + 2.75, z + n[1] * .74), bearing, .85, 3.5, '#0c0c0c')
+    q = at(1.35, 1.04)
+    k.sign('동국백년비', (q[0], y + .42, q[1]), bearing, .9, .2, '#e9e6dd', '#55544f')
+    k.walk.wall([at(u, v) for u, v in ((-1.85, -1.25), (1.85, -1.25), (1.85, 1.25), (-1.85, 1.25))], y + 4)
+    x0, x1, z0, z1 = 80.6, 92., 101.3, 107.6
+    for i in range(6):                                 # treads that go round the corner
+        o, h = .34 * (i + 1), y - .172 * (i + 1)
+        for a, b, c, d in ((x1, x1 + o, z0, z1 + o), (86, x1, z1, z1 + o)):
+            k.box('granite', a, b, h - .9, h, c, d, skip='bw' if a == x1 else 'bn')
+            k.walk.floor([(a, c), (b, c), (b, d), (a, d)], h)
+        e = o - .04
+        k.quad('nosing', (x1 + e, h + .002, z0), (x1 + o, h + .002, z0), (x1 + o, h + .002, z1 + o), (x1 + e, h + .002, z1 + o))
+        k.quad('nosing', (86, h + .002, z1 + e), (x1 + o, h + .002, z1 + e), (x1 + o, h + .002, z1 + o), (86, h + .002, z1 + o))
+    for c in (86.8, 88.8, 90.8):                       # dark squares in the paving
+        k.quad('darkgranite', (c - .5, y + .012, 106.9), (c + .5, y + .012, 106.9), (c + .5, y + .012, 105.9), (c - .5, y + .012, 105.9))
+    # Wall of granite blocks behind, with a pier where the steps end.
+    k.box('whitegranite', 79.4, x1 + .1, y - 1, y + 1.12, z0 - .42, z0 + .02, skip='b')
+    k.box('granite', 79.35, x1 + .1, y + 1.12, y + 1.24, z0 - .48, z0 + .07)
+    k.box('whitegranite', x1 + .1, x1 + 2.5, y - 2, y + .35, z0 - .5, z0 + .02, skip='b')
+    k.box('granite', x1 + .05, x1 + 2.55, y + .35, y + .47, z0 - .55, z0 + .07)
+    k.walk.block(79.4, x1 + 2.5, z0 - .45, z0 + .04, y + 1.2)
+    r = random.Random(100)
+    for i in range(15):
+        a, b = 79.6 + i * .86, z0 - 1.15 - r.uniform(0, .5)
+        k.put(('ball', 'bush_a')[i % 4 == 0], a, max(g.y(a, b, -11), y + .9) - .15, b, r.uniform(0, 6), r.uniform(.6, .85), (r.uniform(.9, 1.2), .95, .75))
+    # Dark bands across the pavement in front, two metres apart.
+    for i in range(8):
+        a = 81.6 + i * 2.03
+        q = [(a, 109.6), (a + .62, 109.6), (a + .62, 111.5), (a, 111.5)]
+        h = [g.at(*p) for p in q]
+        if all(p and p[1] == 'road walk' for p in h):
+            k.quad('nosing', *((p[0], e[0] + .012, p[1]) for p, e in zip(q[::-1], h[::-1])))
 
 
 def shrubs(k):
-    """Clipped yews that climb beside the stairs, two rows on either side, with pines behind the top."""
+    """Slope beside the stairs: low spreading pines and mounds of azalea on the lawn, two lanterns carried by lions at the
+    landing, two plain ones at the foot with a black notice stone. The clipped yews of older pictures are gone in 2021."""
     g = ground()
-    a, b = (110.23, 68.4), (112., 86.6)
+    a, b = (110.23, 68.4), (111.9, 85.6)
     l = math.dist(a, b)
-    u, n = ((b[0] - a[0]) / l, (b[1] - a[1]) / l), None
+    u = ((b[0] - a[0]) / l, (b[1] - a[1]) / l)
     n = (u[1], -u[0])
+    at = lambda s, o: (a[0] + u[0] * s + n[0] * o, a[1] + u[1] * s + n[1] * o)
     r = random.Random(21)
     for side in (-1, 1):
-        for off, first, size in ((3.45, .9, 1.02), (5.1, 1.6, 1.12)):
-            for i in range(12):
-                s = first + i * 1.55
-                if s > l - 1.2:
-                    break
-                x, z = a[0] + u[0] * s + n[0] * side * off, a[1] + u[1] * s + n[1] * side * off
-                v = r.uniform(.86, 1.06)
-                k.put('ball', x, g.y(x, z, -7) - .12, z, r.uniform(0, 6), size * r.uniform(.9, 1.12), (v, v, v))
-    for x, z, size in ((117.4, 70.4, .78), (103.2, 72.6, .7), (120.6, 74.2, .9)):
-        k.put('pine_b', x, g.y(x, z, -7) - .1, z, r.uniform(0, 6), size, (.95, 1., .95))
+        for s, o, size in ((2.2, 4.6, .48), (5.4, 6.2, .55), (10.6, 6.6, .5), (13.4, 5.6, .44), (15.8, 8.6, .6), (8.2, 9.4, .62), (3.4, 9.2, .55)):
+            x, z = at(s + r.uniform(-.5, .5), side * (o + r.uniform(-.3, .3)))
+            k.put('pine_b', x, g.y(x, z, -7) - .1, z, r.uniform(0, 6), size, (.95, 1.05, .85))
+        for i in range(17):
+            s, o = .9 + i * .93, 3.9 + 1.5 * math.sin(i * 1.3) ** 2 + (1.1 if s_wide(i) else 0)
+            x, z = at(s, side * o)
+            if abs(s - 8.8) < 1.5 and o < 6.4:         # room for the lanterns
+                continue
+            k.put('bush_a', x, g.y(x, z, -7) - .32, z, r.uniform(0, 6), r.uniform(1., 1.5), (r.uniform(.8, 1.05), .95, .62))
+        x, z = at(8.9, side * 4.7)
+        k.put('lions', x, g.y(x, z, -10) - .1, z, math.atan2(u[0], u[1]), 1., (1., 1., 1.))
+        k.put('lantern', *(lambda p: (p[0], g.y(*p, -14) - .02, p[1]))(at(18.1, side * 3.85)), 0, .95, (1., 1., 1.))
+        k.walk.post(*at(18.1, side * 3.85), .36, -11)
+    x, z = at(19.3, -4.5)
+    y = g.y(x, z, -14)
+    k.box('darkgranite', x - .28, x + .28, y - .1, y + 1.35, z - .07, z + .07, skip='b')
+    k.sign('정각원', (x, y + 1., z + .08), 0, .36, .16, '#e9e6dd')
+    k.walk.post(x, z, .3, y + 1.3)
+    for o in (4.6, 5.1):
+        x, z = at(19.2, o)
+        y = g.y(x, z, -14)
+        k.box('darkplank', x - .09, x + .09, y - .1, y + .95, z - .09, z + .09, skip='b')
+        k.walk.post(x, z, .12, y + 1)
+
+
+def s_wide(i):
+    return i > 7                                       # the lower flight is wider
 
 
 def build():

@@ -4,6 +4,7 @@ import math
 import random
 
 import cars
+import furniture
 from flora import GOLDEN, Grove
 from kit import Kit
 
@@ -129,10 +130,32 @@ def spire(seed, h, R):
     return k.finish()
 
 
+def vine(seed, stem):
+    """Two metres and a half of wisteria over the arches of passages.arbour: leaves on the hoops and shoots that hang in."""
+    k = Tree(seed)
+    r = k.r
+    half, eave, rise = 1.78, 2.45, 1.12
+    for i in range(210):
+        t, z = r.uniform(-.25, math.pi + .25), r.uniform(-1.4, 1.4)
+        c, s = math.cos(t), math.sin(t)
+        out = r.uniform(.03, .34) if r.random() < .82 else -r.uniform(.05, .35)
+        p = (-(half + out) * c, eave + (rise + out) * s - (.25 if s < 0 else 0), z)
+        face = (-c + r.gauss(0, .4), s + .2 + r.gauss(0, .4), r.gauss(0, .5)) if out > 0 else (r.gauss(0, 1), -.3, r.gauss(0, 1))
+        w = r.uniform(.5, .82)
+        k.card('leaf_broad', p, face, w, w, (.62 + .5 * max(0, s)) * r.uniform(.8, 1.2) * (1 if out > 0 else .62))
+    if stem:
+        for i in range(2):                             # twisted stems climb on the open side
+            x, z, a = 2.05 + i * .12, -.5 + i * .7, r.uniform(0, 6)
+            pts = [(x + .09 * math.sin(a + j * 1.5), j * .42 - .3, z + .11 * math.cos(a + j * 1.5)) for j in range(7)] + [(1.5, 3.0, z + .2), (.7, 3.5, z + .7)]
+            k.trunk(pts, .075, .03, 'twig', 5)
+    return k.finish()
+
+
 MAKE = dict(
     broad_a=lambda: broad(3, 10.5, 4.3), broad_b=lambda: broad(8, 12.5, 4.6, .26), broad_c=lambda: broad(21, 8.2, 3.7, .24),
     cherry=lambda: broad(14, 7.6, 4.4, .22, ((.44, .66, 6, .40), (.64, .66, 6, .40), (.84, .30, 3, .40))),
     pine_a=lambda: pine(5, 9.4, 3.9), pine_b=lambda: pine(12, 7., 3.2, 7), spire=lambda: spire(4, 13, 2.6),
     ginkgo_a=lambda: broad(31, 11.5, 3.4, .22, ((.30, .55, 5, .46), (.48, .66, 6, .44), (.66, .52, 5, .42), (.82, .30, 3, .40), (.96, 0, 1, .34)), 'leaf_ginkgo', 1.2),
-    bush_a=lambda: bush(2, 1.1, .8), bush_b=lambda: bush(9, 1.7, 1.1, 'leaf_broad'), ball=lambda: ball(6), **cars.MAKE,
+    vine_a=lambda: vine(41, True), vine_b=lambda: vine(52, False),
+    bush_a=lambda: bush(2, 1.1, .8), bush_b=lambda: bush(9, 1.7, 1.1, 'leaf_broad'), ball=lambda: ball(6), **cars.MAKE, **furniture.MAKE,
 )

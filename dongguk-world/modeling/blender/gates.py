@@ -1,9 +1,13 @@
-"""Main gate towards Jangchungdan Park and the Hyehwa gate below the avenue, after the school photographs. Places are
-read from the aerial view of 2025, sizes are estimates."""
+"""Main gate towards Jangchungdan Park and the Hyehwa gate below the avenue, after the school photographs and walking
+videos of 2021 and 2024. Places are read from the aerial view of 2025, sizes are estimates."""
 import math
+import random
 
+import layout
+from facade import edges, glazing, reveal
 from kit import Kit, frame
-from outdoor import emblem, hedge
+from manhae import boulder
+from outdoor import Way, emblem, hedge, railing
 from terrain import ground
 
 
@@ -115,33 +119,83 @@ def pillar(k, x, z, y, r=.95, h=5.4, text=None, turn=0.):
 
 
 def hyehwa_gate(k):
+    """Four pillars across the road at the uphill end of the parking bays, next to the guard house, with the pavement between
+    the first two. Places after a walking video of 2024-11 and the aerial view of 2025."""
     g = ground()
-    turn = 184                                        # the board looks out towards Jangchungdan-ro
-    for x, z, text in ((246.4, -142.6, '東|國|大|學|校'), (268.8, -136.4, None)):
-        y = g.y(x, z, -34.4)
-        pillar(k, x, z, y, .95, 5.4, text, turn)
-        s = 1 if x < 255 else -1
-        fr = frame(x, z, .966 * s, .26 * s)
-        k.bar('whitegranite', fr, .7, 1.7, y - 1, y + 4.3, -.36, .36, back=True)
-        k.bar('whitegranite', fr, .6, 1.85, y + 4.3, y + 4.6, -.46, .46, back=True)
-        for i in range(6):                            # tiled coping on the wing
-            u = .62 + i * .22
-            for d in (-1, 1):
-                k.tube('tile', [fr(u, y + 5.1, 0), fr(u, y + 4.72, d * .72)], .085, 5)
-        k.bar('tile', fr, .5, 1.95, y + 4.6, y + 4.74, -.7, .7, back=True)
-        k.bar('tile', fr, .5, 1.95, y + 5.05, y + 5.3, -.12, .12, back=True)
-        p = fr(1.2, 0, 0)
-        k.walk.post(p[0], p[2], .6)
-        # Blue leaf folded back along the road.
-        q = frame(*fr(1.8, 0, 0)[::2], -.42 * 1, .9)
-        m = 10
-        for i in range(m):
-            k.bar('gateblue', q, .1 + i * .38, .22 + i * .38, y + .12, y + 3.0, -.05, .05, back=True)
-        for h in (.12, 1.5, 2.85):
-            k.bar('gateblue', q, .06, .12 + m * .38, y + h, y + h + .13, -.06, .06, back=True)
-        p = [q(a, 0, b)[::2] for a, b in ((0, .1), (4, .1), (4, -.1), (0, -.1))]
-        k.walk.wall(p, y + 3)
-        pillar(k, *fr(-2.9, 0, 0)[::2], y - .1, .7, 3.7)
+    turn = 32.                                         # the boards face people who come up from the street
+    for x, z, text in ((239., -100.2, None), (235.9, -102.1, '東|國|大|學|校'), (228.3, -107.4, '東|國|大|學|校'), (225., -109.4, None)):
+        pillar(k, x, z, g.y(x, z, -26.5), .84, 4.35, text, 180 - turn)
+    # Plan of the campus beside the steps.
+    fr = frame(242.9, -101.9, -.852, -.524)
+    y = g.y(242, -102.4, -26.5)
+    for a in (-.02, 1.7):
+        k.bar('greysteel', fr, a, a + .06, y - .5, y + 2.15, -.1, .0, back=True)
+    k.bar('panel_white', fr, 0, 1.74, y + .75, y + 2.15, -.02, .04, back=True)
+    k.bar('redpanel', fr, 0, 1.74, y + .28, y + .75, -.02, .04, back=True)
+    k.label(fr, '캠퍼스 종합안내', .87, y + 1.98, .06, 1.1, .17, '#3b3f42')
+    k.label(fr, '동국대학교', .87, y + .5, .06, .8, .2, '#ffffff')
+    for i in range(6):
+        k.bar('palegreen' if i % 2 else 'panel_grey', fr, .22 + i * .2, .46 + i * .2, y + 1.05 + .09 * (i % 3), y + 1.5 + .11 * (i % 2), .04, .045)
+    p = fr(.87, 0, 0)
+    k.walk.post(p[0], p[2], .8, y + 2.2)
+    # White railing and lamps beside the steps, posts that keep cars off the pavement.
+    w = Way(layout.GATE_STEPS)
+    for o in (.9,):
+        railing(k, w.run(0, w.length, o, .1, 3), 1.05, 'panel_white', 1.5, 2, .03)
+    kerb = Way([(x, z, 0.) for x, z in layout.GATE_IN])
+    for i in range(18):
+        x, _, z = kerb(6 + i * 3.6, -.45)
+        k.put('delineator', x, g.y(x, z, -26) - .01, z, 0, 1., (1., 1., 1.))
+        k.walk.post(x, z, .07, 0)
+    for s, o in ((22, .3), (52.5, .3)):
+        x, _, z = kerb(s, o)
+        k.put('globes', x, g.y(x, z, -26) - .02, z, 2.6, 1., (1., 1., 1.))
+        k.walk.post(x, z, .18, 0)
+    # Boulders and shrubs along the bank above the pavement, as far as the hoarding of the building site.
+    r = random.Random(97)
+    for i in range(6):
+        x, _, z = kerb(53.5 + i * 2.1, 3.35 + r.uniform(0, .25))
+        boulder(k, x, z, g.y(x, z, -24) - .25, r.uniform(.6, 1.), r.uniform(.5, .7), r.uniform(.45, .8), 400 + i, 'rock', r.uniform(0, 3), .5)
+        x, _, z = kerb(54.3 + i * 2.1, 4.4 + r.uniform(0, .5))
+        k.put(('ball', 'bush_b', 'bush_a')[i % 3], x, g.y(x, z, -24) - .1, z, r.uniform(0, 6), r.uniform(.8, 1.15), (r.uniform(.8, 1.05), .95, .75))
+    # Tall clipped yews behind the parking bays.
+    for i in range(13):
+        t = i / 12
+        x, z = 223.3 + 11.2 * t, -115.2 - 17.2 * t
+        for a, b, size in ((0, 0, 1.95), (-1.5, .9, 1.8)):
+            x1, z1 = x + a + r.uniform(-.2, .2), z + b + r.uniform(-.2, .2)
+            k.put('ball', x1, g.y(x1, z1, -28) - .2, z1, r.uniform(0, 6), size * r.uniform(.92, 1.02), (.92, 1.12, .62))
+    # Three notice boards in red frames near the upper end.
+    fr = frame(222.85, -70.4, -.46, .888)
+    for i in range(3):
+        a = i * 1.62
+        q = fr(a + .7, 0, 0)
+        y = g.y(q[0], q[2], -20.5)
+        for b in (a, a + 1.4):
+            k.bar('vermilion', fr, b - .045, b + .045, y - .4, y + 2.1, -.045, .045, back=True)
+        for h in (.75, 2.0):
+            k.bar('vermilion', fr, a, a + 1.4, y + h, y + h + .08, -.03, .03, back=True)
+        k.bar('panel_white', fr, a + .05, a + 1.35, y + .83, y + 2., -.02, .02, back=True)
+        for c in range(3):
+            k.bar(('bluepanel', 'yellowtile', 'palegreen')[(c + i) % 3], fr, a + .13 + c * .4, a + .46 + c * .4, y + 1. + .06 * (c % 2), y + 1.55 + .1 * (c % 2), .02, .026)
+        k.walk.post(q[0], q[2], .7, y + 2.1)
+    # Guard house of red brick above the gate.
+    pts = [(221.5, -107.8), (223.8, -105.7), (218.2, -98.2), (215.9, -100.3)]
+    y = min(g.y(x, z, -25) for x, z in pts)
+    for i, (fr, L) in enumerate(edges(pts)):
+        holes = [(a, a + 1.5, y + 1.25, y + 2.5) for a in ((1., 3.6, 6.4) if L > 5 else (.8,))] + ([(5.2, 6.1, y + .1, y + 2.3)] if i == 1 else [])
+        k.wall('brickwall', fr, 0, L, y - 1.5, y + 3.3, holes, cell=4.)
+        for h in holes:
+            reveal(k, fr, *h, -.15, 'brickwall')
+            glazing(k, fr, *h, 2 if h[1] - h[0] > 1 else 1, (), -.14, 'glass', 'panel_white', .07, .07)
+        k.bar('panel_white', fr, -.25, L + .25, y + 3.15, y + 3.45, -.3, .25, back=True)
+    k.sheet('roofwhite', pts, y + 3.4)
+    k.walk.wall(pts, y + 3.4)
+    k.walk.draw('building', pts)
+    # Stone bowls and slatted tubs on the yard.
+    for kind, x, z, q in (('tub', 266.2, -138.2, .74), ('tub', 267.4, -135.2, .74), ('tub', 261., -119.2, .74), ('tub', 263.8, -119.7, .74), ('tub', 266.4, -119.2, .74), ('barrel', 257.4, -120.2, .82), ('barrel', 270.6, -121.4, .82)):
+        k.put(kind, x, g.y(x, z, -33.5) - .01, z, 0, 1., (1., 1., 1.))
+        k.walk.post(x, z, q, -32)
     # The gate has been closed to cars since 2017: striped barriers and a yellow notice behind the crossing.
     fr = frame(251.4, -133.6, -.93, -.37)              # x runs west for someone who looks up the road
     for x in (-3.4, 3.4):

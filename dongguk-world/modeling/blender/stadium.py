@@ -2,8 +2,10 @@
 in the east. Lines follow the aerial view."""
 import math
 
+import layout
 from facade import glazing
 from kit import Kit, frame
+from outdoor import Stand
 
 Y = -10.3
 X0, X1, Z0, Z1 = 49.4, 139.4, 144.9, 204.6          # touch lines
@@ -92,6 +94,7 @@ def courts(k):
             k.quad('chalk', (p[0], y + .011, p[2]), (p[1], y + .011, p[2]), (p[1], y + .011, p[3]), (p[0], y + .011, p[3]))
         z = (c + d) / 2                                # net
         k.box('netting', a - .3, b + .3, y + .5, y + 1.5, z - .008, z + .008, skip='tb')
+        k.walk.block(a - .3, b + .3, z - .02, z + .02, y + 1.5)
         for x in (a - .3, b + .3):
             k.box('steel', x - .03, x + .03, y, y + 1.52, z - .03, z + .03, skip='b')
             k.walk.post(x, z, .1, y + 1.5)
@@ -119,39 +122,68 @@ def courts(k):
     k.box('panel_white', 154.4, 163.4, Y - .1, Y + 2.7, 209.4, 212.2, skip='b')
     k.box('safetynet', 165.2, 169.4, Y - .1, Y + 2.9, 205.6, 212, skip='b')
     k.box('plank', 152, 154.2, Y, Y + 1.1, 205.6, 207.4, skip='b')
+    k.walk.block(152, 154.2, 205.6, 207.4, Y + 1.1)
     for q in ((154.4, 163.4, 209.4, 212.2), (165.2, 169.4, 205.6, 212)):
         k.walk.block(*q, Y + 2.8)
         k.walk.draw('building', [(q[0], q[2]), (q[1], q[2]), (q[1], q[3]), (q[0], q[3])])
-    # Coloured seats on the southern stand, nine rows, and the rostrum between them.
-    for x0, x1, mat in ((51.4, 60.6, 'seatyellow'), (61.2, 79.4, 'seatyellow'), (80.2, 87.2, 'seatblue'), (103.8, 111.2, 'seatblue'), (112.2, 120.6, 'seatyellow'), (121.2, 139.6, 'seatyellow')):
-        for r in range(6):
-            t0, t1 = (r + .25) / 11, (r + .62) / 11
-            y = -8.1 + 5.9 * (r + 1) / 11
-            n = round((x1 - x0) / .62)
-            for i in range(n):
-                x = x0 + (x1 - x0) * i / n
-                z = lambda t: 212.6 + 13.9 * t
-                k.box(mat, x, x + .44, y + .02, y + .3, z(t0), z(t1), skip='bs')
-    k.box('roofbrown', 88.2, 102.2, -8.4, -7.2, 212.4, 216.4, skip='b')
-    k.box('cement', 88.2, 102.2, -7.2, -6.0, 216.4, 219.8, skip='b')
-    for x0, x1 in ((88.8, 94.8), (95.6, 101.8)):
-        for r in range(3):
-            for i in range(9):
-                k.box('panel_white', x0 + i * .66, x0 + i * .66 + .46, -6.0, -5.55, 216.9 + r, 217.3 + r, skip='b')
+    # Coloured seats on the nine lower rows of the southern stand. White ones stand behind the rostrum in the middle.
+    rows = Stand(next(s for s in layout.STANDS if s['name'] == 'stadium stand'))
+
+    def seats(x0, x1, r, mat):
+        n = int((x1 - x0) / .64)
+        for i in range(n):
+            x = x0 + (x1 - x0 - n * .64) / 2 + i * .64
+            _, z = rows(rows.near(x, 212.3), rows.depth[r])
+            y = rows.level[r]
+            k.box(mat, x, x + .46, y + .24, y + .30, z + .24, z + .62, skip='b')
+            k.box(mat, x, x + .46, y + .30, y + .52, z + .58, z + .63, skip='b')
+            k.box('steel', x + .1, x + .36, y, y + .24, z + .36, z + .5, skip='tb')
+    for x0, x1, mat in ((51.2, 60.2, 'seatyellow'), (61.6, 79.1, 'seatyellow'), (80.5, 86.9, 'seatblue'), (103.8, 111.5, 'seatblue'), (113, 120.9, 'seatyellow'), (122.3, 130.4, 'seatyellow'), (131.8, 140.3, 'seatyellow')):
+        for r in range(9):
+            seats(x0, x1, r, mat)
+        q = [rows(rows.near(x, 212.3), d) for x, d in ((x0, .2), (x1, .2), (x1, rows.depth[9] - .15), (x0, rows.depth[9] - .15))]
+        k.walk.wall(q, rows.level[8] + .6)
+    for x0, x1 in ((88.5, 94.9), (95.7, 102.2)):
+        for r in range(5, 9):
+            seats(x0, x1, r, 'panel_white')
+        k.walk.wall([rows(rows.near(x, 212.3), d) for x, d in ((x0, rows.depth[5] + .2), (x1, rows.depth[5] + .2), (x1, rows.depth[9] - .15), (x0, rows.depth[9] - .15))], rows.level[8] + .6)
+    a, b, y = 88.3, 102.3, rows.level[4]
+    k.box('cement', a, b, Y - .3, y - .1, 212., 216.2, skip='b')
+    k.box('roofbrown', a - .05, b + .05, y - .1, y + .02, 211.95, 216.2, skip='b')
+    k.walk.floor([(a, 212), (b, 212), (b, 216.2), (a, 216.2)], y + .02)
+    for x in (a, b):
+        k.walk.block(x - .03, x + .03, 212, 215.1, y)
+
+
+def bus(k, x, z, y):
+    """Yellow coach of the school, parked along the northern edge of the sand."""
+    x0, x1, z0, z1 = x - 5.7, x + 5.7, z - 1.22, z + 1.22
+    for a, b, mat in ((.42, 1.5, 'yellow'), (1.5, 2.62, 'carglass'), (2.62, 3.25, 'yellow')):
+        k.box(mat, x0, x1, y + a, y + b, z0, z1, skip='t' if b < 3 else '')
+    for i in range(7):
+        a = x0 + .5 + i * 1.72
+        for s in (z0 - .01, z1 + .01):
+            k.box('yellow', a - .06, a + .06, y + 1.5, y + 2.62, s - .01, s + .01)
+    k.box('panel_white', x + 1.2, x + 3.9, y + 3.25, y + 3.42, z - .8, z + .8, skip='b')
+    for a in (x0 + 2.1, x1 - 2.6):
+        for s in (z0 + .12, z1 - .12):
+            k.tube('tyre', [(a, y + .48, s - .15), (a, y + .48, s + .15)], .48, 14)
+    k.walk.block(x0, x1, z0, z1, y + 3.3)
 
 
 def practice(k):
     """Sand ground below the stadium and the sculpture studio on the terrace above it."""
     y = -22.45
-    for a, b in (((191.4, 131.8), (225.8, 131.8)), ((225.8, 131.8), (226.6, 169)), ((226.6, 169), (192.6, 169.6)), ((192.6, 169.6), (191.4, 131.8))):
+    # Ball fence with an opening on the western side.
+    for a, b in (((191.2, 135), (225.2, 132.6)), ((225.2, 132.6), (226.8, 169)), ((226.8, 169), (193, 170.8)), ((193, 170.8), (192.1, 152.6)), ((191.95, 149.4), (191.2, 135))):
         l = math.dist(a, b)
         fr = frame(a[0], a[1], b[0] - a[0], b[1] - a[1])
         for i in range(round(l / 4) + 1):
             k.bar('fencegreen', fr, i * 4 - .05, i * 4 + .05, y - .3, y + 4.4, -.05, .05, back=True)
         for h in (.2, 1.5, 2.9, 4.3):
             k.bar('fencegreen', fr, 0, l, y + h - .03, y + h + .03, -.03, .03, back=True)
-    k.box('orange', 191.6, 204, y, y + 3.1, 128.6, 130.9, skip='b')          # yellow school bus parked at the edge
-    k.box('glass', 191.55, 204.05, y + 1.4, y + 2.4, 128.55, 130.95, skip='tb')
+        k.walk.wall([fr(u, 0, v)[::2] for u, v in ((0, .04), (l, .04), (l, -.04), (0, -.04))], y + 4.4)
+    bus(k, 198.4, 130.3, y)
     sculpture(k)
 
 

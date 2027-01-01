@@ -13,7 +13,7 @@ from mathutils.geometry import delaunay_2d_cdt
 
 import layout
 from kit import Kit, TILE, mesh
-from outdoor import chains, deck, flight, railing, stand
+from outdoor import RAILS, Stand, chains, deck, flight, stand
 
 RAW = np.load(Path(__file__).with_name('terrain.npz'))
 AROUND = np.load(Path(__file__).with_name('around.npz'))
@@ -177,6 +177,8 @@ class Ground:
             hard |= q
         # Steps and seating carry the slope beside them.
         for s in layout.STEPS:
+            if not s['hole']:
+                continue
             q = within(self.X, self.Z, layout.step_outline(s))
             for (x, z, y), (v, w, h) in zip(s['line'], s['line'][1:]):
                 t = ((self.X - x) * (v - x) + (self.Z - z) * (w - z)) / ((v - x)**2 + (w - z)**2)
@@ -184,10 +186,9 @@ class Ground:
                 d[e] = (y + (h - y) * np.clip(t[e], 0, 1)) - .12 - self.base[e]
             hard |= q
         for s in layout.STANDS:
-            q = within(self.X, self.Z, s['inner'] + s['outer'][::-1])
-            far = np.minimum.reduce([np.hypot(self.X[q] - x, self.Z[q] - z) for a, b in zip(s['outer'], s['outer'][1:]) for x, z in ((a[0] + (b[0] - a[0]) * t / 8, a[1] + (b[1] - a[1]) * t / 8) for t in range(9))])
+            q, rows = within(self.X, self.Z, s['inner'] + s['outer'][::-1]), Stand(s)
             near = np.minimum.reduce([np.hypot(self.X[q] - x, self.Z[q] - z) for a, b in zip(s['inner'], s['inner'][1:]) for x, z in ((a[0] + (b[0] - a[0]) * t / 8, a[1] + (b[1] - a[1]) * t / 8) for t in range(9))])
-            d[q] = s['low'] + (s['top'] - s['low']) * near / (near + far) - self.base[q]
+            d[q] = np.interp(near, rows.depth[1:], rows.level) - .1 - self.base[q]
             hard |= q
         area = soft | hard
         rim = np.zeros(area.shape, bool)
@@ -368,7 +369,16 @@ class Ground:
                 x, z = self.v[a]
                 self.h[k, j] = min(same) if same else float(natural(x, z) + self.read(self.shift, x, z)) - .4
         c = self.v[self.t].mean(1)
+        for s in layout.STANDS:
+            # A plane from below the field at the front to just under the last row behind.
+            rows = Stand(s)
+            for k in np.nonzero(self.under & within(c[:, 0], c[:, 1], rows.outline))[0]:
+                for j, a in enumerate(self.t[k].tolist()):
+                    far = math.dist(self.v[a], rows(rows.near(*self.v[a]), 0.))
+                    self.h[k, j] = s['foot'] - .3 if far < .05 else float(np.interp(far, rows.depth[1:], rows.level)) - .15
         for s in layout.STEPS:
+            if not s['hole']:
+                continue
             inside = self.under & within(c[:, 0], c[:, 1], layout.step_outline(s))
             for k in np.nonzero(inside)[0]:
                 for j, a in enumerate(self.t[k].tolist()):
@@ -440,7 +450,7 @@ def surface(k, g):
             a, b = int(t[i]), int(t[i - 1])
             p, q = float(h[i]), float(h[i - 1])
             edge.setdefault((a, b) if a < b else (b, a), []).append((p, q, n) if a < b else (q, p, n))
-    rails = []
+    rails = {}
     for (a, b), s in edge.items():
         A, B = g.v[a], g.v[b]
         if len(s) == 1:
@@ -462,10 +472,11 @@ def surface(k, g):
             continue
         up, down = (m, n) if p + q > r + t else (n, m)
         kind = g.shapes[g.lab[up]] if g.lab[up] >= 0 else None
-        mat = 'granite' if drop < .36 else 'retain'
+        mat = 'granite' if drop < .36 else kind['wall'] if kind and kind['wall'] else 'retain'
         k.quad(mat, (A[0], min(p, r), A[1]), (B[0], min(q, t), B[1]), (B[0], max(q, t), B[1]), (A[0], max(p, r), A[1]))
-        if kind and kind['walk'] and not (g.under[m] or g.under[n]) and min(abs(p - r), abs(q - t)) > .75:
-            rails.append(((A[0], max(p, r), A[1]), (B[0], max(q, t), B[1])))
+        beside = any(within((A[0] + B[0]) / 2, (A[1] + B[1]) / 2, d['pts']) or within((A[0] * 3 + B[0]) / 4 + .2, (A[1] * 3 + B[1]) / 4, d['pts']) or within((A[0] + B[0] * 3) / 4 - .2, (A[1] + B[1] * 3) / 4, d['pts']) for d in layout.DECKS)
+        if kind and kind['walk'] and kind['rail'] and not beside and not (g.under[m] or g.under[n]) and min(abs(p - r), abs(q - t)) > .75:
+            rails.setdefault('tube' if kind['rail'] is True else kind['rail'], []).append(((A[0], max(p, r), A[1]), (B[0], max(q, t), B[1])))
     return rails
 
 
@@ -510,8 +521,13 @@ def build():
     g = ground()
     plan(k, g)
     slopes(k, g)
-    for line in chains(surface(k, g)):
-        railing(k, line, 1.05, 'alu', 1.8, 2)
+    for style, parts in surface(k, g).items():
+        for line in chains(parts):
+            RAILS[style](k, line)
+            for (x, y, z), (v, h, w) in zip(line, line[1:]):
+                l = math.dist((x, z), (v, w)) or 1
+                n = (-(w - z) / l * .03, (v - x) / l * .03)
+                k.walk.wall([(x - n[0], z - n[1]), (v - n[0], w - n[1]), (v + n[0], w + n[1]), (x + n[0], z + n[1])], max(y, h) + 1.05)
     for s in layout.STEPS:
         flight(k, s, g)
     for d in layout.DECKS:

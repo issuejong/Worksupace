@@ -240,6 +240,7 @@ def build():
     k.walk.wall([(-69, N + .9), (-64.2, N + .9), (-64.2, N + 1.1), (-69, N + 1.1)], SOFFIT)
     k.walk.floor([(-68.98, 34), (E, 34), (E, 45.62), (-68.98, 45.62)], .02)
     k.walk.wall([(-60, 20.6), (-52.4, 20.6), (-52.4, 29.2), (-60, 29.2)], 3.9)
+    k.walk.block(-85, -69, N - .52, N, .1)
     k.walk.draw('building', FOOT['library'])
     k.walk.draw('building', FOOT['kiosk'])
     k.sign('중앙도서관 C10', (E + .06, 7.22, 36.9), 90, 4.7, .62, '#fbfbf6')

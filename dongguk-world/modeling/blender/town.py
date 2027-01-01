@@ -21,16 +21,17 @@ def standing():
     return [q for q in [*FOOT.values(), *mapped] if math.dist(np.mean(q, 0), (20, 20)) < 460]
 
 
-def clash(ring, outlines):
+def clash(ring, outlines, share=.12):
     """True where a good part of the box lies in one of the outlines."""
     u, v = (a.ravel() for a in np.meshgrid(np.linspace(.05, .95, 7), np.linspace(.05, .95, 7)))
     (a, b), (c, d), _, (e, f) = ring
     x, z = a + (c - a) * u + (e - a) * v, b + (d - b) * u + (f - b) * v
-    return any(within(x, z, q).mean() > .12 for q in outlines)
+    return any(within(x, z, q).mean() > share for q in outlines)
 
 
 def build():
     k, g, others = Kit(), ground(), standing()
+    open_ = [s['pts'] for s in g.shapes if s['walk']]
     for i, (cx, cz, w, d, t, kind, high) in enumerate(np.load(Path(__file__).with_name('town.npz'))['roofs'].tolist()):
         r = random.Random(i * 7919)
         c, s = math.cos(t), math.sin(t)
@@ -38,7 +39,7 @@ def build():
         ring = [at(-.5, -.5), at(.5, -.5), at(.5, .5), at(-.5, .5)]
         base = [g.y(x, z, None) for x, z in ring + [(cx, cz)]]
         base = [b for b in base if b is not None]
-        if not base or clash(ring, others):
+        if not base or clash(ring, others) or clash(ring, open_, .02):
             continue
         low, size = min(base), w * d
         top = max(base) + (high or 3.1 * r.choice((2, 2, 3) if size < 75 else (2, 3, 3, 4) if size < 170 else (3, 4, 4, 5)) + r.uniform(.2, .9))

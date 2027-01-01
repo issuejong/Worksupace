@@ -4,9 +4,10 @@ school's older picture."""
 import math
 import random
 
+import layout
 from facade import glazing
 from kit import Kit, frame
-from outdoor import emblem, railing
+from outdoor import Way, bar_rail, emblem, railing
 from terrain import ground
 
 FIELD = -9.9
@@ -136,8 +137,9 @@ def poem(k):
     y = g.y(x, z, -1.4)
     turn = math.atan2(-u[0], -u[1])
     k.lathe('granite', x, z, [(1.6, y - .3), (1.6, y + .16), (0, y + .16)], 26)
+    k.walk.floor([(x + 1.6 * math.cos(i * math.tau / 14), z + 1.6 * math.sin(i * math.tau / 14)) for i in range(14)], y + .16)
     boulder(k, x, z, y + .14, 1.5, .8, 3.6, 7, 'poemstone', turn)
-    k.walk.post(x, z, 1.5)
+    k.walk.post(x, z, 1.05)
     fx, fz = x - u[0] * .5, z - u[1] * .5
     k.sign('萬|海|韓|龍|雲|詩|碑', (fx, y + 2.0, fz), math.degrees(turn), .5, 2.7, '#2c2925')
     for o in (-2.6, 2.6):
@@ -153,6 +155,7 @@ def poem(k):
     for s in (0, 1, 2):
         a = at(l - .7, -1.7 + s * 1.7)
         k.box('granite', a[0] - .6, a[0] + .6, y - .3, y + .5, a[1] - .4, a[1] + .4, skip='b')
+        k.walk.block(a[0] - .6, a[0] + .6, a[1] - .4, a[1] + .4, y + .5)
 
 
 def back_gate(k):
@@ -169,27 +172,38 @@ def back_gate(k):
     k.walk.wall([fr(a, 0, b)[::2] for a, b in ((0, 0), (L, 0), (L, -.5), (0, -.5))], y + 2.8)
     k.bar('oldstone', fr, -1.0, 0, y - 1, y + 1.75, -.42, -.08, back=True)      # wing with the house number
     k.label(fr, '30', -.45, y + 1.15, -.05, .3, .3, '#ffffff', '#20356b')
-    for x in (-157., -147.):                          # posts beside the lower flight, low walls beside the upper one
-        k.box('granite', x - .27, x + .27, y - 1, y + 1.95, -249.9, -249.36, skip='b')
-        k.box('granite', x - .33, x + .33, y + 1.95, y + 2.1, -249.96, -249.3)
-        k.walk.block(x - .3, x + .3, -249.95, -249.3, y + 2)
-        k.box('granite', x - .2, x + .2, y - .6, -34.9, -249.4, -246.7, skip='b')
-        k.walk.block(x - .2, x + .2, -249.4, -246.7, -34.9)
-    for x in (-155.3, -148.7):
-        for z, h in ((-245.2, -34.4), (-241.6, -33.7), (-238.2, -32.9)):
-            k.box('granite', x - .26, x + .26, h - 2.4, h, z - .26, z + .26, skip='b')
-            k.walk.post(x, z, .3, h)
+    for x in (-157.9, -146.6):                        # posts at the foot and low walls beside both flights
+        k.box('granite', x - .27, x + .27, y - 1, y + 1.95, -247.5, -246.96, skip='b')
+        k.box('granite', x - .33, x + .33, y + 1.95, y + 2.1, -247.56, -246.9)
+        k.walk.block(x - .3, x + .3, -247.55, -246.9, y + 2)
+        for (z0, h0), (z1, h1) in (((-246.9, -35.7), (-245.5, -35.3)), ((-245.5, -35.3), (-242.4, -35.3)), ((-242.4, -35.3), (-238.2, -33.1))):
+            for o in (-.2, .2):
+                k.quad('granite', (x + o, h0 - 3, z0), (x + o, h1 - 3, z1), (x + o, h1, z1), (x + o, h0, z0))
+            k.quad('granite', (x - .2, h0, z0), (x + .2, h0, z0), (x + .2, h1, z1), (x - .2, h1, z1))
+            k.walk.block(x - .2, x + .2, z0, z1, max(h0, h1))
+    for x in (-155.3, -149.1):                        # two pairs of stainless rails with upright bars
+        for line in ([(x, -36.75, -246.9), (x, -36.1, -245.5), (x, -36.1, -245.2)], [(x, -36.1, -242.7), (x, -33.9, -238.3), (x, -33.9, -237.9)]):
+            bar_rail(k, line, .92, 'alu', 'alu')
+            z0, z1 = line[0][2], line[-1][2]
+            k.walk.block(x - .04, x + .04, z0, z1, line[-1][1] + 1)
+    # Banners on the wall of river stones above the stairs.
+    w = Way([(a, b, h + 3.1) for a, b, h in layout.STONES])
+    for s, wide, up, tall, text, ink, back in ((w.length - 15.6, 3.4, -1.05, .62, '대학원 신입생 모집', '#ffffff', '#d8703a'), (w.length - 9.6, 4.6, -1.0, .5, '현장실습 설명회', '#23356b', '#eceff2'), (w.length - 9.6, 4.6, -1.58, .5, '학술 세미나', '#4a3a66', '#dfe27a')):
+        a, b = w(s - .4), w(s + .4)
+        u = math.atan2(-(b[0] - a[0]), b[2] - a[2])
+        x, h, z = w(s, .09, up)
+        k.sign(text, (x, h, z), round(math.degrees(math.atan2(-(b[2] - a[2]), b[0] - a[0])) + 180, 1), wide, tall, ink, back)
     k.box('panel_grey', -155.6, -155.2, y - .2, y + 1.55, -251., -250.6, skip='b')   # light post on the apron
     k.box('lamp', -155.61, -155.19, y + 1.32, y + 1.46, -251.01, -250.59)
     k.walk.post(-155.4, -250.8, .3, y + 1.5)
     r = random.Random(4)
     for i in range(20):                               # rocks beside the upper flight
         side = -1 if i % 3 else 1
-        a, b = -152 + side * r.uniform(4.2, 7.6), -246.4 + (i // 2) * .86
+        a, b = -152.2 + side * r.uniform(6.6, 9.4), -246.4 + (i // 2) * .86
         boulder(k, a, b, g.y(a, b, -35) - .35, r.uniform(.9, 1.9), r.uniform(.7, 1.3), r.uniform(.6, 1.25), i, 'rock', r.uniform(0, 3), .5)
     for i in range(46):                               # low clipped shrubs between them
         side = -1 if i % 2 else 1
-        a, b = -152 + side * r.uniform(3.6, 11.5), -248.6 + (i // 2) * .46
+        a, b = -152.2 + side * r.uniform(6.4, 12), -248.6 + (i // 2) * .46
         if side < 0 and b < -248.2 or not (g.at(a, b) or ('', ''))[1] == 'wood':
             continue
         k.put(('ball', 'bush_a')[i % 3 == 0], a, g.y(a, b, -35) - .15, b, r.uniform(0, 6), r.uniform(.55, .95), (r.uniform(.9, 1.15), .95, .8))

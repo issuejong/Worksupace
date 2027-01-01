@@ -59,11 +59,12 @@ def p_hall(k):
             k.bar('metalpanel', fr, 0, L, ROOF - .5, ROOF + .3, -.3, .12)
     parapet(k, BODY, ROOF, .35, .4, 'metalpanel', 'roofleaf')
     # Leaning concrete wall at the south-east corner.
-    a, b = (-167.6, -74.2), (-165.2, -68.4)
+    a, b = (-167.6, -74.2), (-166.75, -72.1)
     for s in (-.18, .18):
-        k.poly('exposed', [(a[0] + s, -24, a[1]), (b[0] + s, -24, b[1]), (b[0] + s, -14.6, b[1]), (a[0] + s, -11.4, a[1])])
-    k.quad('exposed', (a[0] - .18, -11.4, a[1]), (b[0] - .18, -14.6, b[1]), (b[0] + .18, -14.6, b[1]), (a[0] + .18, -11.4, a[1]))
-    k.quad('exposed', (b[0] - .18, -24, b[1]), (b[0] + .18, -24, b[1]), (b[0] + .18, -14.6, b[1]), (b[0] - .18, -14.6, b[1]))
+        k.poly('exposed', [(a[0] + s, -24, a[1]), (b[0] + s, -24, b[1]), (b[0] + s, -13.4, b[1]), (a[0] + s, -11.4, a[1])])
+    k.quad('exposed', (a[0] - .18, -11.4, a[1]), (b[0] - .18, -13.4, b[1]), (b[0] + .18, -13.4, b[1]), (a[0] + .18, -11.4, a[1]))
+    k.quad('exposed', (b[0] - .18, -24, b[1]), (b[0] + .18, -24, b[1]), (b[0] + .18, -13.4, b[1]), (b[0] - .18, -13.4, b[1]))
+    k.walk.wall([(a[0] - .2, a[1]), (b[0] - .2, b[1]), (b[0] + .2, b[1]), (a[0] + .2, a[1])], -14)
     # Roof garden: a row of small glass pyramids between paths.
     for i in range(7):
         t = i / 6

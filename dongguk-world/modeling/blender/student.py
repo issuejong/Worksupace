@@ -118,6 +118,7 @@ def gyesan_a(k):
             k.quad('redpave', fr(.7, y + .46, 0), fr(6.7, y + .46, 0), fr(6.7, y + .46, -1.7), fr(.7, y + .46, -1.7))
             for s in range(3):
                 k.bar('panel_white', fr, .6 - s * .1, 6.8 + s * .1, y - .3, y + .45 - s * .15, -1.6, .1 + s * .32)
+                k.tread(fr, .6 - s * .1, 6.8 + s * .1, 0, .1 + s * .32, y + .45 - s * .15)
             for x in (7.0, 7.32):                      # wooden name boards on the pier
                 k.bar('louvre', fr, x, x + .24, y + 1.1, y + 2.45, 0, .05)
             for a in bays:
@@ -173,6 +174,7 @@ def gyesan_b(k):
     k.bar('exposed', fr, 4.4, L, y + 3.3, y + 3.55, 0, 2.5)
     for s in range(4):
         k.bar('granite', fr, 4.4 - s * .1, L, y - .6, y + .6 - s * .15, 0, 1.5 + s * .34)
+        k.tread(fr, 4.4 - s * .1, L, 0, 1.5 + s * .34, y + .6 - s * .15)
     for text, x in (('문|화|학|술|원', 4.5), ('HK|플|러|스|사|업|단', 4.95)):
         k.label(fr, text, x, y + 2., .07, .3, 1.5, '#4a2f12', '#c98b3c')
     board(k, fr, 3.7, y, 2.9, '계산관B')
