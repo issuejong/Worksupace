@@ -33,6 +33,13 @@ export function gait(joints,clips){
   const [idle,walk,run]=[clips.idle,clips.walk,clips.run].map(c=>sampler(c,joints.length))
   const axis=new Vector3(),pole=new Vector3(),delta=new Vector3(),tip=new Vector3()
   const matrix=new Matrix4(),turn=new Quaternion(),unit=new Vector3(1,1,1)
+  // In flight one arm leads and the other lies along the body, the toes point back and the head looks ahead.
+  const after=i=>joints.reduce((all,{parent},k)=>k===i||all.includes(parent)?[...all,k]:all,[])
+  const limbs=[['Right_UpperArm',2,-.1,1,.06],['Left_UpperArm',2,.16,-1,-.1],['Left_Foot',1,0,-.9,.35],['Right_Foot',1,0,-.9,.35]].map(([name,parts,...to])=>{
+    const i=joints.findIndex(j=>j.name===name)
+    return {i,parts,all:after(i),to:new Vector3(...to).normalize()}
+  })
+  const neck=joints.findIndex(j=>j.name==='Neck'),sideways=new Vector3(1,0,0),none=new Quaternion()
   let phase=0,moving=0,running=0
   function placeChild(i){
     const parent=joints[i].parent
@@ -58,7 +65,15 @@ export function gait(joints,clips){
     aim(hip+1,delta.subVectors(target,pos[hip+1]))
     placeChild(hip+3)
   }
-  function update(p,dt,time,speed){
+  function stretch({i,parts,all,to},amount){
+    for(let s=0;s<parts;s++){
+      axis.copy(offset[i+s+1]).normalize().applyQuaternion(rot[i+s])
+      turn.setFromUnitVectors(axis,to).slerp(none,1-amount)
+      for(const k of s<parts-1?[i+s]:all.slice(s))rot[k].premultiply(turn)
+    }
+    for(const k of all.slice(1))placeChild(k)
+  }
+  function update(p,dt,time,speed,flying=0){
     moving+=(clamp(speed/.85,0,1)-moving)*(1-Math.exp(-dt*15))
     running+=(clamp((speed-2.1)/2.45,0,1)-running)*(1-Math.exp(-dt*12))
     phase=(phase+dt*speed/(1.51+running*1.25))%1
@@ -88,6 +103,11 @@ export function gait(joints,clips){
     }
     for(const v of pos)v.y-=Math.min(.21,drop)
     for(const leg of legs)plant(leg)
+    if(flying>.001){
+      for(const limb of limbs)stretch(limb,flying)
+      turn.setFromAxisAngle(sideways,-.42*flying)
+      rot[neck].premultiply(turn);placeChild(neck+1);rot[neck+1].premultiply(turn).premultiply(turn)
+    }
     for(let i=0;i<joints.length;i++){
       delta.copy(rest[i]).applyQuaternion(rot[i]).negate().add(pos[i])
       matrix.compose(delta,rot[i],unit).toArray(palette,i*16)

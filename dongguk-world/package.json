@@ -1,6 +1,6 @@
 {
   "name":"dongguk-world","version":"0.1.0","type":"module","private":true,
-  "scripts":{"renderer":"node renderer/build.mjs","dev":"vite","build":"vite build","preview":"vite preview","paths":"node modeling/navigation.mjs","zones":"node modeling/blender/build.mjs","materials":"node modeling/compress.cjs && node modeling/sky.mjs","test":"node --test tests/*.test.js"},
+  "scripts":{"renderer":"node renderer/build.mjs","dev":"vite","build":"vite build","preview":"vite preview","paths":"node modeling/navigation.mjs","roofs":"node modeling/roofs.mjs","zones":"node modeling/blender/build.mjs","materials":"node modeling/compress.cjs && node modeling/sky.mjs","test":"node --test tests/*.test.js"},
   "dependencies":{"@vercel/analytics":"2.0.1","three":"0.180.0"},
   "devDependencies":{"vite":"^7.3.1"}
 }

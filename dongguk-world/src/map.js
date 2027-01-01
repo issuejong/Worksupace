@@ -29,6 +29,12 @@ export function pickSpot(canvas,clientX,clientY){
   })
   return nearest
 }
+// Name of the nearest large place under a flying visitor.
+export function below(x,z){
+  let best=70,name='캠퍼스 상공'
+  spots.forEach(([a,b,written],i)=>{const d=Math.hypot(a-x,b-z);if(d<best&&(written||!i)){best=d;name=stops[i].title}})
+  return name
+}
 const fills={building:'#bec8d1',road:'#ebe9e4',grass:'#99c37b',plaza:'#fffdf8',garden:'#7fa36c',pitch:'#8fcf9a'}
 export function paint(canvas,p,mini=false,line=[]){
   const c=canvas.getContext('2d')

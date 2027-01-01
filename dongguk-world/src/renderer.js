@@ -123,7 +123,7 @@ export async function renderer(gl,mobile){
       cancelAnimationFrame(token);loop=cb
       if(cb)token=requestAnimationFrame(tick)
     },
-    render(scene,camera,p,showActor){
+    render(scene,camera,p,showActor,hold=false){
       if(showActor&&actors.length){
         const pose=actors[0][0].userData.palette
         staging.set(pose)
@@ -137,6 +137,7 @@ export async function renderer(gl,mobile){
       camera.getWorldDirection(direction)
       const {x,y,z}=direction
       const m=camera.projectionMatrix.elements
+      gpu.hold(+hold)
       gpu.frame(e.x,e.y,e.z,x,y,z,m[5],camera.aspect,m[9],p.x,p.y,p.z)
     },
     stats(){return {draws:gpu.draws(),triangles:gpu.triangles(),error:gl.getError()}}

@@ -118,7 +118,7 @@ struct {
   int svp,smodel,scut,sbones,lbones;
   int lvp,lmodel,leye,lwalker,lbase,lkind,lmap,l0,l1,l2,lbake,ldata;
   int skyF,skyR,skyU,skyP,pixel,strength;
-  bool initial=true,eco=false;
+  bool initial=true,eco=false,hold=false;
   int quality=2;
   unsigned total=0;
   Mesh meshes[MAX_MESHES];
@@ -386,7 +386,7 @@ PUBLIC(frame) void frame(float x,float y,float z,float dx,float dy,float dz,
     depthPass(top,r.skyline,false);
   }
   V3 delta=walker-r.detailOrigin;
-  if(r.initial||dot(delta,delta)>15*15){
+  if(r.initial||(!r.hold&&dot(delta,delta)>15*15)){
     r.detailOrigin=walker;
     r.nearLight=sunProjection(walker,r.sun,36,210);
     depthPass(r.nearLight,r.near,false,3);
@@ -394,12 +394,14 @@ PUBLIC(frame) void frame(float x,float y,float z,float dx,float dy,float dz,
   r.playerLight=sunProjection(walker+V3{0,.64f,0},r.sun,2.09f,14);
   depthPass(r.playerLight,r.character,true);
   V3 offset=walker-r.probeOrigin;
-  if(r.initial||dot(offset,offset)>35*35)capture(walker+V3{0,2.9f,0});
+  if(r.initial||(!r.hold&&dot(offset,offset)>35*35))capture(walker+V3{0,2.9f,0});
   r.initial=false;
   r.scene.begin(DEPTH_BIT|COLOR_BIT);
   r.lit.enable();three(r.lwalker,px,py,pz);
   worldPass(view,false);
   postPass();
 }
+// A flying visitor leaves the near field several times a second. Meanwhile the last shadows and reflections stay.
+PUBLIC(hold) void hold(int on){r.hold=on;}
 PUBLIC(draws) unsigned draws(){return r.drawCount;}
 PUBLIC(triangles) unsigned triangles(){return r.faces;}

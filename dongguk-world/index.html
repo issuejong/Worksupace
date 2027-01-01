@@ -21,6 +21,7 @@
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" stroke-width="2.4"/></symbol>
     <symbol id="i-run" viewBox="0 0 24 24"><circle cx="16" cy="4" r="1.7"/><path d="m5.5 10 3-3 4 .5 3.5 4 4.5-1M13 8l-3 6 4.5 2.5-1 5M9 16l-2 3-5-2"/></symbol>
+    <symbol id="i-fly" viewBox="0 0 24 24"><path d="M12 2.5c1.1 0 1.7 1.3 1.7 3.1v4.1l7.3 4.5v2.3l-7.3-2.3v4.2l2.3 1.7V22L12 20.9 8 22v-1.9l2.3-1.7v-4.2L3 16.5v-2.3l7.3-4.5V5.6c0-1.8.6-3.1 1.7-3.1Z"/></symbol>
     <symbol id="i-center" viewBox="0 0 24 24"><path d="M4 9V5h4m8 0h4v4m0 6v4h-4m-8 0H4v-4"/><circle cx="12" cy="12" r="3.5"/></symbol>
   </svg>
   <main id="tour" aria-label="동국대학교 서울캠퍼스 3D 산책">
@@ -45,6 +46,10 @@
       </div>
       <aside>
         <button class="glass" id="center" aria-label="정면 보기" title="정면 보기 (C)"><svg><use href="#i-center"/></svg></button>
+        <div class="glass" id="lift" role="group" aria-label="높이">
+          <button id="up" aria-label="위로"><svg><use href="#i-chevron"/></svg></button><button id="down" aria-label="아래로"><svg><use href="#i-chevron"/></svg></button>
+        </div>
+        <button class="glass" id="fly" aria-label="날기" aria-pressed="false" title="날기 (F)"><svg><use href="#i-fly"/></svg></button>
         <button class="glass" id="run" aria-label="빠르게 걷기" aria-pressed="false" title="빠르게 걷기"><svg><use href="#i-run"/></svg></button>
       </aside>
       <div class="glass" id="route" hidden>
@@ -52,7 +57,7 @@
         <span></span><small></small>
         <button id="endRoute" aria-label="길 안내 종료" title="길 안내 종료"><svg><use href="#i-close"/></svg></button>
       </div>
-      <div id="tip"><span class="desktop"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동　·　드래그로 둘러보기</span><span class="touch">스틱을 위로 밀어 전진 · 화면 밀어 둘러보기</span></div>
+      <div id="tip"><span class="desktop"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동　·　드래그로 둘러보기　·　<kbd>F</kbd> 날기</span><span class="touch">스틱을 위로 밀어 전진 · 화면 밀어 둘러보기</span></div>
       <div id="notice" role="status" hidden></div>
       <a class="copyright" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 기여자</a>
     </div>
@@ -70,8 +75,8 @@
     </section>
     <section id="guide" hidden>
       <p>캠퍼스의 모든 건물과 길이 걸어서 이어집니다. 왼쪽 위 지도를 열고 ‘바로 이동’이나 ‘걸어서 가기’를 고른 뒤 지도나 목록에서 장소를 누르세요. 걷는 중에 파란 화살표를 누르면 다음 갈림길을 바라봅니다.</p>
-      <dl class="desktop"><dt>걷기</dt><dd>W A S D 또는 방향키</dd><dt>빠르게 걷기</dt><dd>Shift를 누른 채 이동</dd><dt>둘러보기</dt><dd>드래그 · 휠로 거리 조절</dd><dt>시점 전환</dt><dd>V · 정면 보기 C</dd><dt>장소 지도</dt><dd>M · 출발점으로 이동 R</dd></dl>
-      <dl class="touch"><dt>걷기</dt><dd>스틱을 움직이는 방향으로 걷습니다.</dd><dt>둘러보기</dt><dd>오른쪽으로 밀면 오른쪽을 보고, 위로 밀면 위를 봅니다.</dd><dt>카메라 거리</dt><dd>3인칭에서 두 손가락을 벌리면 가까워지고 모으면 멀어집니다.</dd><dt>빠르게 걷기</dt><dd>오른쪽 아래 사람 버튼</dd><dt>시점 전환</dt><dd>위쪽 카메라 버튼</dd><dt>출발점으로 이동</dt><dd>위쪽 둥근 화살표</dd></dl>
+      <dl class="desktop"><dt>걷기</dt><dd>W A S D 또는 방향키</dd><dt>빠르게 걷기</dt><dd>Shift를 누른 채 이동</dd><dt>날기</dt><dd>F · Space 위로 · Q 아래로</dd><dt>둘러보기</dt><dd>드래그 · 휠로 거리 조절</dd><dt>시점 전환</dt><dd>V · 정면 보기 C</dd><dt>장소 지도</dt><dd>M · 출발점으로 이동 R</dd></dl>
+      <dl class="touch"><dt>걷기</dt><dd>스틱을 움직이는 방향으로 걷습니다.</dd><dt>둘러보기</dt><dd>오른쪽으로 밀면 오른쪽을 보고, 위로 밀면 위를 봅니다.</dd><dt>카메라 거리</dt><dd>3인칭에서 두 손가락을 벌리면 가까워지고 모으면 멀어집니다.</dd><dt>빠르게 걷기</dt><dd>오른쪽 아래 사람 버튼</dd><dt>날기</dt><dd>오른쪽 아래 비행기 버튼을 누르면 떠오르고, 화살표로 오르내립니다. 다시 누르면 가까운 길에 내립니다.</dd><dt>시점 전환</dt><dd>위쪽 카메라 버튼</dd><dt>출발점으로 이동</dt><dd>위쪽 둥근 화살표</dd></dl>
       <h2>이 산책에 관해</h2>
       <p>비공식 3D 모형입니다. 2025년 항공사진과 2026년까지 공개된 사진을 보고 만들었습니다. 길 안내와 거리는 이 모형 안에서만 유효합니다. 사진으로 확인하지 못한 건물 뒷면과 높이, 나무와 가로등 위치는 추정이라 실제와 다를 수 있습니다. 학교 밖 건물은 간략히 표현했습니다.</p>
       <p class="sources">방문자 수와 유입 경로를 파악하기 위해 <a href="https://vercel.com/docs/analytics/privacy-policy" target="_blank" rel="noopener noreferrer">Vercel Web Analytics</a>를 사용합니다. 기기·브라우저·지역 통계도 함께 집계됩니다.</p>

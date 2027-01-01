@@ -49,10 +49,14 @@ export async function student(scene){
     avatar.add(part)
   }
   scene.add(avatar)
+  let lean=0
   return (p,dt,t,speed,visible)=>{
     if(!visible)return
-    avatar.position.set(p.x,p.y,p.z)
-    avatar.rotation.y=p.facing
-    animate.update(p,dt,t,speed)
+    // In the air the body tips forward about the hips with speed, and hovers gently at rest.
+    lean+=((p.air?Math.min(1,Math.hypot(p.vx,p.vz)/15):0)-lean)*(1-Math.exp(-dt*5))
+    const tip=lean*1.25,back=.9*Math.sin(tip),sway=p.air?.06*Math.sin(t*1.9):0
+    avatar.position.set(p.x-back*Math.sin(p.facing),p.y+.9*(1-Math.cos(tip))+sway,p.z-back*Math.cos(p.facing))
+    avatar.rotation.set(tip,p.facing,0,'YXZ')
+    animate.update(p,dt,t,speed,lean)
   }
 }

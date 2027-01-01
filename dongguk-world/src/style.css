@@ -10,7 +10,7 @@ button:active{scale:.96}
 button[aria-pressed=true]{background:var(--blue);color:white}
 button svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
 .symbols{position:absolute;width:0;height:0}
-[hidden],.touch,#stick,#run{display:none!important}
+[hidden],.touch,#stick,#run,#lift{display:none!important}
 #view{cursor:grab}
 #view:active{cursor:grabbing}
 #hud{pointer-events:none}
@@ -63,7 +63,7 @@ dd{margin:0}
 #loading p{font-size:15px;color:#626267;margin:8px 0 20px;word-break:keep-all}
 progress{width:148px;height:6px;accent-color:var(--blue)}
 #loading button{padding:11px 24px;background:var(--blue);color:#fff;border-radius:40px}
-@media(hover:hover){.glass:hover{background:#fff}.tools button:not([aria-pressed=true]):hover,nav button:hover{color:var(--blue)}}
+@media(hover:hover){.glass:not([aria-pressed=true]):hover{background:#fff}.tools button:not([aria-pressed=true]):hover,nav button:hover{color:var(--blue)}}
 @media(pointer:coarse),(max-width:740px){
   :root{--pad:16px}
   #mini,.desktop{display:none!important}
@@ -75,6 +75,10 @@ progress{width:148px;height:6px;accent-color:var(--blue)}
   #stick svg:nth-child(2){--r:90deg}#stick svg:nth-child(3){--r:180deg}#stick svg:nth-child(4){--r:270deg}
   aside{bottom:calc(var(--bottom) + 24px);right:calc(var(--right) + 6px)}
   aside button{width:52px;height:52px}
+  .flying #lift{display:block!important;width:52px;border-radius:26px;overflow:hidden;touch-action:none}
+  .flying #center{display:none}
+  #lift button{width:50px;height:50px;touch-action:none}
+  #up svg{transform:rotate(180deg)}
   #tip{bottom:auto;top:calc(var(--top) + 70px);font-size:13px}
   .location{padding:8px 11px;gap:8px;border-radius:16px}
   .location .blue{width:22px}
@@ -87,7 +91,7 @@ progress{width:148px;height:6px;accent-color:var(--blue)}
   dialog{border-radius:24px 24px 0 0;margin:auto 0 0;padding:0 20px max(18px,env(safe-area-inset-bottom))}
 }
 @media(max-width:370px){.location .blue{display:none}.location{gap:4px}:root{--pad:10px}}
-@media(max-height:520px){#stick{scale:.82;transform-origin:bottom left}#tip{bottom:var(--bottom);top:auto}#atlas{display:none}nav button{padding:9px 0}}
+@media(max-height:520px){#stick{scale:.82;transform-origin:bottom left}#tip{bottom:var(--bottom);top:auto}aside{gap:8px}#lift button{height:42px}#atlas{display:none}nav button{padding:9px 0}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 #mode{display:flex;padding:3px;gap:3px;background:#eeeef0;border-radius:12px;margin-top:14px}

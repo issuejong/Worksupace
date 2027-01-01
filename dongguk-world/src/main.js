@@ -4,11 +4,12 @@ import {renderer as createRenderer} from './renderer.js'
 import {world} from './world.js'
 import {student} from './student.js'
 import {look} from './look.js'
-import {paint,pickSpot} from './map.js'
+import {paint,pickSpot,below} from './map.js'
 import {gunzipSync} from 'three/addons/libs/fflate.module.js'
 import {useGraph,findRoute,follow,remaining,distance} from './route.js'
 import {advance,clamp,ground,cameraRoom,shoulderRatio,stops,shortName,place} from './walk.js'
 import {deckY} from './paths.js'
+import {useRoofs,canFly,takeOff,comeDown,settle,fly,airRoom} from './fly.js'
 
 const $=s=>document.querySelector(s)
 const view=$('#view'),hud=$('#hud'),sheet=$('#sheet'),stick=$('#stick'),knob=$('#stick i')
@@ -23,6 +24,7 @@ function finish(){
 }
 function guide(i){
   sheet.close();used()
+  if(p.air){settle(p);wings()}
   if(distance(p,stops[i])<1.55){finish();notice('이미 이곳에 있어요');return}
   route=findRoute(p,stops[i])
   if(!route.length){finish();notice('길이 연결된 곳에서 다시 시도해 주세요');return}
@@ -52,23 +54,41 @@ function direction(){
 const sin=Math.sin,cos=Math.cos
 const p={},keys=new Set()
 let previousPlace="",first=false,fast=false,zoom=4.45,actual=zoom,closeTimer,renderDirty=true
-let drag,pinch,joy,ax=0,az=0,previous=0,fpsSamples=0,cost=0,lastMini=0
+let drag,pinch,joy,ax=0,az=0,lift=0,previous=0,fpsSamples=0,cost=0,lastMini=0
 const coarse=matchMedia('(pointer:coarse)'), reduced=matchMedia('(prefers-reduced-motion:reduce)')
-function notice(msg){
+function notice(msg,time=1700){
   const el=$('#notice')
   el.textContent=msg;el.hidden=false
-  clearTimeout(closeTimer);closeTimer=setTimeout(()=>el.hidden=true,1700)
+  clearTimeout(closeTimer);closeTimer=setTimeout(()=>el.hidden=true,time)
 }
 function used(){$('#tip').classList.add('used')}
 function release(){
   keys.clear()
-  drag=joy=pinch=undefined;ax=az=0;knob.style.transform=''
+  drag=joy=pinch=undefined;ax=az=lift=0;knob.style.transform=''
+}
+// The buttons show what the next press does.
+function wings(){
+  const up=!!p.air&&!p.land
+  hud.classList.toggle('flying',up)
+  $('#fly').setAttribute('aria-pressed',up)
+  $('#fly').setAttribute('aria-label',up?'내려오기':'날기')
+}
+function toggleFlight(){
+  if(!canFly())return
+  used();renderDirty=true
+  if(p.land)p.land=null
+  else if(p.air)notice(comeDown(p)?'가까운 길에 내려요':'여기서는 내릴 곳이 없어요')
+  else{
+    finish();takeOff(p)
+    notice(coarse.matches?'오른쪽 화살표로 오르내려요':'Space 위로 · Q 아래로 · F 내려오기',3400)
+  }
+  wings()
 }
 function go(i,save=true){
   finish();release()
   if(save)history.replaceState(null,'',location.pathname+location.search+(i?'#'+slugs[i]:''))
   const s=stops[i]
-  Object.assign(p,s,{y:ground(s.x,s.z),facing:s.yaw})
+  Object.assign(p,s,{y:ground(s.x,s.z),facing:s.yaw,air:false,land:null,rise:null});wings()
   $('#location').textContent=shortName(i);previousPlace=s.title
   actual=zoom;renderDirty=true;lastMini=0
   if(sheet.open)sheet.close()
@@ -122,7 +142,15 @@ function input(){
   $('#reset').onclick=reset
   $('#run').onclick=()=>{
     fast=!fast;$('#run').setAttribute('aria-pressed',fast)
-    notice(fast?'빠르게 걷기':'보통 걸음');used()
+    notice(p.air?fast?'빠르게 날기':'천천히 날기':fast?'빠르게 걷기':'보통 걸음');used()
+  }
+  $('#fly').hidden=!canFly()
+  // A focused button would answer the space bar, which now means up.
+  $('#fly').onclick=e=>{toggleFlight();if(e.detail)e.currentTarget.blur()}
+  for(const [id,way] of [['#up',1],['#down',-1]]){
+    const b=$(id)
+    b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);lift=way;used()}
+    b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>{if(lift===way)lift=0}
   }
   $('#close').onclick=()=>sheet.close()
   sheet.addEventListener('click',e=>{
@@ -143,10 +171,11 @@ function input(){
   const moveKeys=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight','ShiftLeft','ShiftRight']
   addEventListener('keydown',e=>{
     if(sheet.open||e.ctrlKey||e.metaKey||e.altKey)return
-    if(moveKeys.includes(e.code)){keys.add(e.code);e.preventDefault();used()}
+    const climb=p.air&&['Space','KeyE','KeyQ'].includes(e.code)&&!(e.code==='Space'&&e.target.closest?.('button'))
+    if(climb||moveKeys.includes(e.code)){keys.add(e.code);e.preventDefault();used()}
     if(e.repeat)return
     if(e.code==='Escape')finish()
-    const call={KeyM:()=>openSheet(true),KeyC:center,KeyR:reset,KeyV:toggleCamera,KeyH:()=>openSheet(false)}[e.code]
+    const call={KeyM:()=>openSheet(true),KeyC:center,KeyR:reset,KeyV:toggleCamera,KeyF:toggleFlight,KeyH:()=>openSheet(false)}[e.code]
     if(call){e.preventDefault();call()}
   })
   addEventListener('keyup',e=>keys.delete(e.code))
@@ -219,7 +248,7 @@ async function start(){
     renderer.setPixelRatio(Math.min(devicePixelRatio,cap,Math.sqrt(2600000/(w*h))))
     renderer.setSize(w,h,false)
     camera.clearViewOffset();camera.userData.offset=null
-    camera.aspect=w/h;camera.fov=clamp(62+9*(1-camera.aspect),55,71)
+    camera.aspect=w/h;camera.fov=camera.userData.fov=clamp(62+9*(1-camera.aspect),55,71)
     camera.updateProjectionMatrix();renderDirty=true;lastMini=0
   }
   size()
@@ -231,13 +260,17 @@ async function start(){
     fetch('/assets/paths.bin').then(async response=>{
       if(!response.ok)throw Error('Navigation HTTP '+response.status)
       useGraph(gunzipSync(new Uint8Array(await response.arrayBuffer())))
-    }).catch(e=>console.warn('경로를 직접 계산합니다.',e.message))])
+    }).catch(e=>console.warn('경로를 직접 계산합니다.',e.message)),
+    fetch('/assets/roofs.bin').then(async response=>{
+      if(!response.ok)throw Error('Roofs HTTP '+response.status)
+      useRoofs(gunzipSync(new Uint8Array(await response.arrayBuffer())))
+    }).catch(e=>console.warn('날기를 끕니다.',e.message))])
   renderer.load(scene)
   const fromLink=()=>go(Math.max(0,slugs.indexOf(location.hash.slice(1))),false)
   fromLink();input()
   addEventListener('hashchange',fromLink)
   addEventListener('resize',()=>{size();release()})
-  let lastRender=-1,still=0
+  let lastRender=-1,still=0,rush=0
   let boundaryCooldown=0
   function frame(ms){
     if(document.hidden||sheet.open)return
@@ -246,33 +279,44 @@ async function start(){
     const key=(a,b)=>Number(keys.has(a)||keys.has(b))
     let h=ax+key('KeyD','ArrowRight')-key('KeyA','ArrowLeft')
     let v=az+key('KeyW','ArrowUp')-key('KeyS','ArrowDown')
-    const len=Math.hypot(h,v)
-    if(!len&&!renderDirty&&still>.5&&(reduced.matches||ms-lastRender<90))return
-    const fx=sin(p.yaw),fz=cos(p.yaw),oldX=p.x,oldZ=p.z
-    if(len){
-      const step=(fast||key('ShiftLeft','ShiftRight')?4.85:2.05)*dt/Math.max(1,len)
+    const len=Math.hypot(h,v),climb=lift+key('Space','KeyE')-key('KeyQ')
+    const drift=()=>p.air?Math.hypot(p.vx,p.vy,p.vz):0
+    const busy=len||p.air&&(climb||p.land||p.rise!==null||drift()>.05)
+    if(!busy&&!renderDirty&&still>.5&&(reduced.matches||ms-lastRender<90))return
+    const fx=sin(p.yaw),fz=cos(p.yaw),oldX=p.x,oldZ=p.z,quick=fast||key('ShiftLeft','ShiftRight')
+    const face=(x,z,rate)=>{
+      const diff=Math.atan2(x,z)-p.facing
+      p.facing+=Math.atan2(sin(diff),cos(diff))*(1-Math.exp(-dt*rate))
+    }
+    if(p.air){
+      if(fly(p,{right:h,ahead:v,lift:climb,fast:quick},dt)&&ms>boundaryCooldown){
+        notice('여기까지 날 수 있어요')
+        boundaryCooldown=ms+5000
+      }
+      if(Math.hypot(p.vx,p.vz)>1.5)face(p.vx,p.vz,7)
+      if(!p.air)wings()
+    }else if(len){
+      const step=(quick?4.85:2.05)*dt/Math.max(1,len)
       const dx=(v*fx-h*fz)*step,dz=(v*fz+h*fx)*step
-      advance(p,dx,dz)
-      const diff=Math.atan2(dx,dz)-p.facing
-      p.facing+=Math.atan2(sin(diff),cos(diff))*(1-Math.exp(-dt*17))
-      if(!drag&&ms-lastRender<120){
-        fpsSamples++;cost+=ms-lastRender
-        if(fpsSamples>=38){
-          if(cost/fpsSamples>39&&cap>.82){cap=Math.max(.82,cap*.81);size()}
-          cost=fpsSamples=0
-        }
+      advance(p,dx,dz);face(dx,dz,17)
+    }
+    if(busy&&!drag&&ms-lastRender<120){
+      fpsSamples++;cost+=ms-lastRender
+      if(fpsSamples>=38){
+        if(cost/fpsSamples>39&&cap>.82){cap=Math.max(.82,cap*.81);size()}
+        cost=fpsSamples=0
       }
     }
-    const speed=Math.hypot(p.x-oldX,p.z-oldZ)/(dt||1)
-    if(len>.4&&speed<.04&&ms>boundaryCooldown){
+    const speed=p.air?0:Math.hypot(p.x-oldX,p.z-oldZ)/(dt||1)
+    if(!p.air&&len>.4&&speed<.04&&ms>boundaryCooldown){
       if(deckY(p.x+sin(p.facing)*.75,p.z+cos(p.facing)*.75)===null){
         notice('여기까지 걸을 수 있어요')
         boundaryCooldown=ms+5000
       }
     }
-    p.y+=(ground(p.x,p.z)-p.y)*(1-Math.exp(-dt*26))
+    if(!p.air)p.y+=(ground(p.x,p.z)-p.y)*(1-Math.exp(-dt*26))
     const side=shoulderRatio(camera.aspect)
-    const d=cameraRoom(p,fx,fz,zoom,p.pitch,side)
+    const d=p.air?airRoom(p,fx,fz,zoom*1.4,p.pitch,side):cameraRoom(p,fx,fz,zoom,p.pitch,side)
     actual=Math.min(d,actual+(d-actual)*(1-Math.exp(-dt*10)))
     const eye=first||actual<1.58
     const reach=eye?0:actual
@@ -283,21 +327,25 @@ async function start(){
       camera.userData.offset=offset
       camera.setViewOffset(innerWidth,innerHeight,0,-innerHeight*offset,innerWidth,innerHeight)
     }
+    // The view widens with speed.
+    rush+=((reduced.matches?0:drift()/36)-rush)*(1-Math.exp(-dt*3))
+    const fov=camera.userData.fov+rush*9
+    if(Math.abs(fov-camera.fov)>.02){camera.fov=fov;camera.updateProjectionMatrix()}
     const x=p.x-fz*reach*side,z=p.z+fx*reach*side
     camera.position.set(x-fx*reach,p.y+height+reach*Math.tan(p.pitch),z-fz*reach)
     camera.lookAt(x+fx,p.y+height-Math.tan(p.pitch),z+fz)
     studentPose(p,dt,ms*.001,speed,!eye)
-    renderer.render(scene,camera,p,!eye)
+    renderer.render(scene,camera,p,!eye,drift()>4)
     if(route.length)direction()
     if(!lastMini||ms-lastMini>90){
       if($('#mini').offsetWidth)paint($('#miniMap'),p,true,route)
       lastMini=ms
     }
-    const now=place(p.x,p.z)
+    const now=p.air?below(p.x,p.z):place(p.x,p.z)
     if(previousPlace!==now){
       previousPlace=now;$('#location').textContent=stops.find(s=>s.title===now)?.short??now
     }
-    still=(len||renderDirty)?0:still+dt
+    still=(busy||renderDirty)?0:still+dt
     renderDirty=false;lastRender=ms
   }
   frame(performance.now())

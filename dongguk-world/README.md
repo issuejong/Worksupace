@@ -25,6 +25,7 @@
 | 동작 | 스마트폰 | 데스크톱 |
 | --- | --- | --- |
 | 걷기와 빠르게 걷기 | 스틱을 위로 밀면 전진, 오른쪽 사람 버튼으로 속도 전환 | WASD 또는 방향키, Shift |
+| 날아다니기 | 오른쪽 비행기 버튼으로 떠오르고 화살표로 오르내린다. 다시 누르면 가까운 길에 내린다 | F로 떠오르고 내린다. Space 위로, Q 아래로, Shift 빠르게 |
 | 좌우 둘러보기 | 오른쪽으로 밀면 오른쪽을 본다 | 오른쪽으로 드래그하면 오른쪽을 본다 |
 | 위아래 둘러보기 | 위로 밀면 위를 본다 | 위로 드래그하면 위를 본다 |
 | 3인칭 카메라 거리 | 두 손가락을 벌리면 확대, 모으면 축소 | 마우스 휠 |
@@ -63,14 +64,14 @@ npm run dev
 ```
 
 - `npm run build`로 정적 파일을 만든 뒤 `npm run preview`로 번들을 확인한다. `node tests/production.mjs`는 로컬 dist와 공개 사이트의 HTML, 모델, 렌더러, 경로와 출처 파일을 비교한다.
-- 시험은 파일별로 나눠 동시에 돌릴 수 있다. `route-a`, `route-b`, `route-c`가 29곳 사이의 모든 길을 실제 이동 함수로 걷는다. `stairs`는 계단마다 양방향으로 오르내리고, `reach`는 걸을 수 있는 바닥이 모두 팔정도에서 이어지는지 확인한다.
+- 시험은 파일별로 나눠 동시에 돌릴 수 있다. `route-a`, `route-b`, `route-c`가 29곳 사이의 모든 길을 실제 이동 함수로 걷는다. `stairs`는 계단마다 양방향으로 오르내리고, `reach`는 걸을 수 있는 바닥이 모두 팔정도에서 이어지는지 확인한다. `fly`는 빠르게 날아도 지붕을 뚫지 않는지, 어디서 내려도 길에 서는지 확인한다.
 - 개발 서버의 [29곳 도착 화면](http://localhost:5173/tests/route-views.html)에서 경사, 가림과 바닥을 한 번에 본다. `http://localhost:5173/tests/photo-views.html?at=x,y,z,방향,위아래,기울기&f=초점거리`로 사진과 같은 구도를 만든다. [10분 반복 측정](http://localhost:5173/tests/benchmark.html?seconds=600&mobile=1)은 탭을 전면에 둔 채 실행한다. 측정값은 해당 탭의 출력과 콘솔에서만 확인할 수 있다.
 - Chrome이 있는 환경에서 `npm install --prefix tests` 후 `node tests/mobile.cjs https://dongguk-world.vercel.app/ /tmp/dgu-mobile`로 캐시를 비운 첫 조작 시간, 터치, 확대, 가로 회전과 경로 안내를 점검한다. [시험 결과와 비교 화면](research/2026-12-14/README.md)에 기기 조건을 기록했다.
 
 ## 모델과 렌더러 수정
 
 1. 작업 전 [전체 평면과 높이](research/2026-12-31/campus.md), [팔정도와 명진관 기준](research/2026-12-31/README.md), [이전 조사](research/evidence.md)에서 날짜와 측정·추정 여부를 확인한다. 범위가 달라지면 근거와 결정 이유를 함께 갱신한다.
-2. 건물과 땅은 모두 Blender 5.2의 [파이썬 코드](modeling/blender/build.py)로 만든다. `npm run zones -- east`처럼 구역 이름을 주면 `public/assets`의 압축 모델과 `src`의 보행 자료를 함께 만들고 길찾기를 갱신한다. 이름을 빼면 일곱 구역을 세 개씩 동시에 만든다. 모양을 잡는 동안에는 `DRAFT=1 npm run zones -- --only-models east`로 음영 계산과 길찾기를 건너뛴다.
+2. 건물과 땅은 모두 Blender 5.2의 [파이썬 코드](modeling/blender/build.py)로 만든다. `npm run zones -- east`처럼 구역 이름을 주면 `public/assets`의 압축 모델과 `src`의 보행 자료를 함께 만들고 길찾기와 지붕 높이를 갱신한다. 이름을 빼면 일곱 구역을 세 개씩 동시에 만든다. 모양을 잡는 동안에는 `DRAFT=1 npm run zones -- --only-models east`로 음영 계산과 길찾기를 건너뛴다.
 
 | 구역 | 만드는 코드 | 내용 |
 | --- | --- | --- |
@@ -85,6 +86,8 @@ npm run dev
 3. 길과 계단, 건물 윤곽은 [layout.py](modeling/blender/layout.py) 한 곳에 있다. 길 위의 지붕과 담, 마당의 시설은 [passages.py](modeling/blender/passages.py)가 `south`, `north`, `east` 구역에 나눠 더한다. 재질은 [zones.js](src/zones.js)에 이름을 더하고, 되풀이하는 나무·차·가로등·게시판은 [props.py](modeling/blender/props.py), [cars.py](modeling/blender/cars.py), [furniture.py](modeling/blender/furniture.py)에 한 번만 만든 뒤 `kit.put`으로 놓는다. 이동·충돌 코드나 장소 목록만 바꿨을 때는 `npm run paths`를 실행한다.
 4. `npm run renderer`로 [C++ 렌더러](renderer/renderer.cpp)를 `public/assets/walk.wasm`에 다시 빌드한다. WebAssembly 대상이 포함된 clang 15 이상만 있으면 된다. [구현과 성능 제한](renderer/README.md)을 참고한다.
 5. 재질을 다시 압축할 때는 `python3 modeling/materials.py`로 원본을 받고 Poly Haven 체크섬을 대조한다. 이후 `npm install --prefix modeling`과 `npm run materials`를 실행한다. `mj_`로 시작하는 재질은 [textures.py](modeling/blender/textures.py)가 직접 그린다. 원본 재질 폴더는 Git에서 제외한다. [출처와 변경 사항](CREDITS.md)을 확인한다.
+
+[날기](src/fly.js)는 [roofs.mjs](modeling/roofs.mjs)가 모델에서 잰 1 m 간격의 지붕 높이(`roofs.bin`)를 보고 앞의 건물과 비탈을 미리 넘는다. 전봇대와 난간처럼 가는 것과 나무는 높이에 넣지 않았다. 모델만 바꿨을 때는 `npm run roofs`로 다시 잰다.
 
 ## 학생 캐릭터
 
