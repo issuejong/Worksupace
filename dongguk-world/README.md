@@ -8,9 +8,13 @@
 
 | [정각원](https://dongguk-world.vercel.app/#temple) | [혜화관 앞 큰길](https://dongguk-world.vercel.app/#hyehwa) | [혜화문](https://dongguk-world.vercel.app/#gate) |
 | --- | --- | --- |
-| ![돌계단 아래에서 본 정각원](research/2026-12-31/web/temple.jpg) | ![혜화관과 사회과학관 사이 큰길](research/2026-12-31/web/avenue.jpg) | ![혜화문 기둥과 막아 둔 차도](research/2026-12-31/web/hyehwa-gate.jpg) |
+| ![돌계단 아래에서 본 정각원](research/2026-12-31/web/temple.jpg) | ![혜화관과 사회과학관 사이 큰길의 동쪽 보도](research/2026-12-31/web/avenue.jpg) | ![오르막 보도에서 본 혜화문 기둥](research/2026-12-31/web/hyehwa-gate.jpg) |
 | [문화관](https://dongguk-world.vercel.app/#culture) | [만해관과 종각](https://dongguk-world.vercel.app/#law) | [학림관](https://dongguk-world.vercel.app/#haklim) |
 | ![이해랑예술극장 입구](research/2026-12-31/web/culture.jpg) | ![종각 옆에서 본 만해관](research/2026-12-31/web/law.jpg) | ![학림관 정면](research/2026-12-31/web/haklim.jpg) |
+| 헐떡고개 | 학림관 뒤 지붕 계단 | [체육관](https://dongguk-world.vercel.app/#gym) |
+| ![등나무 아치가 덮인 헐떡고개](research/2026-12-31/web/arbour.jpg) | ![돌담 마당에서 올려다본 학림관 뒤 계단](research/2026-12-31/web/haklim-rear.jpg) | ![흰 벽과 주황 기둥의 체육관](research/2026-12-31/web/gym.jpg) |
+| 명진관 동쪽 길 | 도서관 옆 계단 | 동우탑 |
+| ![은행이 있는 명진관 아래층 앞길](research/2026-12-31/web/hall-lane.jpg) | ![채광창 사이로 오르는 도서관 옆 계단](research/2026-12-31/web/library-side.jpg) | ![만해광장 계단에서 올려다본 동우탑](research/2026-12-31/web/dongwoo.jpg) |
 
 화면은 모두 이 웹에서 찍었다. 사진과 나란히 놓고 고친 과정은 [치수와 근거](research/2026-12-31/campus.md)에 적었다. 비교에 쓴 사진은 저작권 때문에 저장소에 넣지 않았다.
 
@@ -44,7 +48,9 @@
 
 - 신공학관 앞에서 도서관 뒤편으로 바로 내려가는 왼쪽 샛길은 없다. 도서관 정문 쪽으로 돌아가야 한다. [연결을 없앤 근거](research/evidence.md#신공학관-앞-왼쪽-갈림길-정정)
 - 정보문화관 P동을 관통하거나 앞마당에서 아래층으로 내려가는 길도 확인되지 않아 열지 않았다.
-- 로터스관 자리는 2026년 모습대로 공사장이고, 혜화문은 차가 다니지 못하게 막혀 있다.
+- 로터스관 자리는 2026년 모습대로 공사장이다. 혜화문 앞 광장은 화분으로 차를 막았고, 기둥은 오르막 중간에 있다.
+- 계단 42곳은 모두 양쪽 끝이 길과 이어진다. 등나무 아치가 덮인 헐떡고개, 학림관 뒤 지붕 계단, 정보문화관 쪽문, 구름다리, 법학관에서 혜화관으로 가는 지름길도 걸을 수 있다. 명진관 동쪽 아래층 앞길과 뒤뜰 오솔길, 도서관 옆 단, 만해광장 위 동우탑에도 갈 수 있다. [계단과 샛길의 자리](research/2026-12-31/campus.md#계단과-샛길)
+- 정문에서 경영관 마당으로 오르는 계단은 실제로는 건물 안에서 꺾여 올라간다. 이 웹은 한 자리에 바닥을 하나만 둘 수 있어 건물 옆으로 곧게 폈다.
 
 ## 실행과 검증
 
@@ -57,7 +63,7 @@ npm run dev
 ```
 
 - `npm run build`로 정적 파일을 만든 뒤 `npm run preview`로 번들을 확인한다. `node tests/production.mjs`는 로컬 dist와 공개 사이트의 HTML, 모델, 렌더러, 경로와 출처 파일을 비교한다.
-- 시험은 파일별로 나눠 동시에 돌릴 수 있다. `route-a`, `route-b`, `route-c`가 29곳 사이의 모든 길을 실제 이동 함수로 걷는다.
+- 시험은 파일별로 나눠 동시에 돌릴 수 있다. `route-a`, `route-b`, `route-c`가 29곳 사이의 모든 길을 실제 이동 함수로 걷는다. `stairs`는 계단마다 양방향으로 오르내리고, `reach`는 걸을 수 있는 바닥이 모두 팔정도에서 이어지는지 확인한다.
 - 개발 서버의 [29곳 도착 화면](http://localhost:5173/tests/route-views.html)에서 경사, 가림과 바닥을 한 번에 본다. `http://localhost:5173/tests/photo-views.html?at=x,y,z,방향,위아래,기울기&f=초점거리`로 사진과 같은 구도를 만든다. [10분 반복 측정](http://localhost:5173/tests/benchmark.html?seconds=600&mobile=1)은 탭을 전면에 둔 채 실행한다. 측정값은 해당 탭의 출력과 콘솔에서만 확인할 수 있다.
 - Chrome이 있는 환경에서 `npm install --prefix tests` 후 `node tests/mobile.cjs https://dongguk-world.vercel.app/ /tmp/dgu-mobile`로 캐시를 비운 첫 조작 시간, 터치, 확대, 가로 회전과 경로 안내를 점검한다. [시험 결과와 비교 화면](research/2026-12-14/README.md)에 기기 조건을 기록했다.
 
@@ -68,7 +74,7 @@ npm run dev
 
 | 구역 | 만드는 코드 | 내용 |
 | --- | --- | --- |
-| `ground` | [layout.py](modeling/blender/layout.py), [terrain.py](modeling/blender/terrain.py), [woods.py](modeling/blender/woods.py), [marks.py](modeling/blender/marks.py), [town.py](modeling/blender/town.py) | 도로와 비탈, 계단, 나무, 차선과 주차된 차, 주변 주택가 |
+| `ground` | [layout.py](modeling/blender/layout.py), [terrain.py](modeling/blender/terrain.py), [outdoor.py](modeling/blender/outdoor.py), [woods.py](modeling/blender/woods.py), [marks.py](modeling/blender/marks.py), [town.py](modeling/blender/town.py) | 도로와 비탈, 계단, 나무, 차선과 주차된 차, 주변 주택가 |
 | `plaza` | [plaza.py](modeling/blender/plaza.py), [myeongjin.py](modeling/blender/myeongjin.py), [monuments.py](modeling/blender/monuments.py), [flora.py](modeling/blender/flora.py) | 팔정도, 명진관, 조형물 |
 | `center` | [bongwan.py](modeling/blender/bongwan.py), [lawhall.py](modeling/blender/lawhall.py) | 본관, 법학관·만해관, 다향관 |
 | `south` | [library.py](modeling/blender/library.py), [science.py](modeling/blender/science.py), [engineering.py](modeling/blender/engineering.py), [wonheung.py](modeling/blender/wonheung.py) | 중앙도서관, 과학관, 상록원, 신공학관, 남산학사, 원흥관 |
@@ -76,7 +82,7 @@ npm run dev
 | `east` | [hyehwa.py](modeling/blender/hyehwa.py), [social.py](modeling/blender/social.py), [culture.py](modeling/blender/culture.py), [temple.py](modeling/blender/temple.py), [gates.py](modeling/blender/gates.py), [stadium.py](modeling/blender/stadium.py) | 혜화관, 사회과학관·경영관, 문화관, 학술관, 박물관, 정각원, 종각, 두 문, 대운동장, 조소실습장 |
 | `around` | [around.py](modeling/blender/around.py) | 남산, 시가지, 먼 산 |
 
-3. 길과 건물 윤곽은 [layout.py](modeling/blender/layout.py) 한 곳에 있다. 재질은 [zones.js](src/zones.js)에 이름을 더하고, 되풀이하는 나무·차·가로등은 [props.py](modeling/blender/props.py)와 [cars.py](modeling/blender/cars.py)에 한 번만 만든 뒤 `kit.put`으로 놓는다. 이동·충돌 코드나 장소 목록만 바꿨을 때는 `npm run paths`를 실행한다.
+3. 길과 계단, 건물 윤곽은 [layout.py](modeling/blender/layout.py) 한 곳에 있다. 길 위의 지붕과 담, 마당의 시설은 [passages.py](modeling/blender/passages.py)가 `south`, `north`, `east` 구역에 나눠 더한다. 재질은 [zones.js](src/zones.js)에 이름을 더하고, 되풀이하는 나무·차·가로등·게시판은 [props.py](modeling/blender/props.py), [cars.py](modeling/blender/cars.py), [furniture.py](modeling/blender/furniture.py)에 한 번만 만든 뒤 `kit.put`으로 놓는다. 이동·충돌 코드나 장소 목록만 바꿨을 때는 `npm run paths`를 실행한다.
 4. `npm run renderer`로 [C++ 렌더러](renderer/renderer.cpp)를 `public/assets/walk.wasm`에 다시 빌드한다. WebAssembly 대상이 포함된 clang 15 이상만 있으면 된다. [구현과 성능 제한](renderer/README.md)을 참고한다.
 5. 재질을 다시 압축할 때는 `python3 modeling/materials.py`로 원본을 받고 Poly Haven 체크섬을 대조한다. 이후 `npm install --prefix modeling`과 `npm run materials`를 실행한다. `mj_`로 시작하는 재질은 [textures.py](modeling/blender/textures.py)가 직접 그린다. 원본 재질 폴더는 Git에서 제외한다. [출처와 변경 사항](CREDITS.md)을 확인한다.
 
