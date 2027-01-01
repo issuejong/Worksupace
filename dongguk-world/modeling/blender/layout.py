@@ -282,7 +282,7 @@ shape('gate stair foot', 'mj_path', [(255.6, 105.2), (264.6, 103.9), (264, 101.4
 shape('hall garden', 'soil', [(-31.4, 69.3), (31.4, 69.3), (31.4, 84.4), (27, 84.4), (27, 89.4), (-31.4, 89.4)], y=2.55, level='science', walk=False, draw='grass')
 # Trodden path through the garden behind Myeongjingwan, on the public map and in the aerial view, and the paved walk from its
 # west end along the science building to Sangnokwon.
-shape('garden path', 'trail', strip([(-28.2, 90), (-28.1, 84.3), (-25.3, 82.3), (-7.1, 82.2), (-4.7, 78.5), (.4, 77.9), (6.3, 78), (10.9, 81.2), (17, 81.2), (17.8, 90)], -.8, .8), y=2.565, level='science')
+shape('garden path', 'trail', strip([(-28.2, 90), (-28.1, 84.3), (-25.3, 82.3), (-7.1, 82.2), (-4.7, 78.5), (.4, 77.9), (6.3, 78), (10.9, 81.2), (17, 81.2), (17.8, 90)], -.8, .8), y=2.55, level='science')
 shape('garden link', 'mj_court', [(-31.4, 82.3), (-28.9, 82.3), (-27.6, 83.2), (-28.4, 84.6), (-31.4, 84)], y=2.56, level='science')
 shape('science west walk', 'stepstone', [(-31.6, 121), (-27.5, 119.4), (-27.5, 97.4), (-28.6, 96), (-30.6, 97.8), (-31.4, 100.4)], [[(-29.5, 121, 2.92), (-29.3, 97, 2.72)]], rail=False)
 shape('hyehwa lawn', 'grass', [(171, -34), (189, -33), (187.5, -20), (187.5, 2), (178, 8), (171, 6)], y=-17.35, lift=.1, walk=False, draw='grass')
