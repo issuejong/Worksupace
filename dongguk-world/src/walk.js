@@ -83,7 +83,8 @@ export function place(x,z){
   if(area)return area.title
   if(Math.hypot(x+16.4,z-4.6)<5.2)return '건학 120주년 축시비'
   if(Math.hypot(x,z+18.3)<12)return '코끼리상'
-  return '팔정도'
+  const away=s=>Math.hypot(s.x-x,s.z-z)
+  return Math.hypot(x,z)<60?'팔정도':stops.reduce((a,b)=>away(b)<away(a)?b:a).title
 }
 // Offset along camera right in proportion to the boom length. Use the
 // same ray for obstruction tests and rendering, including portrait screens.

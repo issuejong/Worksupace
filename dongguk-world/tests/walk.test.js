@@ -21,6 +21,9 @@ test('모든 시작 위치에서 충돌 없이 진입하고 위치 표시와 시
     }
   }
 })
+test('팔정도에서 멀리 떨어진 길은 가까운 장소의 이름으로 나온다',()=>{
+  for(let x=-260;x<340;x+=4)for(let z=-280;z<320;z+=4)if(deckY(x,z)!==null&&Math.hypot(x,z)>=60)assert.notEqual(place(x,z),'팔정도',x+', '+z)
+})
 test('Blender에서 내보낸 구역은 인덱스와 법선, 잎 카드가 모두 유효하다',()=>{
   const files=readdirSync('public/assets').filter(f=>/^(plaza|around|center|ground|south|north|east)\.bin$/.test(f)).map(f=>f.slice(0,-4))
   assert.ok(files.length)
