@@ -5,6 +5,7 @@ import math
 from facade import curtain, edges, glazing, pane, parapet, reveal
 from kit import Kit, frame
 from layout import FOOT
+from outdoor import railing
 from terrain import ground
 
 G, COURT, H = -17.3, -20.9, 4.05
@@ -122,5 +123,20 @@ def build():
     k.walk.wall(pts[:-3] + [(258.5, 45), (230.6, 45), (230.6, 41.6), (219.4, 41.6), (219.4, 24.2), (216, 24.2)], TOP)
     for s in range(4):
         k.walk.floor([(215.6 + s * .36, 24.2), (230.6, 24.2), (230.6, 45.4 - s * .36), (215.6 + s * .36, 45.4 - s * .36)], G + .15 * (s + 1))
+    # Ramp with steel rails beside the steps.
+    a, b, c, d, y = 211.4, 216.7, 25.2, 26.8, g.y(211.2, 26, G)
+    k.quad('granite', (a, y + .01, c), (a, y + .01, d), (b, G + .6, d), (b, G + .6, c))
+    for z in (c, d):
+        k.poly('granite', [(a, y - .2, z), (b, y - .2, z), (b, G + .6, z), (a, y + .01, z)])
+        railing(k, [(a + .1, y, z), (b, G + .6, z)], .95, 'alu', 1.7, 1)
+        k.walk.wall([(a, z - .05), (b, z - .05), (b, z + .05), (a, z + .05)], G + 1.5)
+    k.walk.floor([(a, c), (b, c), (b, d), (a, d)], [y + .01, G + .6, G + .6, y + .01])
+    # Two beds of rough stone around trees beside the avenue.
+    for z in (56, 62.7):
+        y = g.y(199.5, z, G)
+        for x0, x1, z0, z1 in ((198.4, 200.9, z - 1.5, z - 1.2), (198.4, 200.9, z + 1.2, z + 1.5), (198.4, 198.7, z - 1.2, z + 1.2), (200.6, 200.9, z - 1.2, z + 1.2)):
+            k.box('ledgestone', x0, x1, y - .2, y + .46, z0, z1, skip='b')
+        k.sheet('soil', [(198.6, z - 1.3), (200.7, z - 1.3), (200.7, z + 1.3), (198.6, z + 1.3)], y + .38)
+        k.walk.block(198.4, 200.9, z - 1.5, z + 1.5, y + .5)
     k.walk.draw('building', pts)
     return k

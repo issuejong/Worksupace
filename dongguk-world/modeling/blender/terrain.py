@@ -372,10 +372,11 @@ class Ground:
         for s in layout.STANDS:
             # A plane from below the field at the front to just under the last row behind.
             rows = Stand(s)
+            steep = .65 if any(entry for *_, entry in s['aisles']) else 9.      # steps that start on the field lie lower
             for k in np.nonzero(self.under & within(c[:, 0], c[:, 1], rows.outline))[0]:
                 for j, a in enumerate(self.t[k].tolist()):
                     far = math.dist(self.v[a], rows(rows.near(*self.v[a]), 0.))
-                    self.h[k, j] = s['foot'] - .3 if far < .05 else float(np.interp(far, rows.depth[1:], rows.level)) - .15
+                    self.h[k, j] = s['foot'] - .3 if far < .05 else min(float(np.interp(far, rows.depth[1:], rows.level)), s['foot'] + far * steep) - .15
         for s in layout.STEPS:
             if not s['hole']:
                 continue
@@ -427,9 +428,13 @@ def surface(k, g):
         p = [(float(g.v[a][0]), float(y), float(g.v[a][1])) for a, y in zip(t, h)]
         if (p[1][0] - p[0][0]) * (p[2][2] - p[0][2]) - (p[2][0] - p[0][0]) * (p[1][2] - p[0][2]) > 0:
             p.reverse()
+        # Faces that dip below a building or stand up like a kerb keep their own corners, or they would tilt the paving beside them.
+        (ux, uy, uz), (vx, vy, vz) = (tuple(c - d for c, d in zip(q, p[0])) for q in p[1:])
+        nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
+        apart = bool(under), mat not in FACE and abs(ny) < .5 * math.sqrt(nx * nx + ny * ny + nz * nz)
         f = []
         for q in p:
-            key = tuple(round(c, 3) for c in q)
+            key = *(round(c, 3) for c in q), apart
             if key not in at:
                 at[key] = len(verts)
                 verts.append(q)

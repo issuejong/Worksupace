@@ -155,6 +155,7 @@ def dormitory(k):
     L = math.dist(SLANT[3], SLANT[0])
     y = STREET
     k.bar('granite', fr, -1.2, L + .8, y - 2, y + 4.5, 0, 1.5)
+    k.walk.wall([fr(a, 0, d)[::2] for a, d in ((-1.2, 1.5), (L + .8, 1.5), (L + .8, 0), (-1.2, 0))], y + 4.5)
     for i in range(6):
         k.bar('darkgranite', fr, -1.22, 4.6, y + .15 + i * .74, y + .52 + i * .74, 1.48, 1.52)
         k.bar('darkgranite', fr, L - 3.6, L + .82, y + .15 + i * .74, y + .52 + i * .74, 1.48, 1.52)

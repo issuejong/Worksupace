@@ -45,6 +45,10 @@ class Road:
 
 
 ROADS = {n: Road(getattr(layout, n)) for n in ('NORTH', 'HILL', 'UPPER', 'BACK', 'WEST', 'SOUTH', 'CROSS', 'AVENUE', 'GATE', 'RIDGE')}
+# Open sides of the two rows of bays below Sangnokwon, the outer edge of the red margin and the lane beside Myeongjingwan.
+ROADS.update({n: Road([(x, z, 0) for x, z in line]) for n, line in dict(
+    BAYS_W=[(-49.2, 100.9), (-49.1, 105.6), (-47.8, 111), (-45.4, 115.8), (-43.5, 123), (-42.9, 126), (-42.9, 147)], BAYS_E=[(-41.9, 93.4), (-41.3, 100), (-39.4, 117)],
+    MARGIN=[(-46.72, 45.8), (-47.2, 47.4), (-47.2, 84.4), (-46.6, 86.2), (-44.8, 87), (-36.8, 87)], HALL=[(49.1, 54), (49., 84), (48.6, 97), (48.4, 108)]).items()})
 
 
 class Painter:
@@ -321,12 +325,35 @@ def back(p):
 
 
 def west(p):
-    p.bays('WEST', 76.4, 10, 2.42, -2.3, -6.6, 'kkwg.wwkgw', kinds='ususususvs')
-    p.bays('WEST', 95.4, 14, 2.44, 3.1, 7.9, '..w..wwk..k..g', kinds='..s..uss..u..s')
-    p.line('WEST', [(79, 5.9), (90, 5.6), (95.4, 3.3)])
+    p.bays('BAYS_E', 0, 10, 2.38, 0, -4.7, 'kkwg.wwkgw', kinds='ususususvs')
+    p.bays('BAYS_W', 0, 2, 2.2, 0, 4.7, 'kw', kinds='us')
+    p.bays('BAYS_W', 9.9, 15, 2.46, 0, 4.7, 'wwkkwn.wwk..k.s', kinds='sshsususs..u..v')
+    for z0, z1, x0, x1 in ((90.3, 93.3, -41.9, -37.2), (98.3, 100.8, -53., -49.2)):      # bays for disabled visitors
+        for a, b in (((x0, z0), (x1, z0)), ((x1, z0), (x1, z1)), ((x1, z1), (x0, z1)), ((x0, z1), (x0, z0))):
+            l = math.dist(a, b)
+            v = (-(b[1] - a[1]) / l * .05, (b[0] - a[0]) / l * .05)
+            p.patch('chalk', (a[0] - v[0], a[1] - v[1]), (b[0] - v[0], b[1] - v[1]), (b[0] + v[0], b[1] + v[1]), (a[0] + v[0], a[1] + v[1]))
+        m, n, h = (x0 + x1) / 2, (z0 + z1) / 2, p.y((x0 + x1) / 2, (z0 + z1) / 2)
+        p.k.sign('♿', (m, h + .03, n), 90, 1.3, 1.5, '#e9ebea', lie=True)
+    for i in range(4):                                 # kept free in front of the stairs down to the woods
+        p.patch('chalk', (-53.2 + i * 1.1, 105.9), (-53. + i * 1.1, 105.9), (-52.3 + i * 1.1, 107.9), (-52.5 + i * 1.1, 107.9))
+    p.line('WEST', [(26.4, 1.), (61, 1.), (69.6, .9), (77.4, .6)])
+    p.line('MARGIN', [(0, 0), (52.6, 0)], 'yellow')
     r = ROADS['WEST']
     for a, b, c, d in ((18, 21, -1.5, -1.38), (18, 21, 3.3, 3.42), (18, 18.12, -1.5, 3.4), (20.9, 21, -1.5, 3.4), (19.45, 19.55, -1.2, 3.1)):
         p.patch('playgreen', r(a, c), r(b, c), r(b, d), r(a, d))
+
+
+def hall(p):
+    """Lane on the lower floor of Myeongjingwan: an edge line along the bank and the cars left there."""
+    p.line('HALL', [(0, 0), (54, 0)])
+    for x, z, turn, kind, c in ((48., 74.6, math.pi, 'hatch', 'w'), (46.7, 81.2, math.pi, 'sedan', 'k'), (42.9, 105.6, math.pi, 'suv', 'w'), (45.3, 105.4, math.pi, 'sedan', 'w')):
+        p.car(kind, x, z, turn, TONE[c])
+    for i in range(7):                                 # bays behind the hall, on the level of its terrace
+        p.patch('chalk', (27.6 + i * 2.42, 86.2), (27.7 + i * 2.42, 86.2), (27.7 + i * 2.42, 90.5), (27.6 + i * 2.42, 90.5))
+    p.patch('chalk', (27.6, 90.4), (42.2, 90.4), (42.2, 90.5), (27.6, 90.5))
+    for x, kind, c in ((28.9, 'sedan', 's'), (31.3, 'suv', 'k'), (33.7, 'sedan', 'k'), (36.1, 'suv', 'w'), (40.9, 'van', 'w')):
+        p.car(kind, x, 88.3, math.pi, TONE[c])
 
 
 def plaza(p):
@@ -380,17 +407,17 @@ def street(p):
                     break
             u = ROADS[road].way(s)
             stand(kind, x, z, math.atan2(-u[1], u[0]) + (math.pi if o > 0 else 0) if kind == 'mast' else math.atan2(-u[1], u[0]), .2)
-    for x, z, b in ((204.6, -20, 90), (204.6, -4, 90), (204.6, 12, 90), (186.6, -10.4, 90), (186.6, -16, 90), (180, 7, 180), (184.6, 31.4, 20), (208, 53.6, 200), (174, 66, 180), (179, 66, 180), (120.4, 38.4, 250)):
+    for x, z, b in ((206.1, -22, 90), (206.3, 1.4, 90), (206.3, 12, 90), (186.6, -10.4, 90), (186.6, -16, 90), (180, 7, 180), (184.6, 31.4, 20), (208, 53.6, 200), (174, 66, 180), (179, 66, 180), (120.4, 38.4, 250)):
         a = math.radians(b)
         stand('bench', x, z, a, .7)
-    for x0, z0, x1, z1, n in ((202, 27.6, 202, 34, 5), (189.6, 28.4, 189., 34.4, 4), (-113.6, -57.2, -108.6, -50.6, 5)):
+    for kind, x0, z0, x1, z1, n in (('guard', 201.4, 27.4, 200.6, 34, 5), ('guard', 189.6, 28.4, 189., 34.4, 4), ('bollard', -113.6, -57.2, -108.6, -50.6, 5)):
         for i in range(n):
             t = i / (n - 1)
-            stand('bollard', x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, 0, .1)
+            stand(kind, x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, 0, .1)
 
 
 def build():
     p = Painter()
-    for part in (south, avenue, gate, cross_road, north, upper, back, west, plaza, ridge, street):
+    for part in (south, avenue, gate, cross_road, north, upper, back, west, hall, plaza, ridge, street):
         part(p)
     return p.k

@@ -125,37 +125,128 @@ def boulder(k, x, z, y, w, d, h, seed, mat='poemstone', turn=0., slim=1.):
 
 
 def poem(k):
-    """Poem stone of Han Yong-un among pines, granite benches on both sides."""
+    """Poem stone of Han Yong-un in the middle of a small square among pines, with granite benches round it, as in a walking
+    video of November 2024. The place is read from the aerial view."""
     g = ground()
-    ax, az = -47., -54.
-    bx, bz = -59.5, -71.5
-    l = math.dist((ax, az), (bx, bz))
-    u = ((bx - ax) / l, (bz - az) / l)
+    x, z = -57.5, -65.6
+    u = (-.581, -.814)                             # the way visitors walk in
     n = (-u[1], u[0])
-    at = lambda s, o: (ax + u[0] * s + n[0] * o, az + u[1] * s + n[1] * o)
-    x, z = at(l - 3.6, 0)
-    y = g.y(x, z, -1.4)
+    y = g.y(x, z, -1.3)
     turn = math.atan2(-u[0], -u[1])
-    k.lathe('granite', x, z, [(1.6, y - .3), (1.6, y + .16), (0, y + .16)], 26)
-    k.walk.floor([(x + 1.6 * math.cos(i * math.tau / 14), z + 1.6 * math.sin(i * math.tau / 14)) for i in range(14)], y + .16)
-    boulder(k, x, z, y + .14, 1.5, .8, 3.6, 7, 'poemstone', turn)
+    k.lathe('greygranite', x, z, [(1.55, y - .3), (1.55, y + .07), (1.3, y + .08), (1.3, y + .17), (0, y + .17)], 30)
+    k.walk.floor([(x + 1.5 * math.cos(i * math.tau / 14), z + 1.5 * math.sin(i * math.tau / 14)) for i in range(14)], y + .1)
+    boulder(k, x, z, y + .14, 1.65, .85, 3.6, 7, 'poemstone', turn)
     k.walk.post(x, z, 1.05)
-    fx, fz = x - u[0] * .5, z - u[1] * .5
-    k.sign('萬|海|韓|龍|雲|詩|碑', (fx, y + 2.0, fz), math.degrees(turn), .5, 2.7, '#2c2925')
-    for o in (-2.6, 2.6):
-        for i in range(7):
-            s = 2.4 + i * 2.35
-            a, b = at(s, o), at(s + 2.2, o)
-            fr = frame(a[0], a[1], b[0] - a[0], b[1] - a[1])
-            yy = g.y(*at(s + 1.1, o * .75), y)
-            k.bar('granite', fr, 0, 2.2, yy - .4, yy + .42, -.28, .28, back=True)
-            if i % 2:
-                k.bar('darkgranite', fr, .2, 1.1, yy + .42, yy + .68, -.26, .24, back=True)
-            k.walk.wall([at(s, o - .3), at(s + 2.2, o - .3), at(s + 2.2, o + .3), at(s, o + .3)], yy + .7)
-    for s in (0, 1, 2):
-        a = at(l - .7, -1.7 + s * 1.7)
-        k.box('granite', a[0] - .6, a[0] + .6, y - .3, y + .5, a[1] - .4, a[1] + .4, skip='b')
-        k.walk.block(a[0] - .6, a[0] + .6, a[1] - .4, a[1] + .4, y + .5)
+    k.sign('萬|海|韓|龍|雲|詩|碑', (x - u[0] * .52, y + 2.0, z - u[1] * .52), math.degrees(turn), .5, 2.7, '#2c2925')
+    # Darker bands across the slabs.
+    on = lambda p: lambda a, b: g.y(a, b, y) + .008
+    for (a, b), (c, d) in (((-44.6, -50), (-45.9, -54.4)), ((-48.4, -51), (-48.2, -56.9)), ((-51.4, -54), (-50, -59.5)), ((-53.1, -57.5), (-51.5, -61.8)), ((-55.6, -61.4), (-53.3, -64.5)), ((-61.6, -65), (-59.2, -65.5)),
+                             ((-61.5, -68.8), (-58.6, -67)), ((-56, -67), (-55.4, -68.8)), ((-62.4, -71), (-59, -72.8))):
+        l = math.dist((a, b), (c, d))
+        p, q = -(d - b) / l * .32, (c - a) / l * .32
+        k.sheet('greygranite', [(a + p, b + q), (c + p, d + q), (c - p, d - q), (a - p, b - q)], on(None))
+
+    def seat(line, w, h, mat='granite', top=None):
+        for p, q in zip(line, line[1:]):
+            base = min(g.y(*p, y), g.y(*q, y))
+            k.bar_line(mat, (p[0], base - .3, p[1]), (q[0], base - .3, q[1]), w, h + .3)
+            l = math.dist(p, q)
+            o = (-(q[1] - p[1]) / l * w / 2, (q[0] - p[0]) / l * w / 2)
+            if top:
+                k.quad(top, (p[0] - o[0], base + h, p[1] - o[1]), (q[0] - o[0], base + h, q[1] - o[1]), (q[0] + o[0], base + h + .3, q[1] + o[1]), (p[0] + o[0], base + h + .3, p[1] + o[1]))
+                k.quad(mat, (p[0] + o[0], base + h, p[1] + o[1]), (q[0] + o[0], base + h, q[1] + o[1]), (q[0] + o[0], base + h + .3, q[1] + o[1]), (p[0] + o[0], base + h + .3, p[1] + o[1]))
+            k.walk.wall([(p[0] - o[0], p[1] - o[1]), (q[0] - o[0], q[1] - o[1]), (q[0] + o[0], q[1] + o[1]), (p[0] + o[0], p[1] + o[1])], base + h + .2)
+    seat([(-52.6, -56.6), (-53.6, -58.6), (-55.8, -61), (-59.4, -61.5), (-61.4, -64.4), (-61.2, -68.6)], .55, .44)
+    seat([(-57.9, -71.9), (-54.9, -68.4), (-53.5, -64.9), (-51.4, -61.5)], .6, .34, 'greygranite', 'darkgranite')
+    for a, b, w, h in ((-60.4, -71.2, 1.7, .44), (-62, -72.2, 1.7, .44), (-60.5, -73.4, 2.1, .86)):
+        k.add(seat_block(a, b, g.y(a, b, y), w, h), a, b, math.degrees(math.atan2(n[1], n[0])))
+    # Name in standing letters beside the entrance, bins and a low lamp.
+    a, b = -44.3, -53.9
+    h = g.y(a, b, -.8)
+    k.sign('만해동산', (a, h + 1.02, b), 45, 2.5, .62, '#fbfbf9')
+    k.add(name_rest(a, b, h), a, b, -45)
+    for a, b in ((-46.9, -50.6), (-46.4, -55.6)):
+        h = g.y(a, b, -.9)
+        k.lathe('boardgrey', a, b, [(.19, h), (.19, h + .62), (.16, h + .64), (0, h + .6)], 14)
+        k.walk.post(a, b, .2, h + .7)
+    a, b = -52.1, -54.6
+    h = g.y(a, b, -1.1)
+    k.lathe('steel', a, b, [(.07, h), (.05, h + 3.), (.3, h + 3.02), (.32, h + 3.08), (0, h + 3.16)], 12)
+    k.walk.post(a, b, .08, h + 3)
+
+
+def dongwoo(k):
+    """Dongwoo tower of 1960 for the students who fell in the April revolution: two tall curved slabs that face each other,
+    above the steps from the square. After a press photograph of 2012 and the aerial view."""
+    g = ground()
+    b = math.radians(21)                           # bearing it faces, down the steps
+    f, r = (math.sin(b), math.cos(b)), (math.cos(b), -math.sin(b))
+    cx, cz = -146.75, -146.1
+    y = g.y(cx, cz, -8.35)
+    at = lambda a, o: (cx + f[0] * a + r[0] * o, cz + f[1] * a + r[1] * o)      # a in front, o to the right of someone facing it
+    k.lathe('granite', cx, cz, [(1.95, y - .2), (1.95, y + .18), (1.65, y + .2), (1.65, y + .44), (0, y + .44)], 32)
+
+    def P(t, q, h):
+        """Point on the curve, t radians from its back and q metres from the middle."""
+        x, z = at(-q * math.cos(t), q * math.sin(t))
+        return x, y + h, z
+    top = lambda t: 5.7 + .5 * abs(t) / math.radians(80)
+    level = lambda t, j: .44 + (top(t) - .44) * j / 8
+    for s in (-1, 1):
+        ring = [s * math.radians(9 + 71 * i / 9) for i in range(10)]
+        for t, u in zip(ring, ring[1:]):
+            for q in (1.16, 1.36):
+                for j in range(8):                 # courses of slabs
+                    k.quad('granite', P(t, q, level(t, j)), P(u, q, level(u, j)), P(u, q, level(u, j + 1)), P(t, q, level(t, j + 1)))
+            k.quad('granite', P(t, 1.16, top(t)), P(u, 1.16, top(u)), P(u, 1.36, top(u)), P(t, 1.36, top(t)))
+        for t in (ring[0], ring[-1]):
+            k.quad('granite', P(t, 1.16, .44), P(t, 1.36, .44), P(t, 1.36, top(t)), P(t, 1.16, top(t)))
+        for h, l, e in ((3.35, 24, .5), (3.6, 34, .25), (3.9, 20, .75), (4.15, 12, .95)):      # bronze boughs from the gap
+            k.tube('bronze', [P(s * math.radians(4), 1.2, h), P(s * math.radians(9), 1.1, h + .06), P(s * math.radians(l * .6), 1.08, h + e * .5), P(s * math.radians(l), 1.1, h + e)], [.06, .055, .04, .015], 6)
+    k.tube('bronze', [P(math.radians(-9), 1.25, 5.25), P(math.radians(9), 1.25, 5.25)], .05, 6)
+    k.walk.post(cx, cz, 1.7)
+
+    def fr(x, h, d):
+        u, v = at(1.5 + d, x)
+        return u, h, v
+    k.bar('granite', fr, -.8, .8, y, y + .78, 0, .34, back=True)
+    k.sign('東友塔', fr(0, y + .45, .36), math.degrees(b), 1., .34, '#2f2c28')
+    k.bar('granite', fr, -2.5, -1.95, y, y + 1.15, -.1, .45, back=True)
+    u, v = at(1.68, -2.22)
+    k.lathe('bronze', u, v, [(.2, y + 1.15), (.25, y + 1.3), (.2, y + 1.46), (.08, y + 1.52), (.13, y + 1.66), (.12, y + 1.78), (0, y + 1.86)], 12)
+    k.walk.post(u, v, .42, y + 1.9)
+    # Rough stones and azaleas on both sides of the steps.
+    rnd = random.Random(419)
+    for s in (-1, 1):
+        for i in range(6):
+            x, z = at(4.6 + rnd.uniform(0, 1.), s * (2.3 + i * .95) + .2)
+            h = g.y(x, z, FIELD)
+            if (g.at(x, z) or ('', ''))[1] == 'wood':
+                boulder(k, x, z, h - .35, rnd.uniform(.9, 1.3), rnd.uniform(.6, .9), rnd.uniform(.9, 1.5), 900 + i * 2 + (s > 0), 'quarry', b + rnd.uniform(-.3, .3), .5)
+                x, z = at(3.5 + rnd.uniform(0, .5), s * (2.3 + i * .95))
+                k.put(('bush_a', 'bush_b')[i % 2], x, g.y(x, z, FIELD) - .1, z, i, rnd.uniform(.6, .8), (1., .95, .72))
+    # Grit box among the rocks beside the road.
+    x, z = -158.6, -114.6
+    h = g.y(x, z, -17)
+    k.box('yellow', x - .4, x + .4, h - .2, h + .7, z - .3, z + .3, skip='b')
+    k.box('yellow', x - .44, x + .44, h + .7, h + .78, z - .34, z + .34, skip='b')
+
+
+def seat_block(x, z, y, w, h):
+    k = Kit()
+    k.box('granite', x - w / 2, x + w / 2, y - .3, y + h, z - .4, z + .4, skip='b')
+    k.walk.block(x - w / 2, x + w / 2, z - .4, z + .4, y + h)
+    return k
+
+
+def name_rest(x, z, y):
+    """Thin frame that carries standing letters."""
+    k = Kit()
+    for h in (.62, 1.12):
+        k.box('dark', x - 1.25, x + 1.25, y + h, y + h + .04, z - .05, z - .01)
+    for o in (-1.1, 0, 1.1):
+        k.box('dark', x + o - .02, x + o + .02, y - .2, y + 1.3, z - .06, z - .02)
+    return k
 
 
 def back_gate(k):
@@ -189,10 +280,8 @@ def back_gate(k):
     # Banners on the wall of river stones above the stairs.
     w = Way([(a, b, h + 3.1) for a, b, h in layout.STONES])
     for s, wide, up, tall, text, ink, back in ((w.length - 15.6, 3.4, -1.05, .62, '대학원 신입생 모집', '#ffffff', '#d8703a'), (w.length - 9.6, 4.6, -1.0, .5, '현장실습 설명회', '#23356b', '#eceff2'), (w.length - 9.6, 4.6, -1.58, .5, '학술 세미나', '#4a3a66', '#dfe27a')):
-        a, b = w(s - .4), w(s + .4)
-        u = math.atan2(-(b[0] - a[0]), b[2] - a[2])
         x, h, z = w(s, .09, up)
-        k.sign(text, (x, h, z), round(math.degrees(math.atan2(-(b[2] - a[2]), b[0] - a[0])) + 180, 1), wide, tall, ink, back)
+        k.sign(text, (x, h, z), round(math.degrees(w.bearing(s)) - 90, 1), wide, tall, ink, back)
     k.box('panel_grey', -155.6, -155.2, y - .2, y + 1.55, -251., -250.6, skip='b')   # light post on the apron
     k.box('lamp', -155.61, -155.19, y + 1.32, y + 1.46, -251.01, -250.59)
     k.walk.post(-155.4, -250.8, .3, y + 1.5)
@@ -214,5 +303,6 @@ def build():
     stage(k)
     surroundings(k)
     poem(k)
+    dongwoo(k)
     back_gate(k)
     return k

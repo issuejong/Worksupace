@@ -27,18 +27,21 @@ def science(k):
             up = (y - YARD) / PITCH
             for j in range(n):
                 m = L * (j + .5) / n
-                if end and not (j in (0, n - 1) and up >= 0):
+                if end and not (j in (0, n - 1) and up >= (2 if z0 == z1 == 127.5 else 1 if x0 == x1 == -27.5 else 0)):
                     continue
                 if up >= 2:                          # upper floors: two narrow windows between fins
                     holes += [(m - 1.5, m - .28, y + 1.15, y + 2.75), (m + .28, m + 1.5, y + 1.15, y + 2.75)]
                 else:
                     holes.append((m - 1.35, m + 1.35, y + (.95 if up >= 0 else 1.3), y + 2.85))
+        if x0 == x1 == -27.5:                        # row of barred windows beside the walk to Sangnokwon, a door near its end
+            at = lambda z: (z - z0) * (1 if z1 > z0 else -1)
+            holes += [(at(z) - .55, at(z) + .55, YARD + .95, YARD + 2.65) for z in (100.4 + i * 1.72 for i in range(12))]
         base = floors[0] - 5
         k.wall('whitewall', fr, 0, L, base, roof + .3, holes, cell=5.)
         for a, b, c, d in holes:
             reveal(k, fr, a, b, c, d, -.18, 'whitewall')
             glazing(k, fr, a, b, c, d, 2 if b - a < 2 else 4, (c + (d - c) * .32,), -.18, 'glass', 'steel', .05, .06, 1)
-            if north and c < YARD + 2:              # iron bars on the ground floor
+            if (north or x0 == x1 == -27.5) and c < YARD + 2:              # iron bars on the ground floor
                 for q in range(int((b - a) / .16)):
                     k.bar('iron', fr, a + .08 + q * .16, a + .1 + q * .16, c, d, -.06, -.04)
         # Ledges all round, fins on the two upper floors.
@@ -58,6 +61,20 @@ def science(k):
                 k.tube('downpipe', [fr(x, base + 2, .9), fr(x, roof + .7, .9)], .07, 6, cap=False)
                 for y in floors[2:]:
                     k.bar('downpipe', fr, x - .1, x + .1, y - .2, y - .14, .75, .98)
+    # Open galleries with railings across the east end.
+    fr, L = frame(40.5, 118, 0, -1), 20.7
+    for n in range(1, 5):
+        y = YARD + n * PITCH
+        k.bar('whitewall', fr, -.3, L + .6, y - .34, y + .04, 0, 2.)
+        if n < 4:
+            for h in (.35, .68, 1.02):
+                k.tube('alu', [fr(.1, y + h, 0), fr(.1, y + h, 1.9), fr(L + .4, y + h, 1.9), fr(L + .4, y + h, 0)], .025, 5, cap=False)
+            for i in range(14):
+                x = .1 + i * (L + .3) / 13
+                k.tube('alu', [fr(x, y, 1.9), fr(x, y + 1.02, 1.9)], .022, 4, cap=False)
+            k.bar('charcoal', fr, L - 3.4, L - 2.4, y + .04, y + 2.2, 0, .04)
+    for x in (.1, L * .36, L * .7, L + .3):
+        k.bar('whitewall', fr, x - .12, x + .12, -1, roof, 1.7, 1.94)
     parapet(k, pts, roof, .75, .3, 'whitewall', 'roofleaf')
     k.box('roofgreen', 30.6, 39.9, roof, roof + .05, 98.2, 109.6, skip='b')
     k.box('whitewall', 8.4, 14.6, roof, roof + 3.1, 101.4, 109.8, skip='b')

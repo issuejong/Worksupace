@@ -76,16 +76,41 @@ def main_hall(k):
             k.bar('panel_white', fr, -.4, L + .4, G + 3.6, G + 4.3, -.5, .5)
     k.sheet('roofwhite', cafe, G + 4.28)
     k.sign('HOLLYS', (160.8, G + 3.96, 66.16), 0, 2.6, .5, '#b3121b')
-    for x0, x1, z0, z1 in ((177, 181.4, -16.8, -4), (205.4, 209.8, -16.8, -4)):
+    for x0, x1, z0, z1 in ((177, 181.4, -16.8, -4),):
         k.box('exposed', x0 - .5, x1 + .5, G + 2.9, G + 3.35, z0 - .5, z1 + .5)
         k.box('exposed', x0, x1, G - .3, G + 2.9, z0, z0 + 3.4, skip='tb')
         for fr, L in ((frame(x1, z1, 0, -1), z1 - z0 - 3.4), (frame(x0, z0 + 3.4, 0, 1), z1 - z0 - 3.4), (frame(x0, z1, 1, 0), x1 - x0)):
             glazing(k, fr, 0, L, G + .1, G + 2.9, max(2, round(L / 1.5)), (G + 2.2,), 0, 'glass', 'alu', .07, .08, 2)
         k.walk.block(x0, x1, z0, z1, G + 3.4)
+    underground(k)
     k.walk.wall(pts, TOP)
     k.walk.wall(cafe, G + 4.3)
     k.walk.draw('building', pts)
     k.walk.draw('building', cafe)
+
+
+def underground(k):
+    """Concrete head of the stairs to the underground hall, across the avenue: a corner cut out behind red and white pillars."""
+    x0, x1, z0, z1, m = 206.1, 210.1, -17., -8.6, -12.4
+    k.box('exposed', x0, x1, G + 3.1, G + 4.4, z0, z1)
+    k.box('exposed', x0 + 1.9, x1, G - .4, G + 3.1, z0, z1, skip='tb')
+    k.box('exposed', x0, x0 + 1.9, G - .4, G + 3.1, m, z1, skip='tb')
+    fr = frame(x0 + 1.9, z0, 0, 1)
+    glazing(k, fr, 1.2, 3.6, G + .1, G + 2.5, 2, (G + 2.1,), .04, 'glass_teal', 'greysteel', .08, .08)
+    for z, mat in ((-16.75, 'vermilion'), (-16.3, 'panel_white'), (-15.5, 'redpanel'), (-15.05, 'vermilion'), (-14.6, 'panel_white'), (-13.8, 'redpanel')):
+        k.lathe(mat, x0 + .28, z, [(.15, G - .2), (.15, G + 3.1)], 14)
+    k.box('glass_teal', x0 + .4, x1 - .4, G + 4.4, G + 4.8, m, z1 - .4, skip='b')
+    k.sign('사회과학관', (x0 - .03, G + 3.74, -10.6), -90, 3.1, .56, '#a32a22')
+    k.box('granite', x0, x0 + 1.5, G - .2, G + .55, -8.3, -5.4, skip='b')
+    k.sheet('soil', [(x0 + .15, -8.15), (x0 + 1.35, -8.15), (x0 + 1.35, -5.55), (x0 + .15, -5.55)], G + .56)
+    for i in range(4):
+        k.put('bush_a', x0 + .75, G + .45, -7.8 + i * .7, i, .7, (1., .95, .7))
+    k.walk.block(x0 + 1.9, x1, z0, z1, G + 4)
+    k.walk.block(x0, x0 + 1.9, m, z1, G + 4)
+    k.walk.block(x0, x0 + 1.5, -8.3, -5.4, G + .6)
+    k.walk.post(x0 + .28, -16.5, .3, G + 3)
+    k.walk.post(x0 + .28, -14.9, .5, G + 3)
+    k.walk.draw('building', [(x0, z0), (x1, z0), (x1, z1), (x0, z1)])
 
 
 def annex(k):

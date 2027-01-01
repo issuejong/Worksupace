@@ -11,10 +11,10 @@ from terrain import AROUND, CX, CZ, GRID, LOW, REACH, ground, within
 
 # Planted rows: (kind, height, from, to, number). Read from the aerial view.
 ROWS = [
-    ('cherry', 7.4, (-33.0, 99), (-32.6, 117), 5), ('cherry', 6.6, (-54.6, 112), (-49.6, 128), 4), ('broad_c', 7.6, (-88.7, -14), (-88.7, 4), 4),
-    ('broad_c', 8, (188.6, -26), (188.6, -4), 4), ('broad_c', 8, (188.6, 4), (188.6, 22), 3), ('broad_c', 8.4, (188.2, 34), (188.2, 74), 7), ('broad_c', 8, (201.6, -26), (201.6, 18), 7), ('broad_c', 8.4, (199.6, 36), (199.6, 76), 7),
-    ('broad_b', 12, (50, 52), (52.6, 92), 8), ('ginkgo_a', 13, (63.4, 44.6), (66.6, 68.6), 5), ('ginkgo_a', 12.5, (-127.4, -70.4), (-147.8, -85.4), 6), ('ginkgo_a', 11, (240.4, -138.6), (215.2, -95), 8), ('broad_a', 10, (187.8, -46.6), (184.6, -44.6), 1), ('cherry', 7, (-76, -44.6), (-60, -46.4), 4),
-    ('pine_a', 7, (-70, 21), (-61.6, 21.8), 3), ('broad_c', 7, (-9, 86.6), (22, 86.6), 5), ('cherry', 7, (-29, 86), (-20, 72.4), 3), ('broad_a', 9.5, (-14, 78), (24, 78), 5),
+    ('pine_a', 6.2, (-34, 101.6), (-33.7, 118), 4), ('bush_b', 1.3, (-32.4, 102), (-32.4, 119), 8), ('cherry', 6.6, (-54.6, 112), (-49.6, 128), 4), ('broad_c', 7.6, (-88.7, -14), (-88.7, 4), 4),
+    ('broad_c', 8, (188.6, -26), (188.6, -4), 4), ('broad_c', 8, (188.6, 4), (188.6, 22), 3), ('broad_c', 8, (189, 37), (189, 74), 6), ('broad_c', 7.6, (201.1, -28), (201.1, -15.5), 3), ('broad_c', 7.6, (201.1, -2), (201.1, 19.5), 5), ('bush_b', 1.25, (201.2, -30.6), (201.2, -14.4), 11), ('bush_b', 1.25, (201.2, -3), (201.2, 21.6), 16), ('bush_a', 1.1, (200.4, -2.4), (200.4, 21), 13), ('bush_b', 1.3, (207, -33), (207, -18.6), 9), ('bush_b', 1.3, (207, -2), (207, 24), 15), ('bush_b', 1.2, (189.1, 36.2), (189.1, 52.4), 11), ('bush_b', 1.3, (186.6, -31), (186.8, .5), 18), ('broad_c', 8.4, (199.6, 36), (199.6, 76), 7),
+    ('broad_c', 6.8, (52.2, 56), (54.2, 92), 8), ('cherry', 6, (51.8, 66), (52.6, 104), 5), ('ginkgo_a', 13, (63.4, 44.6), (66.6, 68.6), 5), ('ginkgo_a', 12.5, (-127.4, -70.4), (-147.8, -85.4), 6), ('ginkgo_a', 11, (240.4, -138.6), (215.2, -95), 8), ('broad_a', 10, (187.8, -46.6), (184.6, -44.6), 1), ('cherry', 7, (-76, -44.6), (-60, -46.4), 4),
+    ('broad_a', 9, (-44.9, -57.6), (-44.9, -57.6), 1), ('pine_a', 6.8, (-152.4, -147), (-152.4, -147), 1), ('pine_a', 6.4, (-140.6, -143.6), (-140.6, -143.6), 1), ('pine_b', 5.6, (-149, -151.4), (-143, -151.6), 2), ('pine_a', 7, (-70, 21), (-61.6, 21.8), 3), ('broad_c', 7, (-9, 86.6), (22, 86.6), 5), ('cherry', 7, (-29, 86), (-20, 72.4), 3), ('broad_a', 9.5, (-14, 74.6), (24, 74.6), 5),
     ('spire', 13, (208.6, -8), (208.6, 20), 4), ('pine_a', 7.4, (176, -28), (184, -14), 3), ('pine_b', 5.6, (174, 34), (182, 50), 4), ('cherry', 6, (173, -4), (183, -2), 2), ('broad_c', 6.4, (175, 44), (180, 36), 2),
     ('pine_b', 5.4, (94.6, 101), (98.6, 99.4), 1), ('pine_b', 4.6, (96.6, 64.4), (96.6, 50), 3), ('pine_b', 4.6, (121.4, 64.4), (121.4, 50), 3),
     ('spire', 3.2, (-153.6, -58.7), (-153.6, -58.7), 1), ('spire', 4.6, (-157.4, -60.1), (-157.4, -60.1), 1), ('spire', 3.6, (-162, -61.9), (-162, -61.9), 1),
@@ -26,15 +26,18 @@ CLEAR = [
     [(98, 68), (123, 66), (125, 84), (116, 90), (100, 92)], [(77, 99), (95, 99), (96, 110), (79, 110)], [(66, 76), (92, 76), (92, 84), (84, 92), (82, 101), (74, 101), (66, 90)],
     [(279, 106), (296, 103), (298, 113), (290, 121), (282, 113)], [(243, -152), (273, -148), (274, -131), (240, -135)], [(249, -122), (263, -122), (263.4, -95), (249, -95)],
     [(-153.2, -58.), (-165.3, -62.7), (-162.8, -69.2), (-150.9, -64.)], [(-150, -13), (-150, -25), (-139, -26), (-130, -22), (-130, -13)],      # hedges and yard of Wonheunggwan
+    [(-151.6, -150.6), (-141.4, -150.6), (-141.2, -138.4), (-146, -137.4), (-151.8, -141.4)],      # terrace of the Dongwoo tower
     [(175, 171), (246, 168), (246, 186), (184.4, 187.4), (184.4, 201), (180, 201)],      # sculpture studio
     [(-105.8, -96.7), (-125.5, -113.1), (-134.6, -102.2), (-115, -85.8)],      # behind the stage
     [(-166, -242), (-140, -242), (-142, -236), (-146, -228), (-160, -226), (-164, -232)], [(217.5, -58.4), (216.8, -42), (238, -42), (240.5, -80), (241.5, -94), (236.4, -95.5), (226, -76)],
     layout.strip(layout.flat(layout.ARBOUR), -3.4, 3.4), layout.strip(layout.flat(layout.BOARDS), -2.6, 3.6), layout.strip(layout.flat(layout.LANE), -3.6, 4), [(-110, -226.5), (-70, -226.5), (-70, -209), (-110, -209)],
     *(layout.strip(layout.flat(s['line']), -s['width'] / 2 - 2, s['width'] / 2 + 2) for s in layout.STEPS if s['name'] in
-      ('business stairs', 'side gate steps', 'social side steps', 'ridge steps', 'garden steps', 'century steps', 'annex west steps', 'forest steps', 'gate steps', 'manhae rear steps')),
+      ('dongwoo path', 'dongwoo steps', 'business stairs', 'side gate steps', 'social side steps', 'ridge steps', 'garden steps', 'century steps', 'annex west steps', 'forest steps', 'gate steps', 'manhae rear steps')),
 ]
 # Banks where only small trees stand, so that the front above them shows as in the photographs.
 LOW_TREES = [[(40.8, 96), (62, 110), (61, 131), (22, 130), (22, 118.4), (40.8, 118.4)], [(-116, -184), (-80, -184), (-80, -172), (-116, -172)]]
+# Hill behind the main hall, where pines stand round the poem stone.
+PINES = [[(-70, -79), (-50, -76), (-43, -55), (-47, -47), (-74, -46)]]
 NORTH = -242.
 GARDENS = [('hyehwa lawn', 5.4), ('hyehwa lawn south', 5.6), ('school lawn', 5.8)]
 
@@ -76,7 +79,7 @@ def build():
         wood[(X > min(x) - 2.5) & (X < max(x) + 2.5) & (Z > min(z) - 2.5) & (Z < max(z) + 2.5)] = False
     for pts in CLEAR:
         wood &= ~within(X, Z, pts)
-    small = np.any([within(X, Z, pts) for pts in LOW_TREES], 0)
+    small, pines = (np.any([within(X, Z, pts) for pts in areas], 0) for areas in (LOW_TREES, PINES))
     gap = ring(~wood, 14)                                  # to anything that is not forest floor
     near = ring(walked, 24)                                # to anything people pass
     cell = lambda x, z: (int(round((z - NORTH) / GRID)), int(round((x - LOW[0]) / GRID)))
@@ -122,6 +125,8 @@ def build():
         south = z > 90 or x > 240
         kind = r.choices(('broad_a', 'broad_b', 'broad_c', 'pine_a', 'pine_b', 'cherry', 'bush_b'), (3, 1.4, 3, 1.4, .8, 1.6, 1.6) if front else (4, 3 if south else 1.6, 2.4, 1.6, .4, .4, .5))[0]
         h = dict(broad_a=10, broad_b=12.4, broad_c=8, pine_a=9, pine_b=6.6, cherry=7, bush_b=1.8)[kind]
+        if pines[j, c]:
+            kind, h = ('pine_a', 'pine_b', 'pine_a', 'bush_b')[int(x) % 4], (8.4, 6.2, 7.2, 1.6)[int(x) % 4]
         if small[j, c]:
             kind, h = ('cherry', 'pine_b', 'bush_b')[int(x) % 3], (4.4, 4., 1.8)[int(x) % 3]
         plant(kind, x, z, h * r.uniform(.78, 1.16))

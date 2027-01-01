@@ -8,7 +8,7 @@ import layout
 from facade import glazing
 from kit import Kit, frame
 from manhae import boulder
-from outdoor import RAILS, Way, along, beam, hedge, post, railing
+from outdoor import RAILS, Way, along, hedge, post, railing, risers
 from terrain import ground
 
 
@@ -126,14 +126,14 @@ def hakrim(k):
     k.bar('whitewall', fr, -.3, 6.2, -25.6, -22.6, -.1, .06)
     glazing(k, fr, .5, 5.4, -25.6, -23., 6, (-23.5,), .08, 'glass', 'alu', .08, .07, 2)
     k.bar('panel_white', fr, -.4, 6.3, -22.7, -22.4, 0, 1.5)
-    vault(k, Way([(-97.2, -213.4, -25.6), (-97.2, -214.5, -25.6), (-97.2, -219.5, -28.4)]), 3.55, 2.75, .95)
-    vault(k, Way([(-92.9, -221.9, -28.4), (-101, -221.9, -28.4), (-105.8, -221.9, -30.2), (-107.4, -221.9, -30.25)]), 2.65, 2.8, .8)
-    vault(k, Way([(-92.6, -221, -28.4), (-77, -221, -28.4)]), 1.7, 2.7, .6)
-    vault(k, Way([(-74, -222.6, -28.4), (-74, -212.1, -28.4)]), 2.3, 2.7, .7)
+    vault(k, Way([(-97.2, -213.4, -25.6), (-97.2, -218.5, -25.6)]), 3.55, 2.75, .95)
+    vault(k, Way([(-92.9, -221.1, -25.6), (-101, -221.1, -25.6), (-106.1, -221.1, -28.5), (-107.4, -221.1, -28.5)]), 2.5, 2.8, .8)
+    vault(k, Way([(-92.6, -221, -25.6), (-77, -221, -25.6)]), 1.7, 2.7, .6)
+    vault(k, Way([(-74, -222.6, -25.6), (-74, -212.1, -25.6)]), 2.3, 2.7, .7)
     fr = frame(-71.64, -212.4, 0, -1)
-    glazing(k, fr, .6, 3.4, -28.4, -26.1, 3, (), .03, 'glass', 'alu', .08, .07, 1)
+    glazing(k, fr, .6, 3.4, -25.6, -23.3, 3, (), .03, 'glass', 'alu', .08, .07, 1)
     # Steep rows of concrete that climb to the wall of the building, with low shrubs above them.
-    y = k.ground.y(-113, -215.2, -30.6)
+    y = k.ground.y(-113, -215.2, -29.7)
     for i in range(10):
         k.box('bench', -117.8, -108.5, y - .6 + i * .33, y + (i + 1) * .33, -214 + i * .36, -213.64 + i * .36, skip='bs' if i < 9 else 'b')
     k.box('bench', -117.8, -108.5, y - .6, y + 3.3, -210.5, -210, skip='b')
@@ -198,7 +198,7 @@ def library_court(k):
         if abs(x + 96.7) > .8:
             boulder(k, x, z, g.y(x, z, -7.4) - .25, r.uniform(.6, .95), r.uniform(.45, .7), r.uniform(.5, .8), 60 + i, 'rock', r.uniform(0, 3), .5)
     for i in range(40):
-        x, z = r.uniform(-103, -90.2), r.uniform(24.4, 26.5)
+        x, z = r.uniform(-103, -91.6), r.uniform(24.4, 26.3)
         if abs(x + 96.7) > 1.2 and (g.at(x, z) or ('', ''))[1] == 'library bed':
             k.put(r.choice(('bush_a', 'bush_a', 'ball', 'bush_b')), x, g.y(x, z) - .1, z, r.uniform(0, 6), r.uniform(.55, .95), (r.uniform(.8, 1.2), .95, .75))
     for x in (-93.4, -95.1):                           # round stone tubs at the kerb
@@ -225,6 +225,22 @@ def library_court(k):
         k.tube('yellow', [(-102.9, h, a), (-102.9, h - .12, (a + b) / 2), (-102.9, h, b)], .018, 4, cap=False)
 
 
+def numbers(k):
+    """Plates on every tenth riser of the long stairs, counted from the foot, as in photographs of 2022 and 2025."""
+    step = 0
+    for name in ('long steps foot', 'long steps', 'long steps top'):
+        s = next(s for s in layout.STEPS if s['name'] == name)
+        line = s['line'][::-1]
+        for p, q, n in zip(line, line[1:], risers(line, s['count'])):
+            l = math.dist(p[:2], q[:2])
+            u = ((q[0] - p[0]) / l, (q[1] - p[1]) / l)
+            for i in range(n):
+                step += 1
+                if step % 10 == 0:
+                    a, rise = l * i / n - .014, (q[2] - p[2]) / n
+                    k.sign(str(step), (p[0] + u[0] * a + u[1] * .6, p[2] + rise * (i + .5), p[1] + u[1] * a - u[0] * .6), math.degrees(math.atan2(-u[0], -u[1])), .21, .108, '#ffffff', '#3f5566')
+
+
 def annex(k):
     """Timber terrace at the western end of Wonheunggwan annex."""
     y = -17.5
@@ -232,6 +248,18 @@ def annex(k):
     for a, b in (((-149.5, y, -24), (-149.5, y, -22.5)), ((-149.5, y, -19.9), (-149.5, y, -14))):
         RAILS['dark'](k, [a, b], h=1.05)
         k.walk.block(-149.55, -149.45, a[2], b[2], y + 1.1)
+
+
+def limit(k, x, y, z, t, more=''):
+    """Speed limit of ten on a post. t is the bearing it faces."""
+    k.tube('greysteel', [(x, y - .2, z), (x, y + 2.75, z)], .03, 6)
+    n = (math.sin(t), math.cos(t))
+    for r, d, mat in ((.3, .045, 'markred'), (.235, .055, 'panel_white')):
+        k.poly(mat, [(x + n[0] * d + n[1] * r * math.cos(a), y + 2.4 + r * math.sin(a), z + n[1] * d - n[0] * r * math.cos(a)) for a in (i * math.tau / 20 for i in range(20))])
+    k.sign('10', (x + n[0] * .07, y + 2.4, z + n[1] * .07), math.degrees(t), .34, .24, '#151515')
+    for i, text in enumerate(['교내서행', *([more] if more else [])]):
+        k.sign(text, (x + n[0] * .06, y + 1.94 - i * .22, z + n[1] * .06), math.degrees(t), .56, .17, '#1d1d1d', '#f4f4f2')
+    k.walk.post(x, z, .06, y + 3)
 
 
 def north_road(k):
@@ -255,16 +283,7 @@ def north_road(k):
         k.walk.wall([(x + c * u + d * v, z - d * u + c * v) for u, v in ((-1.35, -.3), (1.35, -.3), (1.35, .3), (-1.35, .3))], 1)
     for s, o in ((35.6, .45), (71, .45)):              # speed limit
         x, _, z = w(s, o)
-        y = g.y(x, z, -4)
-        k.tube('greysteel', [(x, y - .2, z), (x, y + 2.75, z)], .03, 6)
-        t = w.bearing(s) + math.pi
-        n = (math.sin(t), math.cos(t))
-        for r, d, mat in ((.3, .045, 'markred'), (.235, .055, 'panel_white')):
-            c = [(x + n[0] * d + n[1] * r * math.cos(a), y + 2.4 + r * math.sin(a), z + n[1] * d - n[0] * r * math.cos(a)) for a in (i * math.tau / 20 for i in range(20))]
-            k.poly(mat, c)
-        k.sign('10', (x + n[0] * .07, y + 2.4, z + n[1] * .07), math.degrees(t), .34, .24, '#151515')
-        k.sign('교내서행', (x + n[0] * .06, y + 1.94, z + n[1] * .06), math.degrees(t), .56, .17, '#1d1d1d', '#f4f4f2')
-        k.walk.post(x, z, .06, 3)
+        limit(k, x, g.y(x, z, -4), z, w.bearing(s) + math.pi)
     r = random.Random(61)
     for i in range(20):                                # low hedge above the square
         x, _, z = w(w.length - 33 + i * 1.45, 1.05 + r.uniform(-.1, .2))
@@ -274,6 +293,8 @@ def north_road(k):
     for i in range(50):
         s = 36 + i * 1.22
         x, _, z = w(s, .75 + r.uniform(-.12, .15))
+        if math.dist((x, z), (-155.3, -110.2)) < 2.1:          # foot of the steps to the Dongwoo tower
+            continue
         boulder(k, x, z, g.y(*w(s, -.2)[::2], -15) - .25, r.uniform(1., 1.5), r.uniform(.7, 1.), r.uniform(.9, 1.7), 500 + i, 'quarry', w.bearing(s) + math.pi / 2 + r.uniform(-.3, .3), .6)
 
 
@@ -336,10 +357,114 @@ def build_north():
     return k
 
 
+def library_side(k):
+    """Walk above the road along the library: pines over a clipped hedge, the parapet of its south terrace, and what stands at
+    the foot of the stairs."""
+    g, r = k.ground, random.Random(2002)
+    for a, b in ((46.9, 81.2), (85.6, 97.1)):
+        line = [(-51.75, z) for z in (a + (b - a) * i / 8 for i in range(9))]
+        hedge(k, [(x, g.y(x, z, -1), z) for x, z in line], 1.05, .82, 'hedgecore')
+        for i in range(int((b - a) / .8)):
+            z = a + .4 + i * .8
+            k.put(('bush_a', 'bush_b')[i % 2], -51.75 + r.uniform(-.12, .12), g.y(-51.75, z, -1) + .1, z, r.uniform(0, 6), r.uniform(.62, .72), (r.uniform(.8, .95), .92, .6))
+    for z in (49.2, 53.6, 57.8, 62.2, 66.4, 70.8, 75.2, 79.6, 87.4, 91.4, 95.4):
+        k.put(('pine_a', 'pine_b')[int(z) % 2], -52.5, g.y(-52.5, z, -1) - .1, z, r.uniform(0, 6), r.uniform(.68, .8) if int(z) % 2 == 0 else r.uniform(.9, 1.05), (.95, 1., .92))
+    # Parapet with a steel rail where the south terrace ends above the slope.
+    y = .3
+    line = [(-55.1, y, 100.05), (-69.45, y, 100.05), (-69.45, y, 97.6)]
+    for p, q in zip(line, line[1:]):
+        k.bar_line('granite', (p[0], y - 1.6, p[2]), (q[0], y - 1.6, q[2]), .26, 2.)
+        n = (abs(q[2] - p[2]) > 1) * .16, (abs(q[0] - p[0]) > 1) * .16
+        k.walk.wall([(p[0] - n[0], p[2] - n[1]), (q[0] - n[0], q[2] - n[1]), (q[0] + n[0], q[2] + n[1]), (p[0] + n[0], p[2] + n[1])])
+    railing(k, [(x, h + .4, z) for x, h, z in line], .68, 'greysteel', 1.9, 1)
+    for x0, x1, z0, z1 in ((-51.35, -51.05, 81.6, 85.1), (-53.25, -52.95, 97.6, 100.1)):       # gratings at the foot of both stairs
+        k.sheet('gutter', [(x0, z0), (x1, z0), (x1, z1), (x0, z1)], lambda x, z: g.y(x, z, -1) + .015)
+    for x, z, t, kind, tone in ((-50.5, 86.4, 1.45, 'aframe', None), (-50.3, 92.6, 1.45, 'aframe', None), (-50.4, 96.3, 1.5, 'aframe', None), (-40.7, 43.4, -2.31, 'aframe', None), (40.2, 43.8, 2.36, 'aframe', None),
+                                *((-50.35, z, -1.35 + .1 * math.sin(z), 'scooter', c) for z, c in ((50.6, (.55, .05, .04)), (52., (.06, .06, .07)), (53.6, (.62, .62, .6)), (56.4, (.05, .05, .06)), (58.4, (.5, .5, .5)), (63., (.05, .05, .055)), (80.2, (.05, .05, .055))))):
+        h = g.y(x, z, 0.)
+        k.put(kind, x, h, z, t, 1., tone or (1., 1., 1.))
+        a, b = (.35, .8) if kind == 'aframe' else (.95, .3)
+        c, s = math.cos(t), math.sin(t)
+        k.walk.wall([(x + c * u + s * v, z - s * u + c * v) for u, v in ((-b, -a), (b, -a), (b, a), (-b, a))], h + 1)
+    h = g.y(-51.9, 81.2, -1)
+    k.lathe('brownwood', -51.5, 81.2, [(.1, h), (.055, h + .3), (.045, h + 3.1)], 8)
+    k.lathe('lamp', -51.5, 81.2, [(.08, h + 3.1), (.2, h + 3.25), (.24, h + 3.45), (.2, h + 3.65), (0, h + 3.74)], 14)
+    h = g.y(-51.2, 85.6, -1)
+    k.tube('greysteel', [(-51.5, h, 85.5), (-51.5, h + 2., 85.5)], .025, 6)
+    k.sign('금연구역', (-51.46, h + 1.75, 85.5), 90, .42, .16, '#5b2b78', '#e3cfe9')
+    # Parking for disabled visitors at the corner stairs.
+    for x, z, w, e, text in ((-53.6, 101.1, 1.15, .8, '장애인 전용 주차구역'), (-54.4, 103.4, .62, .72, 'P6')):
+        h = g.y(-52.8, z, 0.)
+        k.lathe('concrete', x, z, [(.28, h), (.26, h + .16), (0, h + .18)], 12)
+        k.tube('greysteel', [(x, h, z), (x, h + 2.35, z)], .028, 6)
+        k.box('bluepanel', x + .03, x + .06, h + 1.6, h + 1.6 + e, z - w / 2, z + w / 2)
+        k.sign(text, (x + .075, h + 1.6 + e * (.82 if w > 1 else .5), z), 90, w * .86, .15 if w > 1 else .42, '#ffffff')
+        if w > 1:
+            k.sign('P', (x + .075, h + 1.6 + e * .38, z), 90, .34, .44, '#ffffff')
+        k.walk.post(x, z, .28, h + 2)
+
+
+def sangnok_front(k):
+    """South wall of the science building opposite Sangnokwon: a long notice board under a small roof, the door round the
+    corner, a lamp with banners and the emergency post beside the walk."""
+    g, r = k.ground, random.Random(1958)
+    fr = frame(-27.5, 127.5, 1, 0)
+    y = g.y(-23, 128.4, 3)
+    k.bar('darkplank', fr, .9, 9.4, y + .82, y + 2.3, 0, .1)
+    k.quad('shingle', fr(.6, y + 2.3, .62), fr(9.7, y + 2.3, .62), fr(9.7, y + 2.66, 0), fr(.6, y + 2.66, 0))
+    k.bar('darkplank', fr, .6, 9.7, y + 2.22, y + 2.3, .5, .6)
+    for a in (.95, 3.7, 6.5, 9.2):
+        k.bar('darkplank', fr, a, a + .14, y, y + 2.3, .05, .17)
+    x = 1.25
+    while x < 8.8:
+        w, h = r.uniform(.42, .7), r.uniform(.6, 1.02)
+        if r.random() < .8:
+            k.quad(r.choice(('panel_white', 'panel_white', 'bluepanel', 'yellowtile', 'markorange', 'mint', 'lilac')), *(fr(a, b, .115) for a, b in ((x, y + 1.06), (x + w, y + 1.06), (x + w, y + 1.06 + h), (x, y + 1.06 + h))))
+            k.quad('boardgrey', *(fr(a, b, .12) for a, b in ((x + .07, y + 1.2), (x + w - .07, y + 1.2), (x + w - .07, y + 1.28), (x + .07, y + 1.28))))
+        x += w + .09
+    fr = frame(-27.5, 97.3, 0, 1)
+    y = g.y(-28.4, 125, 3)
+    k.bar('greysteel', fr, 26.9, 27.9, y + .1, y + 2.25, 0, .05)
+    k.bar('cement', fr, 26.6, 28.2, y - .2, y + .12, 0, .8)
+    x, z = -28.6, 128.8
+    y = g.y(x, z, 3)
+    k.put('globes', x, y - .02, z, math.pi / 2, 1., (1., 1., 1.))
+    k.walk.post(x, z, .2, y + 3)
+    for s in (-1, 1):
+        k.box('cloth', x + .04, x + .07, y + 1.15, y + 2.5, *sorted((z + s * .09, z + s * .62)))
+        k.sign('가을 축전', (x + .085, y + 1.95, z + s * .355), 90, .44, .14, '#3f4f9c')
+        k.sign('가을 축전', (x + .025, y + 1.95, z + s * .355), -90, .44, .14, '#3f4f9c')
+    x, z = -32.3, 121.8
+    y = g.y(x, z, 2.6)
+    k.box('panel_white', x - .2, x + .2, y - .2, y + 3.3, z - .14, z + .14, skip='b')
+    k.box('bluepanel', x - .21, x + .21, y + 2.7, y + 3.05, z - .15, z + .15, skip='b')
+    k.sign('비상벨', (x + .215, y + 2.87, z), 90, .24, .12, '#ffffff')
+    k.walk.post(x, z, .28, y + 3)
+
+
+def hall_lane(k):
+    """North tip of the bank between the lane beside Myeongjingwan and the road down to the field."""
+    g = k.ground
+    at = lambda x, z: g.y(x, z, -.4)
+    limit(k, 51.1, at(51.1, 52.9), 52.9, math.pi * .97, '이륜차절대서행')
+    k.put('globes', 50.5, at(50.5, 53.5) - .02, 53.5, math.pi, 1., (1., 1., 1.))
+    k.walk.post(50.5, 53.5, .2, 3)
+    h = at(49.9, 52.9)
+    k.box('darkgranite', 49.55, 50.15, h - .1, h + 1.75, 52.55, 52.67)
+    k.sign('신한은행', (49.85, h + 1.35, 52.54), 180, .44, .12, '#e8ecef')
+    for i in range(4):
+        k.box('boardgrey', 49.65, 50.05, h + .62 + i * .12, h + .66 + i * .12, 52.535, 52.552)
+    k.walk.block(49.5, 50.2, 52.45, 52.75, h + 1.8)
+
+
 def build_south():
     k = Kit()
     k.ground = ground()
     library_court(k)
+    library_side(k)
+    sangnok_front(k)
+    hall_lane(k)
+    numbers(k)
     annex(k)
     for x, z in ((-31.9, 130.4), (-32.4, 137.8), (-32.4, 141.6)):       # slatted tubs in front of Sangnokwon
         y = k.ground.y(x, z, 3)
@@ -403,6 +528,23 @@ def garden(k):
         x = 89.05
         k.put('globes', x, g.y(x, z, -3) - .02, z, math.pi / 2, .9, (1., 1., 1.))
         k.walk.post(x, z, .16, 1)
+
+
+def century_stairs(k):
+    """Rocks and shrubs that line the timber stairs down to the centennial stone."""
+    w = Way(next(s['line'] for s in layout.STEPS if s['name'] == 'century steps'))
+    wild = lambda s, o: all((k.ground.at(*w(s, o + e)[::2]) or ('', ''))[1] in ('wood', 'grass', 'soil') for e in (-.5, 0, .5))
+    r = random.Random(1906)
+    for side in (-1, 1):
+        for i in range(9):
+            s, o = .9 + i * 1.08, side * (1.75 + r.uniform(0, .2))
+            if wild(s, o + side * .3):
+                x, y, z = w(s, o)
+                boulder(k, x, z, min(y, k.ground.y(x, z, y)) - .35, r.uniform(.7, 1.1), r.uniform(.5, .8), r.uniform(.7, 1.), 700 + i + 20 * (side > 0), 'rock', r.uniform(0, 3), .5)
+            s, o = .6 + i * 1.08, side * (2.7 + r.uniform(0, .5))
+            if wild(s, o + side * .2):
+                x, y, z = w(s, o)
+                k.put(('bush_b', 'bush_a', 'ball')[i % 3], x, k.ground.y(x, z, y) - .1, z, r.uniform(0, 6), r.uniform(.8, 1.1), (r.uniform(.95, 1.3), 1.05, .7))
 
 
 def business(k):
@@ -516,22 +658,41 @@ def gate_walk(k):
         k.tube('panel_white', w.run(s1, s2, o, 3.06), .07, 5)
 
 
+def bank(k):
+    """Rocks and clipped shrubs on the bank opposite Manhae hall, along the road down to the field."""
+    g = k.ground
+    w = Way([(50.1, 52.6, 0.), (51.6, 52.3, 0.), (53.6, 60, 0.), (56, 75, 0.), (57.8, 87.5, 0.), (60.4, 100, 0.), (63.4, 109.6, 0.)])
+    wild = lambda x, z: (g.at(x, z) or ('', ''))[1] == 'wood'
+    r = random.Random(59)
+    for i in range(int(w.length / 1.15)):
+        s = .6 + i * 1.15
+        x, _, z = w(s, .8 + r.uniform(-.1, .15))
+        if wild(x, z):
+            boulder(k, x, z, g.y(*w(s, -.3)[::2], -4) - .25, r.uniform(.9, 1.35), r.uniform(.6, .9), r.uniform(.6, 1.15), 800 + i, 'rock', w.bearing(s) + math.pi / 2 + r.uniform(-.3, .3), .5)
+        for o in (1.9, 3.3):
+            x, _, z = w(s, o + r.uniform(-.25, .25))
+            if wild(x, z) and r.random() < .8:
+                k.put(('ball', 'bush_a', 'ball', 'bush_b')[(i + int(o)) % 4], x, g.y(x, z, -4) - .12, z, r.uniform(0, 6), r.uniform(.65, .95), (r.uniform(.85, 1.25), .98, .66))
+
+
 def boards(k):
-    """Green notice boards: a stepped row along the road behind the law building and two on the wall of Hyehwagwan."""
+    """Notice boards in orange frames along the road behind the law building, which step down with it, and two green ones on
+    the wall of Hyehwagwan. The row was green in 2021 and orange in a photograph of 2023-09."""
     g = k.ground
     for i in range(10):
         x = 52.4 + i * 1.92
         fr = frame(x, -47.25, 1, 0)
         y = g.y(x + .9, -46.5, -.5)
-        for a in (0, 1.84):
-            k.bar('fencegreen', fr, a - .05, a + .05, y - .6, y + 2.02, -.05, .05, back=True)
-        k.bar('palegreen', fr, .05, 1.79, y + .55, y + 1.88, -.03, .03, back=True)
-        for h in (.5, 1.86):
-            k.bar('fencegreen', fr, 0, 1.84, y + h, y + h + .09, -.04, .05, back=True)
-        k.bar('fencegreen', fr, -.1, 1.94, y + 2.02, y + 2.08, -.16, .2, back=True)
-        k.bar('whitewall', fr, -.04, 1.88, y - .6, y + .3, -.08, .08, back=True)
+        for a in (0, 1.86):
+            k.bar('orange', fr, a - .05, a + .05, y - .6, y + 2.2, -.05, .05, back=True)
+        k.bar('taupe', fr, .05, 1.81, y + .5, y + 2.06, -.03, .03, back=True)
+        for h in (.42, 2.05):
+            k.bar('orange', fr, 0, 1.86, y + h, y + h + .09, -.04, .05, back=True)
+        k.quad('orange', fr(-.1, y + 2.16, .34), fr(1.96, y + 2.16, .34), fr(1.96, y + 2.3, -.12), fr(-.1, y + 2.3, -.12))
+        k.bar('orange', fr, -.1, 1.96, y + 2.1, y + 2.17, .28, .34, back=True)
+        k.bar('exposed', fr, -.04, 1.9, y - .6, y + .22, -.1, .1, back=True)
         if i % 3 != 1:
-            k.bar('panel_white', fr, .3 + .2 * (i % 2), .75 + .2 * (i % 2), y + .9, y + 1.5, .03, .036)
+            k.bar(('panel_white', 'redpanel')[i % 4 == 2], fr, .3 + .2 * (i % 2), .72 + .2 * (i % 2), y + 1., y + 1.6, .03, .036)
     k.walk.block(52.3, 71.7, -47.4, -47.1, 2)
     fr = frame(168.4, -36.06, -1, 0)
     for a in (.6, 10.2):
@@ -577,6 +738,6 @@ def cafe(k):
 def build_east():
     k = Kit()
     k.ground = ground()
-    for part in (bridge, garden, business, gate_walk, boards, cafe):
+    for part in (bridge, garden, century_stairs, business, gate_walk, bank, boards, cafe):
         part(k)
     return k

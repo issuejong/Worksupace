@@ -9,6 +9,8 @@ from pathlib import Path
 from mathutils import Vector
 from mathutils.geometry import delaunay_2d_cdt
 
+import layout
+from facade import glazing
 from kit import Kit, TILE
 
 W, E, N, S = -31.9, 33.9, -33.9, 31.5            # inner edge of the kerb
@@ -233,6 +235,7 @@ def paint(k):
 
 
 # Raised forecourt -------------------------------------------------------------
+BAYS = {-1: (63., 75.9), 1: (63., 73.3)}          # where the terrace stands out over the road, from and to along z
 WEST_RAMP = [(-41.1, 44.3), (-37.5, 41.4), (-30.7, 47.1), (-34.3, 50.5)]
 EAST_RAMP = [(36.0, 41.7), (40.7, 44.6), (34.3, 49.7), (30.5, 47.2)]
 STEPS = [(39.2, 8), (43.3, 10)]                  # start and number of risers in each flight
@@ -243,8 +246,13 @@ def court(k):
     deck = [(-STAIR, 46.2), (STAIR, 46.2), (5.2, 46.5), (14, 47.1), (22, 46.8), (30.5, 47.2), (34.3, 49.7), (40.6, 52.6), (45.2, 52.8), (45.2, 84.2), (-45.3, 84.2),
             (-45.3, 53.4), (-39.5, 53.4), (-34.3, 50.5), (-30.7, 47.1), (-24, 46.6), (-14.7, 47.6), (-8, 46.9)]
     k.sheet('mj_court', deck, COURT)
-    # Cars reach the yard behind the hall along its east end. The strip on the west is not confirmed as a path.
-    k.walk.floor([(42.6, 55.6), (45.4, 55.6), (45.4, 84.4), (42.6, 84.4)], COURT)
+    # The terrace over the lower floor runs round both flanks: to the yard of the science building in the east, to the garden in the west.
+    for side, back in ((1, 84.4), (-1, 84.)):
+        k.walk.floor([(side * 42.6, 55.6), (side * 45.1, 55.6), (side * 45.1, back), (side * 42.6, back)], COURT)
+        k.walk.floor([(side * 31.4, 69.3), (side * 42.6, 69.3), (side * 42.6, back), (side * 31.4, back)], COURT)
+        bay = [(side * 45.1, BAYS[side][0] + .3), (side * 46.2, BAYS[side][0] + .3), (side * 46.2, BAYS[side][1] - .3), (side * 45.1, BAYS[side][1] - .3)]
+        k.walk.floor(bay, COURT)
+        k.sheet('mj_court', [(x + side * .2 * (abs(x) > 46), z) for x, z in bay], COURT + .003)
     front = deck[:7] + [(40.6, 52.6), (45.0, 52.8), (45.0, 55.6), (-45.1, 55.6), (-45.1, 53.4)] + deck[12:]
     k.walk.floor(front, COURT)
     k.walk.floor([(-31.4, 55.6), (31.4, 55.6), (31.4, 57.9), (-31.4, 57.9)], COURT)
@@ -278,8 +286,13 @@ def court(k):
         for i in range(n):
             t, u = i / n, (i + 1) / n
             q = [(mix(a, d, t), t), (mix(b, c, t), t), (mix(b, c, u), u), (mix(a, d, u), u)]
-            k.poly('mj_court', [(p[0], foot + (COURT - foot) * v, p[1]) for p, v in q])
             k.walk.floor([p for p, _ in q], [foot + (COURT - foot) * v for _, v in q])
+            for e, f, mat in ((0, .21, 'granite'), (.21, .79, 'setts'), (.79, 1, 'granite')):
+                at = [(mix(mix(a, b, g), mix(d, c, g), v), v) for g, v in ((e, t), (f, t), (f, u), (e, u))]
+                across, along = math.dist(a, b), math.dist(a, d)
+                k.poly(mat, [(p[0], foot + (COURT - foot) * v, p[1]) for p, v in at], [(g * across / TILE.get(mat, 1.), v * along / TILE.get(mat, 1.)) for g, v in ((e, t), (f, t), (f, u), (e, u))])
+        way = ((d[0] - a[0]) / math.dist(a, d), (d[1] - a[1]) / math.dist(a, d))
+        k.sheet('gutter', [(p[0] - way[0] * o, p[1] - way[1] * o) for p, o in ((a, 0), (b, 0), (b, .3), (a, .3))], foot + .012)
         for p, q in ((a, d), (b, c)):
             dx, dz = q[0] - p[0], q[1] - p[1]
             l = math.hypot(dx, dz)
@@ -291,7 +304,10 @@ def court(k):
 
 BANKS = [[(-36.6, 39.15), (-4.55, 39.15), (-4.55, 46.1), (-8, 46.9), (-14.7, 47.6), (-24, 46.6), (-30.7, 47.1), (-37.5, 41.4)],
          [(4.55, 39.15), (34.2, 39.15), (36.0, 41.7), (30.5, 47.2), (22, 46.8), (14, 47.1), (5.2, 46.5), (4.55, 46.1)]]
-BEDS = [[(-44.6, 46.3), (-41.1, 44.3), (-34.3, 50.5), (-39.5, 53.4), (-45.3, 53.4)], [(40.7, 44.6), (45.0, 46.5), (45.2, 52.8), (40.6, 52.6), (34.3, 49.7)]]
+# Stone walls that hold the corner beds, from the foot of each ramp round to the terrace: (x, z, top of the stretch that starts here).
+WALLS = {-1: [(-41.1, 44.3, 1.5), (-42.4, 44.75, 1.5), (-43.6, 45.45, 1.5), (-44.5, 46.35, 1.5), (-45.1, 47.5, 1.5), (-45.35, 48.7, 1.5), (-45.35, 49.6, 1.95), (-45.35, 53.4, 0)],
+         1: [(40.7, 44.6, 1.5), (42.4, 44.75, 1.5), (43.6, 45.45, 1.5), (44.5, 46.35, 1.5), (45.05, 47.5, 1.5), (45.25, 48.6, 1.5), (45.25, 49.4, 1.93), (45.25, 51.3, 2.28), (45.25, 52.8, 0)]}
+BEDS = [[(x, z) for x, z, _ in WALLS[-1]] + [(-39.5, 53.4), (-34.3, 50.5)], [(x, z) for x, z, _ in WALLS[1]] + [(40.6, 52.6), (34.3, 49.7)]]
 
 
 def bank_height(x, z):
@@ -300,11 +316,11 @@ def bank_height(x, z):
 
 
 def bed_height(x, z):
-    # Corner beds rise from the pavement beside each ramp to the forecourt.
+    # Corner beds lie level behind their walls, then rise to the forecourt. Beside the ramp they keep up with it.
     w = WEST_RAMP if x < 0 else EAST_RAMP
     a, d = w[0], w[3]
     t = ((x - a[0]) * (d[0] - a[0]) + (z - a[1]) * (d[1] - a[1])) / ((d[0] - a[0])**2 + (d[1] - a[1])**2)
-    return .3 + (COURT - .2) * max(0., min(1., max(t, (z - 45.5) / 7.5)))
+    return max(1.38 + 1.06 * max(0., min(1., (z - 49.2) / 3.6)), (COURT - .04) * min(1., t))
 
 
 def planting(k):
@@ -332,7 +348,7 @@ def planting(k):
         # Low granite edging.
         for i in range(n):
             (a, b), (c, d) = poly[i], poly[(i + 1) % n]
-            if math.dist((a, b), (c, d)) < .3:
+            if math.dist((a, b), (c, d)) < .3 or h is bed_height and i < n - 3:      # the walls of the beds follow below
                 continue
             y0, y1 = h(a, b), h(c, d)
             if min(b, d) > 49 and abs(a - c) > 1:          # along the forecourt the edging covers its rim
@@ -340,7 +356,7 @@ def planting(k):
             l = math.dist((a, b), (c, d))
             nx, nz = -(d - b) / l * .09, (c - a) / l * .09
             for o in (-1, 1):
-                k.quad('granite', (a + o * nx, -.3, b + o * nz), (c + o * nx, -.3, d + o * nz), (c + o * nx, y1 + .07, d + o * nz), (a + o * nx, y0 + .07, b + o * nz))
+                k.quad('mj_wall' if h is bed_height and i == n - 1 else 'granite', (a + o * nx, -.3, b + o * nz), (c + o * nx, -.3, d + o * nz), (c + o * nx, y1 + .07, d + o * nz), (a + o * nx, y0 + .07, b + o * nz))
             k.quad('granite', (a - nx, y0 + .07, b - nz), (c - nx, y1 + .07, d - nz), (c + nx, y1 + .07, d + nz), (a + nx, y0 + .07, b + nz))
     # Narrow bed along the foot of the facade.
     for s in (-1, 1):
@@ -350,26 +366,94 @@ def planting(k):
         k.walk.block(a, b, 57.83, 59.4, COURT + .8)
 
 
+HEAD = 2.08                                       # underside of the terrace
+
+
+def lower(k, fr, parts, ground, low=-1.7):
+    """Front of the floor below the terrace: piers of stone with open bays, windows, louvres, doors and the bank between
+    them. parts are (from, to, out, what) along the wall, ground is the height of the road there."""
+    flat = lambda mat, a, b, y, e, d: k.quad(mat, fr(a, y, d), fr(b, y, d), fr(b, e, d), fr(a, e, d))
+    for a, b, out, what in parts:
+        k.bar('dressed', fr, a, b, HEAD, HEAD + .15, -.5, out + .07)
+        k.bar('dressed', fr, a, b, HEAD + .15, HEAD + .32, -.5, out + .15)
+        k.bar('mj_wall', fr, a, b, HEAD + .32, COURT + .42, out - .36, out + .02, back=True)
+        k.bar('dressed', fr, a, b, COURT + .42, COURT + .5, out - .4, out + .07, back=True)
+        if what == 'stone':
+            k.bar('mj_wall', fr, a, b, low, HEAD, -.6, out)
+            continue
+        g, m, back = ground((a + b) / 2), (a + b) / 2, out - (2.1 if what == 'open' else .34)
+        flat('cement', a, b, low, HEAD, back)
+        k.quad('soffit', fr(a, HEAD, back), fr(b, HEAD, back), fr(b, HEAD, out), fr(a, HEAD, out))
+        k.bar('cement', fr, a, b, low, g + .13, back, out + .2)
+        if what == 'open':                             # passage behind two piers, closed by a grille
+            d = out - 1.3
+            for i in range(int((b - a) / .17)):
+                k.bar('iron', fr, a + .08 + i * .17, a + .10 + i * .17, g + .13, HEAD - .25, d, d + .02)
+            for y in (g + .2, g + 1.3, HEAD - .28):
+                k.bar('iron', fr, a, b, y, y + .05, d - .01, d + .03)
+            k.bar('charcoal', fr, m - .9, m + .2, g + .13, g + 2.2, back, back + .06)
+        elif what in ('door', 'blue'):
+            k.bar('greysteel', fr, m - .56, m + .56, g + .13, g + 2.24, back, back + .05)
+            k.bar('gateblue' if what == 'blue' else 'charcoal', fr, m - .5, m + .5, g + .15, g + 2.18, back + .03, back + .07)
+            k.bar('alu', fr, m + .34, m + .42, g + 1.05, g + 1.2, back + .07, back + .11)
+        elif what == 'louvre':
+            for p, q, y, e in ((m - 1.5, m + .3, HEAD - 1.05, HEAD - .12), (b - .8, b - .25, g + .3, g + 1.)):
+                k.bar('greysteel', fr, p, q, y, e, back, back + .05)
+                for i in range(int((e - y) / .1)):
+                    k.quad('alu', fr(p + .05, y + .03 + i * .1, back + .09), fr(q - .05, y + .03 + i * .1, back + .09), fr(q - .05, y + .1 + i * .1, back + .055), fr(p + .05, y + .1 + i * .1, back + .055))
+        elif what == 'window':
+            glazing(k, fr, a + .04, b - .04, HEAD - .95, HEAD - .06, max(2, round((b - a) / .95)), (), back + .05, 'glass_film', 'greysteel', .06, .06)
+        elif what in ('poster', 'white'):
+            k.bar('greysteel', fr, a + .05, b - .05, g + .2, HEAD - .1, back, back + .12)
+            flat('bluepanel' if what == 'poster' else 'panel_white', a + .12, b - .12, g + .28, HEAD - .18, back + .13)
+            flat('panel_white' if what == 'poster' else 'markred', a + .12, b - .12, g + .28, g + .6, back + .135)
+        elif what == 'bank':
+            k.bar('markred', fr, a + .04, b - .04, g + .13, g + 2.34, back, back + .1)
+            glazing(k, fr, a + .2, b - .2, g + .16, g + 2.2, 2, (), back + .12, 'glass', 'alu', .07, .05)
+            k.bar('dark', fr, m - .03, m + .03, g + .9, g + 1.3, back + .17, back + .22)
+    # Railing on the coping. It follows the wall round the part that stands out.
+    runs = []
+    for a, b, out, _ in parts:
+        if runs and runs[-1][2] == out:
+            runs[-1][1] = b
+        else:
+            runs.append([a, b, out])
+    y, line = COURT + .5, []
+    for i, (a, b, out) in enumerate(runs):
+        line += [(a + .12 * (i > 0 and out > runs[i - 1][2]) - .12 * (i > 0 and out < runs[i - 1][2]), out - .12), (b - .12 * (i < len(runs) - 1 and out > runs[i + 1][2]) + .12 * (i < len(runs) - 1 and out < runs[i + 1][2]), out - .12)]
+    for (a, d), (b, e) in zip(line, line[1:]):
+        rail(k, fr(a, y, d), fr(b, y, e), .66)
+        (x, _, z), (v, _, w) = fr(a, 0, d), fr(b, 0, e)
+        l = math.dist((x, z), (v, w))
+        n = (-(w - z) / l * .16, (v - x) / l * .16)
+        k.walk.wall([(x - n[0], z - n[1]), (v - n[0], w - n[1]), (v + n[0], w + n[1]), (x + n[0], z + n[1])])
+
+
 def terrace(k):
-    """Retaining walls and iron railing where the forecourt wraps both flanks."""
-    for x, z0, z1, low, face in ((-45.3, 53.4, 84.2, -1.4, -1), (45.2, 52.8, 84.2, -5., 1)):
-        o = face * .22
-        k.quad('mj_wall', *[(x + o, y, z) for y, z in ((low, z0), (low, z1), (COURT - .1, z1), (COURT - .1, z0))])
-        k.box('dressed', min(x - .12, x + o + face * .08), max(x + .12, x + o + face * .08), COURT - .1, COURT + .12, z0, z1)
-        rail(k, (x, COURT + .12, z0), (x, COURT + .12, z1))
-        k.walk.block(*sorted((x - face * .2, x + face * .46)), z0, z1 + .2)
-        for i in range(int((z1 - z0) / 3.4)):
-            z = z0 + 1.6 + i * 3.4
-            k.box('mj_wall', *sorted((x + o, x + o + face * .22)), low, COURT - .3, z - .28, z + .28)
-    # The yard behind the hall continues level towards the science building; only the west end is a wall.
-    k.quad('mj_wall', (-45.3, -1.4, 84.2), (-31.4, -1.4, 84.2), (-31.4, COURT, 84.2), (-45.3, COURT, 84.2))
-    rail(k, (-45.3, COURT, 84.1), (-31.4, COURT, 84.1))
-    k.walk.block(-45.7, -31.2, 84., 84.4)
-    # The roads fall away beside the corner beds, so their outer edges stand on walls.
-    for s, x, z0, z1, z2, low in ((-1, 45.52, 46.3, 48., 53.4, -1.), (1, 45.42, 46.5, 48.4, 52.8, -3.)):
-        for (a, b, y, e), (c, d, h, f) in zip(((44.6 if s < 0 else 45., z0, .42, 44.4), (x, z1, .85, 44.6)), ((x, z1, .85, 44.6), (x, z2, COURT + .1, 45.1))):
-            k.quad('mj_wall', (s * a, low, b), (s * c, low, d), (s * c, h, d), (s * a, y, b))
-            k.quad('dressed', (s * a, y, b), (s * c, h, d), (s * f, h, d), (s * e, y, b))     # reaches over the edging
+    """Both flanks of the hall stand on a lower floor that opens to the roads beside it. After a walking video of November 2024."""
+    west, east = BAYS[-1], BAYS[1]
+    along = lambda p: lambda z: p[0][1] + (p[1][1] - p[0][1]) * max(0., min(1., (z - p[0][0]) / (p[1][0] - p[0][0])))
+    o = 1.08
+    lower(k, lambda x, y, d: (-45.45 - d, y, x), [
+        (53.4, 55.9, 0, 'stone'), (55.9, 58.8, 0, 'open'), (58.8, 60., 0, 'stone'), (60., west[0], 0, 'open'), (west[0], 64.8, o, 'stone'), (64.8, 67., o, 'door'), (67., 67.8, o, 'stone'), (67.8, 71.6, o, 'louvre'),
+        (71.6, 72.4, o, 'stone'), (72.4, 75.1, o, 'window'), (75.1, west[1], o, 'stone'), (west[1], 78.4, 0, 'window'), (78.4, 79.1, 0, 'stone'), (79.1, 82., 0, 'window'), (82., 84.3, 0, 'stone')], along(((54, -.3), (80, -1.03))))
+    lower(k, lambda x, y, d: (x, y, 84.28 + d), [
+        (-45.45, -41.4, 0, 'stone'), (-41.4, -40., 0, 'window'), (-40., -38.7, 0, 'blue'), (-38.7, -37.7, 0, 'stone'), (-37.7, -36.4, 0, 'blue'), (-36.4, -33.2, 0, 'window'), (-33.2, -31.4, 0, 'stone')], lambda x: -.95)
+    parts = [(52.8, 55.4, 0, 'stone'), (55.4, 57., 0, 'poster'), (57., 57.7, 0, 'stone'), (57.7, 60.2, 0, 'bank'), (60.2, east[0], 0, 'door'), (east[0], 64.6, o, 'stone'), (64.6, 66.4, o, 'poster'), (66.4, 67.2, o, 'stone'),
+             (67.2, 69.2, o, 'white'), (69.2, 70., o, 'stone'), (70., 72.2, o, 'door'), (72.2, east[1], o, 'stone'), (east[1], 75.8, 0, 'window'), (75.8, 76.6, 0, 'stone'), (76.6, 79.2, 0, 'window'), (79.2, 80., 0, 'stone'), (80., 82.4, 0, 'door'), (82.4, 84.4, 0, 'stone')]
+    fr = lambda x, y, d: (45.35 + d, y, -x)
+    lower(k, fr, [(-b, -a, out, what) for a, b, out, what in reversed(parts)], lambda x: along(((56, -.3), (80, .1)))(-x))
+    k.bar('taupe', fr, -62.9, -56.6, HEAD + .04, COURT + .4, .1, .26)
+    k.bar('markorange', fr, -62.9, -56.6, HEAD - .02, HEAD + .04, .1, .27)
+    k.label(fr, '신한은행', -59.4, HEAD + .44, .28, 2.5, .5, '#f4f4f2')
+    k.label(fr, '동국대학교지점', -56.2, HEAD - .2, .05, 1.1, .17, '#f4f4f2', '#3a3c40')
+    k.box('alu', 45.4, 46.1, COURT, COURT + 1.5, 63.5, 64.3, skip='b')                       # air conditioner on the corner
+    k.walk.block(45.4, 46.1, 63.5, 64.3, COURT + 1.5)
+    # Walls of the corner beds in large coursed blocks.
+    for s in (-1, 1):
+        for (x, z, top), (v, w, _) in zip(WALLS[s], WALLS[s][1:]):
+            k.bar_line('mj_wall', (x, -1.5, z), (v, -1.5, w), .34, top + 1.5)
+            k.bar_line('dressed', (x, top, z), (v, top, w), .42, .1)
 
 
 def rail(k, a, b, h=1.05):
@@ -390,10 +474,14 @@ def rail(k, a, b, h=1.05):
 
 def garden(k):
     """Pavement at the foot of both ramps, up to the roads of terrain.py."""
-    for pts in ([(-46.6, 39.15), (-36.6, 39.15), (-37.5, 41.4), (-41.1, 44.3), (-44.6, 46.3), (-45.3, 48), (-46.6, 48)],
-                [(34.2, 39.15), (47.8, 39.15), (47.8, 48.4), (45.2, 48.4), (45.0, 46.5), (40.7, 44.6), (36.0, 41.7)]):
+    for pts in ([(-46.6, 39.15), (-36.6, 39.15), (-37.5, 41.4), *((x, z) for x, z, _ in WALLS[-1][:5]), (-45.25, 48), (-46.6, 48)],
+                [(34.2, 39.15), (47.8, 39.15), (47.8, 48.4), (45.2, 48.4), *((x, z) for x, z, _ in WALLS[1][4::-1]), (36.0, 41.7)]):
         k.sheet('asphalt', pts, 0.)
         k.walk.floor(pts, 0.)
+    # Red band along the foot of the west ramp and its bed, continued by the margin of the west road.
+    rim = [(-34.2, 38.1), (-37.3, 38.4), (-40.6, 39.9), (-43.7, 42.2), (-45.8, 44.4), (-46.6, 45.7)]
+    k.sheet('redway', [*rim, (-46.6, 48), (-45.2, 48), *((x, z) for x, z, _ in WALLS[-1][4::-1]), (-37.5, 41.4), (-36.6, 39.3), (-34.2, 39.3)], .007)
+    k.sheet('yellow', layout.strip(rim, -.06, .06), .012)
     k.walk.floor([(-STAIR, 39.15), (STAIR, 39.15), (STAIR, 39.2), (-STAIR, 39.2)], 0.)
 
 

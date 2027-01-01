@@ -76,7 +76,7 @@ def bar_rail(k, line, h=1.0, mat='greysteel', hand='plank'):
         beam(k, hand, a, b, h, h + .045, .035, l)
 
 
-def key_rail(k, line, h=1.1, mat='panel_white', bay=1.25):
+def key_rail(k, line, h=1.1, mat='keystone', bay=1.25):
     """Square steel tubes bent into a key pattern, one figure per bay, as on the bridge to the temple."""
     for a, b, l in spans(line):
         n = max(1, round(l / bay))
@@ -231,7 +231,7 @@ def flight(k, s, g):
             l = math.dist((x, z), (v, w))
             if abs(h - y) / l < 1 / 14 or l < 1:
                 continue
-            draw(k, [(x, y + .02, z), (v, h + .02, w)], h=.92, **tone)
+            railing(k, [(x, y + .02, z), (v, h + .02, w)], .92, 'alu', 1.7, 1)
             n = (-(w - z) / l * .04, (v - x) / l * .04)
             k.walk.wall([(x - n[0], z - n[1]), (v - n[0], w - n[1]), (v + n[0], w + n[1]), (x + n[0], z + n[1])], max(y, h) + .9)
 

@@ -13,25 +13,64 @@ SET = -61.3                                       # upper wall behind the open t
 EYE = (-64.4, 40.), 3.1                           # round opening above the porch
 
 
+def grid(k, fr, x0, x1, low=0):
+    """Green grid glazing between the floor and the stone band: clear panes at eye level, three rows of green panels, dark
+    glass above. low leaves out that many rows at the foot."""
+    n, rows = max(1, round((x1 - x0) / 1.12)), (.35, .95, 1.6, 2.2, 2.85, 3.5, 4.25, 5., 5.75, 6.1)
+    for a, b, mat in ((0, 2, 'glass_teal'), (2, 5, 'emerald'), (5, 9, 'glass_film')):
+        a = max(a, low)
+        if a < b:
+            glazing(k, fr, x0, x1, rows[a], rows[b], n, rows[a + 1:b], -.2, mat, 'greysteel', .07, .1)
+    k.quad('whitestone', fr(x0, 6.1, 0), fr(x1, 6.1, 0), fr(x1, 6.1, -.3), fr(x0, 6.1, -.3))
+    for x in (x0, x1):
+        k.quad('whitestone', fr(x, rows[low], -.3), fr(x, rows[low], 0), fr(x, 6.1, 0), fr(x, 6.1, -.3))
+    k.quad('whitestone', fr(x0, rows[low], -.3), fr(x1, rows[low], -.3), fr(x1, rows[low], 0), fr(x0, rows[low], 0))
+
+
+def panes(k, fr, x0, x1, y0, y1, win, doors=()):
+    """Stone wall with upright windows of two by three panes. doors are left open."""
+    k.wall('whitestone', fr, x0, x1, y0, y1, [*win, *doors])
+    for w in win:
+        reveal(k, fr, *w, -.2, 'whitestone')
+        h = (w[3] - w[2]) / 3
+        glazing(k, fr, *w, 2 if w[1] - w[0] > .8 else 1, (w[2] + h, w[2] + 2 * h) if h > .4 else (), -.2, 'glass_teal', 'greysteel', .07, .09)
+
+
+def doorway(k, fr, a, b, y=.3):
+    """Recessed glass door under a flat canopy."""
+    k.bar('greysteel', fr, a, b, y, y + 2.5, -.3, -.24)
+    glazing(k, fr, a + .1, b - .1, y, y + 2.4, 2 if b - a < 2.4 else 3, (y + 2.05,), -.22, 'glass', 'alu', .08, .08)
+    k.bar('panel_white', fr, a - .5, b + .5, y + 2.55, y + 2.85, 0, 1.5)
+
+
 def east(k):
     fr = frame(E, S, 0, -1)                        # x runs north
     s = lambda z: S - z
     a, b, c = s(54.2), s(PORCH[1]), s(35.1)
-    # Reading rooms: green grid glazing, a stone band, then channel glass.
-    k.wall('whitestone', fr, 0, a, -1.2, .35)
-    curtain(k, fr, .5, a - .3, .35, 6.1, 1.22, 1.12, -.22)
-    for x in (0, a - .3):
-        k.bar('whitestone', fr, x, x + (.5 if x == 0 else .3), .35, 6.1, -.3, 0)
+    # Glazed corner, a pier, then upright windows below a band of glass, and a bay glazed to the ground. Read from a
+    # walking video of November 2024.
+    k.wall('whitestone', fr, 0, a, -1.6, .35)
+    grid(k, fr, .3, 5.9)
+    k.wall('whitestone', fr, 0, .3, .35, 6.1)
+    k.wall('whitestone', fr, 5.9, 7.5, .35, 6.1)
+    band = a - 5.6
+    grid(k, fr, 7.5, band, 4)
+    grid(k, fr, band, a - .2)
+    panes(k, fr, 7.5, band, .35, 2.85, [(x, x + 1.3, .6, 2.55) for x in (8.6 + i * 3.62 for i in range(8))])
+    k.wall('whitestone', fr, a - .2, a, .35, 6.1)
     k.wall('whitestone', fr, 0, a, 6.1, 7.2)
-    k.quad('whitestone', fr(0, 6.1, 0), fr(a, 6.1, 0), fr(a, 6.1, -.3), fr(0, 6.1, -.3))
     glazing(k, fr, .1, a - .1, 7.2, ROOF, round(a / 2.4), (), -.12, 'channel', 'alu', .05, .06)
     k.bar('alu', fr, 0, a, 7.2, 7.27, -.15, .06)
-    # Plain wall beside the porch.
-    win = [(s(z) - .4, s(z) + .4, 5.05, 5.85) for z in (51.9, 48.1)]
-    k.wall('whitestone', fr, a, b, -1.2, DECK, win)
+    # Plain wall beside the porch with the side entrance.
+    win = [(s(z) - .4, s(z) + .4, 5.05, 5.85) for z in (51.9, 48.1)] + [(s(z) - .3, s(z) + .3, 1.2, 1.85) for z in (48.8, 46.9)]
+    door = s(53.4), s(50.6)
+    k.wall('whitestone', fr, a, b, -1.2, DECK, win + [(*door, .05, 2.6)])
+    reveal(k, fr, *door, .05, 2.6, -.3, 'whitestone')
+    doorway(k, fr, *door, .1)
     for w in win:
         reveal(k, fr, *w, -.3, 'whitestone')
         pane(k, fr, *w, -.3, 'glass')
+    k.label(fr, '중앙도서관', s(49.9), 1.5, .03, 1.5, .3, '#a98d4a')
     # Lintel, terrace edge and the open white frame above it.
     k.bar('whitestone', fr, b, c + 1.1, SOFFIT, DECK, -.5, 0)
     k.bar('whitestone', fr, a, c + 1.1, DECK, DECK + .12, -.5, .04)
@@ -127,17 +166,33 @@ def rest(k):
     pts = FOOT['library']
     for i, (fr, L) in enumerate(edges(pts[::-1] if False else pts)):
         (x0, z0), (x1, z1) = pts[i], pts[(i + 1) % len(pts)]
-        if x0 == E and x1 == E or z0 == N and z1 == N:
+        if x0 == E and x1 == E or z0 == N and z1 == N or z0 == S and z1 == S:
             continue
-        south = z0 == S and z1 == S
         rows = [(y, y + 2.2) for y in (-14.4, -10.2, -6.0, -1.6, 2.6)]
-        ribbon(k, fr, L, -19, 6.1, rows if not south else rows[3:], 'whitestone', 1.35, -.22, 'glass_teal', 'alu', .55 if L > 4 else .2, (.3,), 1)
+        ribbon(k, fr, L, -19, 6.1, rows, 'whitestone', 1.35, -.22, 'glass_teal', 'alu', .55 if L > 4 else .2, (.3,), 1)
         k.wall('whitestone', fr, 0, L, 6.1, 7.2)
         glazing(k, fr, .1, L - .1, 7.2, ROOF, max(1, round(L / 2.4)), (), -.1, 'channel', 'alu', .05, .06)
         k.bar('panel_white', fr, 0, L, ROOF, TOP, -.4, .1)
-        if south:
-            k.bar('steel', fr, L - 7.4, L - 3.4, 2.75, 2.95, 0, 1.6)
-            glazing(k, fr, L - 6.8, L - 4., -.5, 2.7, 2, (2.1,), .05, 'glass', 'alu', .08, .07)
+    south(k)
+
+
+def south(k):
+    """Front above the terrace: the corner glass turns round, the band runs on above a wall with the south door."""
+    fr, L = frame(-78, S, 1, 0), 19.2
+    c = lambda m: L - m                            # metres from the corner
+    k.wall('whitestone', fr, 0, L, -6, .35)
+    grid(k, fr, c(2.5), c(.3))
+    k.wall('whitestone', fr, c(.3), L, .35, 6.1)
+    grid(k, fr, c(8.2), c(2.5), 4)
+    door = c(10.2), c(8.4)
+    panes(k, fr, c(8.2), c(2.5), .35, 2.85, [(c(5), c(3.9), .6, 2.55), (c(7.4), c(6.3), .6, 2.55)])
+    panes(k, fr, 0, c(8.2), .35, 6.1, [(c(12.6), c(11.5), .6, 2.55), (c(16.4), c(15.3), .6, 2.55), (c(14), c(12.9), 3.9, 5.5)], [(*door, .35, 2.85)])
+    reveal(k, fr, *door, .35, 2.85, -.3, 'whitestone')
+    doorway(k, fr, *door, .3)
+    k.wall('whitestone', fr, 0, L, 6.1, 7.2)
+    glazing(k, fr, c(8), L - .1, 7.2, ROOF, 4, (), -.12, 'channel', 'alu', .05, .06)
+    k.wall('whitestone', fr, 0, c(8), 7.2, ROOF)
+    k.bar('panel_white', fr, 0, L, ROOF, TOP, -.4, .1)
 
 
 def roof(k):
@@ -189,18 +244,20 @@ def roof(k):
 
 
 def skylights(k):
-    """Low sloping glass that lights the basement along the road."""
-    for z0, z1 in ((47.4, 82.4), (84.6, 96.4)):
+    """Low sloping glass that lights the basement, between the walk along the wall and the pines on the road."""
+    x0, x1, high, low = -56.3, -53.5, 1.5, .62
+    for z0, z1 in ((46.8, 81.3), (85.4, 97.2)):
         n = round((z1 - z0) / 1.25)
         for i in range(n):
             a, b = z0 + (z1 - z0) * i / n, z0 + (z1 - z0) * (i + 1) / n
-            k.quad('glass_teal', (-56.6, 1.35, a), (-56.6, 1.35, b), (-54.1, .35, b), (-54.1, .35, a))
-            k.tube('alu', [(-56.6, 1.38, a), (-54.1, .38, a)], .03, 4, cap=False)
-        k.box('whitestone', -54.2, -53.9, -1.5, .38, z0, z1, skip='b')
-        k.box('alu', -56.7, -56.55, .2, 1.4, z0, z1, skip='b')
+            k.quad('glass_teal', (x0, high, a), (x0, high, b), (x1, low, b), (x1, low, a))
+            k.tube('alu', [(x0, high + .03, a), (x1, low + .03, a)], .03, 4, cap=False)
+        k.box('whitestone', x1 - .1, x1 + .14, -1.9, low - .12, z0, z1, skip='b')
+        k.box('alu', x1 - .12, x1 + .17, low - .12, low + .05, z0, z1, skip='b')
+        k.box('alu', x0 - .1, x0 + .05, -.4, high + .05, z0, z1, skip='b')
         for z in (z0, z1):
-            k.poly('whitestone', [(-56.6, -1.5, z), (-54, -1.5, z), (-54, .36, z), (-56.6, 1.36, z)])
-        k.walk.block(-56.8, -53.85, z0, z1, 1.4)
+            k.poly('panel_white', [(x0, -1.9, z), (x1, -1.9, z), (x1, low + .01, z), (x0, high + .01, z)])
+        k.walk.block(x0 - .1, x1 + .15, z0, z1, high)
 
 
 def kiosk(k):
