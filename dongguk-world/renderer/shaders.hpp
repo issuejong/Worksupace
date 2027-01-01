@@ -482,6 +482,19 @@ void main(){
     float bed=ridgeNoise(st*vec2(.9,7.)),fine=ridgeNoise(st*vec2(5.,31.)),blot=ridgeNoise(st*1.3+11.);
     color*=(.66+.40*bed+.22*fine)*mix(vec3(1.),vec3(1.20,.98,.72),smoothstep(.48,.72,blot));
     bump=bed*.7+fine*.35;amt=.05;rough=.9;
+  }else if(kind==33){
+    // River stones in mortar. The nearest of the scattered middles gives every stone its outline and its tone.
+    vec2 run=normalize(vec2(-wn.z,wn.x)+1e-5),st=vec2(dot(wpos.xz,run),wpos.y)*vec2(3.3,3.9),cell=floor(st),who=cell;
+    float a=9.,b=9.;
+    for(int i=0;i<9;i++){
+      vec2 c=cell+vec2(float(i%3)-1.,float(i/3)-1.),q=c+.5+(vec2(hash(c),hash(c+7.7))-.5)*.74-st;
+      float r=dot(q,q);
+      if(r<a){b=a;a=r;who=c;}else if(r<b)b=r;
+    }
+    float edge=smoothstep(.03,.20,sqrt(b)-sqrt(a)),grain=ridgeNoise(st*8.),fine=1.-smoothstep(16.,60.,d);
+    vec3 stone=color*(.70+.72*hash(who+3.1))*mix(vec3(1.16,1.,.80),vec3(.86,.95,1.06),hash(who+9.))*(.84+.28*grain);
+    color=mix(color*.90,mix(color*.44,stone,edge),.25+.75*fine);
+    bump=(edge*(1.-sqrt(a))*.9+grain*.08)*fine;amt=.035;rough=.88;
   }else if(kind==24||kind==26){
     bool upright=abs(N.y)<.7;
     vec2 st=upright?(abs(N.x)>.7?wpos.zy:wpos.xy):wpos.xz;
